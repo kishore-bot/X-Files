@@ -82,7 +82,7 @@ internal fun PdfMarkupControls(
         EzControlBar {
             PdfMarkupKind.entries.forEach { item ->
                 val icon = when (item) {
-                    PdfMarkupKind.Pen -> EzIcons.Edit
+                    PdfMarkupKind.Pen -> EzIcons.Annotate
                     PdfMarkupKind.Highlight -> EzIcons.Highlight
                     PdfMarkupKind.Note -> EzIcons.NoteAdd
                     PdfMarkupKind.Signature -> EzIcons.Signature

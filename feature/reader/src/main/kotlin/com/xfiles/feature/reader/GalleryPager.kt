@@ -3,7 +3,6 @@ package com.xfiles.feature.reader
 import android.graphics.Bitmap
 import android.graphics.drawable.AnimatedImageDrawable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -24,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.xfiles.core.documents.FileEntry
@@ -62,7 +61,10 @@ internal fun GalleryPager(
             onSettle(pager.settledPage)
         }
     }
-    BoxWithConstraints(
+    // Decodes fit the window, not the pager: the pager grows and shrinks as the bars hide and show.
+    val window = LocalWindowInfo.current.containerSize
+    val maxEdge = maxOf(window.width, window.height)
+    Box(
         modifier
             .fillMaxSize()
             // Passive observer in the Initial pass: sees every finger before the pager or the image take the gesture.
@@ -75,7 +77,6 @@ internal fun GalleryPager(
                 }
             },
     ) {
-        val maxEdge = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() }
         HorizontalPager(
             state = pager,
             modifier = Modifier.fillMaxSize(),

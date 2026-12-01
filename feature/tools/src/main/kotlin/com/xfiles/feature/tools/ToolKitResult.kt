@@ -19,10 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -76,7 +73,7 @@ internal fun ToolResult(
                 .background(EzColors.Positive, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(CheckMark, contentDescription = null, tint = Color.White, modifier = Modifier.size(56.dp))
+            Icon(EzIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(56.dp))
         }
         Text(
             title,
@@ -118,15 +115,3 @@ private fun SizeChange(before: Long, after: Long) {
         }
     }
 }
-
-/** A check mark, drawn from the same Material Symbols path as the About page's check. */
-private val CheckMark: ImageVector = ImageVector.Builder(
-    name = "Check",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
-    viewportWidth = 24f,
-    viewportHeight = 24f,
-).addPath(
-    pathData = addPathNodes("M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z"),
-    fill = SolidColor(Color.Black),
-).build()

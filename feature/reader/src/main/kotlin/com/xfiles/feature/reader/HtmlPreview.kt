@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -43,7 +45,7 @@ import java.io.ByteArrayInputStream
  * opening a page can't track the reader or leak the file. Links: `#anchors` scroll in place, files next to
  * the page open in the reader, and web or mail links open in another app after a confirmation.
  */
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 internal fun HtmlPreview(
     html: String,
@@ -59,6 +61,7 @@ internal fun HtmlPreview(
     val pageUrl = "about:blank"
     var pendingLink by rememberSaveable(html) { mutableStateOf<String?>(null) }
     val siblingHandler by rememberUpdatedState(onOpenSibling)
+    val chromeTap by rememberUpdatedState(LocalViewerChrome.current.toggle)
     val progress = LocalViewerProgress.current
     var readingOffset by remember(progress) { mutableIntStateOf(progress?.number("html-y")?.coerceAtLeast(0) ?: 0) }
     var readingX by remember(progress) { mutableIntStateOf(progress?.number("html-x")?.coerceAtLeast(0) ?: 0) }
@@ -95,6 +98,20 @@ internal fun HtmlPreview(
                         displayZoomControls = false
                         loadWithOverviewMode = true
                         useWideViewPort = true
+                    }
+                    // A tap on the page itself hides or shows the bars; links keep their own tap, and double-tap still zooms.
+                    val taps = GestureDetector(viewContext, object : GestureDetector.SimpleOnGestureListener() {
+                        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                            val type = hitTestResult.type
+                            if (type != WebView.HitTestResult.SRC_ANCHOR_TYPE && type != WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                                chromeTap()
+                            }
+                            return false
+                        }
+                    })
+                    setOnTouchListener { _, event ->
+                        taps.onTouchEvent(event)
+                        false
                     }
                     setOnScrollChangeListener { _, x, y, _, _ ->
                         if (!restoring) {

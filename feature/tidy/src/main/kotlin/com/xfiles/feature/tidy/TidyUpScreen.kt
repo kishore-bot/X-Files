@@ -82,7 +82,7 @@ fun TidyUpScreen(viewModel: TidyViewModel, onBack: () -> Unit, onOpen: (TidyFile
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         EzTopBar("Tidy up", onBack, backLabel = "Back", gutter = 0.dp, actions = {
-            if (state.report != null && state.progress == null) BarIconButton(TidyIcons.Refresh, "Scan again", viewModel::scan)
+            if (state.report != null && state.progress == null) BarIconButton(EzIcons.Refresh, "Scan again", viewModel::scan)
         })
         CapturedAnimatedVisibility(state.progress != null) {
             state.progress?.let { progress ->
@@ -137,7 +137,7 @@ fun TidyUpScreen(viewModel: TidyViewModel, onBack: () -> Unit, onOpen: (TidyFile
 @Composable
 private fun StatusCard(title: String, body: String, action: (@Composable () -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().glassCard().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(TidyIcons.Sparkles, null, tint = MaterialTheme.colorScheme.primary)
+        Icon(EzIcons.Sparkles, null, tint = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.titleLarge, color = EzColors.Text)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = EzColors.TextSecondary)
         action?.invoke()

@@ -122,7 +122,7 @@ internal fun PdfPageBar(
             }
             if (twoPage) {
                 FilledTonalIconButton(onClick = { haptics.toggle(false); onTwoPage(false) }, enabled = !busy && canSpread) {
-                    Icon(EzIcons.TwoPages, "Single page")
+                    Icon(EzIcons.SinglePage, "Single page")
                 }
             } else {
                 IconButton(onClick = { haptics.toggle(true); onTwoPage(true) }, enabled = !busy && canSpread) {

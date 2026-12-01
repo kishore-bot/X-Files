@@ -325,7 +325,7 @@ internal fun MediaPlayerContent(
                     if (state.audioTracks.isNotEmpty()) add(ReaderAction("Audio tracks", EzIcons.Audio) {
                         viewModel.onEvent(MediaPlayerEvent.OpenSheet(MediaSheet.Audio))
                     })
-                    add(ReaderAction("Playback settings", EzIcons.Music) {
+                    add(ReaderAction("Playback settings", EzIcons.Tune) {
                         viewModel.onEvent(MediaPlayerEvent.OpenSheet(MediaSheet.Playback))
                     })
                     if (video) {
@@ -336,7 +336,7 @@ internal fun MediaPlayerContent(
                             transform = VideoTransform()
                             viewModel.onEvent(MediaPlayerEvent.SetVideoScale(state.scale.next()))
                         })
-                        if (transform.scale > 1f || state.scale != VideoScale.Fit) add(ReaderAction("Reset zoom to fit", EzIcons.FullscreenExit) {
+                        if (transform.scale > 1f || state.scale != VideoScale.Fit) add(ReaderAction("Reset zoom to fit", EzIcons.FitScreen) {
                             transform = VideoTransform()
                             viewModel.onEvent(MediaPlayerEvent.SetVideoScale(VideoScale.Fit))
                         })
@@ -348,7 +348,7 @@ internal fun MediaPlayerContent(
                         })
                         add(ReaderAction(
                             if (state.rotationLocked) "Unlock rotation" else "Lock rotation",
-                            if (state.rotationLocked) EzIcons.Lock else EzIcons.ScreenLockRotation,
+                            if (state.rotationLocked) EzIcons.ScreenRotation else EzIcons.ScreenLockRotation,
                         ) { viewModel.onEvent(MediaPlayerEvent.ToggleRotationLock) })
                     }
                     add(ReaderAction("File details", EzIcons.Info) {
