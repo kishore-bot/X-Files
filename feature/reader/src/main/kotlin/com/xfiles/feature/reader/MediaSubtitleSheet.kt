@@ -149,7 +149,7 @@ private fun SubtitleTrackLevel(
     }
 }
 
-/** Opens the Style level: a glass pill with the Tune icon. */
+/** Opens the Style level: a glass pill with the palette icon. */
 @Composable
 private fun StylePill(onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
@@ -164,7 +164,7 @@ private fun StylePill(onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(MediaIcons.Tune, null, Modifier.size(18.dp), tint = EzColors.Primary)
+        Icon(EzIcons.Theme, null, Modifier.size(18.dp), tint = EzColors.Primary)
         Spacer(Modifier.size(6.dp))
         Text("Style", style = MaterialTheme.typography.labelLarge)
     }

@@ -105,6 +105,7 @@ internal fun ReaderImage(
 
     val haptics = LocalHapticFeedback.current
     val selection = remember(bitmap, text?.page) { PdfTextSelection(haptics) }
+    val chromeTap by rememberUpdatedState(LocalViewerChrome.current.toggle)
     val currentText by rememberUpdatedState(text)
     val reportZoom by rememberUpdatedState(onZoomChanged)
     val swipePage by rememberUpdatedState(onSwipePage)
@@ -195,7 +196,7 @@ internal fun ReaderImage(
             }
             .pointerInput(bitmap, rotation, viewport) {
                 detectTapGestures(
-                    onTap = { if (selection.range.value != null) selection.clear() },
+                    onTap = { if (selection.range.value != null) selection.clear() else chromeTap() },
                     onDoubleTap = { tap ->
                         val zoomIn = zoom <= 1.001f
                         val center = Offset(viewport.width / 2f, viewport.height / 2f)

@@ -98,12 +98,12 @@ internal fun MediaTransport(
             Text("−${formatPlaybackTime((duration - time).coerceAtLeast(0))}", color = Color.White, fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-            RoundButton(EzIcons.Rewind, "Back 10 seconds", onBack, enabled = seekable)
+            RoundButton(EzIcons.Replay10, "Back 10 seconds", onBack, enabled = seekable)
             RoundButton(if (playing) EzIcons.Pause else EzIcons.Play, if (playing) "Pause" else "Play", onToggle, large = true)
-            RoundButton(EzIcons.Forward, "Forward 10 seconds", onForward, enabled = seekable)
+            RoundButton(EzIcons.Forward10, "Forward 10 seconds", onForward, enabled = seekable)
             if (repeatOne != null) {
                 RoundButton(
-                    if (repeatOne) MediaIcons.RepeatOne else MediaIcons.Repeat,
+                    if (repeatOne) EzIcons.RepeatOne else EzIcons.Repeat,
                     if (repeatOne) "Repeat on" else "Repeat off",
                     onRepeat,
                     toggleOn = !repeatOne,
