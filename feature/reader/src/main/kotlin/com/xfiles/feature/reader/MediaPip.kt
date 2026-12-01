@@ -118,15 +118,15 @@ private const val PIP_FORWARD = "com.xfiles.media.PIP_FORWARD"
 
 /** The three buttons on the PiP window: back 10 seconds, play or pause, forward 10 seconds. */
 internal fun pipActions(context: Context, playing: Boolean): List<RemoteAction> = listOf(
-    pipAction(context, PIP_BACK, android.R.drawable.ic_media_rew, "Back 10 seconds", 1),
+    pipAction(context, PIP_BACK, R.drawable.ic_pip_back, "Back 10 seconds", 1),
     pipAction(
         context,
         PIP_PLAY_PAUSE,
-        if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+        if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play,
         if (playing) "Pause" else "Play",
         2,
     ),
-    pipAction(context, PIP_FORWARD, android.R.drawable.ic_media_ff, "Forward 10 seconds", 3),
+    pipAction(context, PIP_FORWARD, R.drawable.ic_pip_forward, "Forward 10 seconds", 3),
 )
 
 private fun pipAction(context: Context, action: String, icon: Int, title: String, requestCode: Int): RemoteAction =

@@ -51,7 +51,7 @@ private val HubSections = listOf(
     "Organize pages" to listOf(
         HubTile("Merge PDFs", "Join several PDFs", EzIcons.MergePages, OpenTool.Pdf(PdfAction.Merge)),
         HubTile("Split PDF", "Save page ranges", EzIcons.SplitPages, OpenTool.Dedicated(PdfDedicatedTool.Split)),
-        HubTile("Reorder pages", "Move, rotate or delete", EzIcons.Rotate, OpenTool.Dedicated(PdfDedicatedTool.Reorder)),
+        HubTile("Reorder pages", "Move, rotate or delete", EzIcons.Reorder, OpenTool.Dedicated(PdfDedicatedTool.Reorder)),
         HubTile("Extract pages", "Save selected pages", EzIcons.ExtractPages, OpenTool.Pdf(PdfAction.Extract)),
         HubTile("Insert PDF pages", "Insert from another PDF", EzIcons.InsertPages, OpenTool.Pdf(PdfAction.Insert)),
         HubTile("Add pictures", "Insert images into a PDF", EzIcons.Image, OpenTool.Convert(ConvertTool.AddPictures)),

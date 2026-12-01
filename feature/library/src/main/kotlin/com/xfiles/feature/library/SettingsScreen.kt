@@ -81,7 +81,7 @@ fun SettingsScreen(
                             HorizontalDivider(color = EzColors.Hairline)
                             SettingsLink(EzIcons.Search, "Library search", "Manage the on-device search index") { section = SettingsSection.Search }
                             HorizontalDivider(color = EzColors.Hairline)
-                            SettingsLink(EzIcons.Lock, "Diagnostics", "Crash reporting preferences") { section = SettingsSection.Diagnostics }
+                            SettingsLink(EzIcons.Diagnostics, "Diagnostics", "Crash reporting preferences") { section = SettingsSection.Diagnostics }
                             HorizontalDivider(color = EzColors.Hairline)
                             SettingsLink(EzIcons.Info, "About Xfiles", "Version, release notes, and links", onAbout)
                         }
