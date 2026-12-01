@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,8 +43,10 @@ import com.xfiles.core.documents.FilePreview
 import com.xfiles.core.documents.PdfRasterRegion
 import com.xfiles.core.documents.PdfPageText
 import com.xfiles.design.EzIcons
+import com.xfiles.design.EzMotion
 import com.xfiles.design.LocalEzDarkTheme
 import com.xfiles.design.LocalFilyOpen
+import com.xfiles.design.LocalReducedMotion
 import com.xfiles.design.rememberHaptics
 import com.xfiles.documents.DocumentKind
 import com.xfiles.documents.PdfMarkup
@@ -224,6 +228,25 @@ fun ReaderScreen(
         else -> null
     }
 
+    // A single tap on the file hides the top and bottom bars; the next brings them back, as in the video player.
+    // A gallery keeps one key, so the bars stay hidden while swiping between pictures.
+    val chromeKey = (gallery as? GalleryUiState.Paged)?.session?.id?.toString() ?: documentKey
+    var chromeHidden by rememberSaveable(chromeKey) { mutableStateOf(false) }
+    // Panels that need the bars, and screens with nothing to read, keep them up.
+    val canHideChrome = preview != null && preview != FilePreview.Unsupported && !archive && !epub &&
+        !ui.editingMarkup && !ui.showSearch && !ui.showPdfFind && !ui.showOffice
+    val mayHide by rememberUpdatedState(canHideChrome)
+    val menuOpen by rememberUpdatedState(ui.actionsOpen)
+    val toggleChrome = remember(chromeKey) {
+        {
+            if (mayHide) {
+                if (menuOpen) onEvent(ReaderUiEvent.SetActionsOpen(false)) else chromeHidden = !chromeHidden
+            }
+        }
+    }
+    val chromeVisible = !canHideChrome || !chromeHidden
+    val reducedMotion = LocalReducedMotion.current
+
     val actions = buildList {
         if (ready != null && !ui.editingMarkup) {
             if (preview is FilePreview.Pdf && preview.searchable) {
@@ -253,10 +276,10 @@ fun ReaderScreen(
                 })
             }
             if (structuredDocument && isOfficeEditable(fileName)) {
-                add(ReaderAction("Find & replace", EzIcons.Edit) { onEvent(ReaderUiEvent.SetOffice(!ui.showOffice)) })
+                add(ReaderAction("Find & replace", EzIcons.FindReplace) { onEvent(ReaderUiEvent.SetOffice(!ui.showOffice)) })
             }
             if (preview is FilePreview.Pdf) {
-                add(ReaderAction("Annotate", EzIcons.Edit) {
+                add(ReaderAction("Annotate", EzIcons.Annotate) {
                     onEvent(ReaderUiEvent.SetEditingMarkup(true))
                     onClosePdfFind()
                 })
@@ -273,7 +296,7 @@ fun ReaderScreen(
             }
             if (paged != null) {
                 val next = GallerySort.entries[(gallerySort.ordinal + 1) % GallerySort.entries.size]
-                add(ReaderAction("Sort: ${gallerySort.label}", EzIcons.ListLines) { onGallerySort(next) })
+                add(ReaderAction("Sort: ${gallerySort.label}", EzIcons.Sort) { onGallerySort(next) })
             }
             if (preview != FilePreview.Unsupported) {
                 add(
@@ -307,9 +330,9 @@ fun ReaderScreen(
             if (printable) add(ReaderAction("Print", EzIcons.Print) { onPrint() })
             add(ReaderAction("Share original", EzIcons.Share) { onShare() })
             if (!isInDeviceStorage(ready.file.uri)) {
-                add(ReaderAction("Save to Downloads", EzIcons.Share) { saveVm.onEvent(SaveUiEvent.Save(ready.file.uri, ready.file.name)) })
+                add(ReaderAction("Save to Downloads", EzIcons.Download) { saveVm.onEvent(SaveUiEvent.Save(ready.file.uri, ready.file.name)) })
             }
-            if (structuredDocument && structuredUi.edited) add(ReaderAction("Save edited copy", EzIcons.Share) { saveEdited.launch(fileName) })
+            if (structuredDocument && structuredUi.edited) add(ReaderAction("Save edited copy", EzIcons.SaveCopy) { saveEdited.launch(fileName) })
         }
     }
 
@@ -317,10 +340,15 @@ fun ReaderScreen(
         LocalViewerScroll provides onAttachScroll,
         LocalTextScale provides textScale,
         LocalViewerProgress provides progress,
+        LocalViewerChrome provides ViewerChrome(chromeVisible, toggleChrome),
     ) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(horizontal = if (inPip) 0.dp else 12.dp, vertical = if (inPip) 0.dp else 8.dp)) {
-                if (!inPip && !epub) {
+                AnimatedVisibility(
+                    visible = chromeVisible && !inPip && !epub,
+                    enter = EzMotion.expandFromTop(reducedMotion),
+                    exit = EzMotion.collapseToTop(reducedMotion || inPip),
+                ) {
                     val galleryCounter = paged?.let { "  ${it.index + 1}/${it.size}" }.orEmpty()
                     ReaderTopBar(
                         title = fileName.ifEmpty { "Reader" } + galleryCounter,
@@ -348,7 +376,7 @@ fun ReaderScreen(
                     })
                 }
                 ReaderBody(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().onViewerTap(toggleChrome),
                     state = state,
                     ui = ui,
                     onEvent = onEvent,
@@ -400,19 +428,25 @@ fun ReaderScreen(
                             },
                             modifier = Modifier.padding(top = 8.dp),
                         )
-                    } else PdfToolbar(
-                        page = (ui.visiblePdfPage ?: pdf.page).coerceIn(0, (pdf.pageCount - 1).coerceAtLeast(0)),
-                        pageCount = pdf.pageCount,
-                        zoom = ui.pdfZoom,
-                        grid = ui.showGrid,
-                        colorFilter = pageStyle.pdfFilter(LocalEzDarkTheme.current),
-                        thumbnail = pdfThumbnail,
-                        onPage = onPage,
-                        onJump = { onEvent(ReaderUiEvent.SetJump(true)) },
-                        settingsOpen = ui.actionsOpen,
-                        onEngage = { onEvent(ReaderUiEvent.SetActionsOpen(false)) },
-                        onZoom = { onEvent(ReaderUiEvent.SetPdfZoom(it)) },
-                    )
+                    } else AnimatedVisibility(
+                        visible = chromeVisible,
+                        enter = EzMotion.expandFromTop(reducedMotion),
+                        exit = EzMotion.collapseToTop(reducedMotion),
+                    ) {
+                        PdfToolbar(
+                            page = (ui.visiblePdfPage ?: pdf.page).coerceIn(0, (pdf.pageCount - 1).coerceAtLeast(0)),
+                            pageCount = pdf.pageCount,
+                            zoom = ui.pdfZoom,
+                            grid = ui.showGrid,
+                            colorFilter = pageStyle.pdfFilter(LocalEzDarkTheme.current),
+                            thumbnail = pdfThumbnail,
+                            onPage = onPage,
+                            onJump = { onEvent(ReaderUiEvent.SetJump(true)) },
+                            settingsOpen = ui.actionsOpen,
+                            onEngage = { onEvent(ReaderUiEvent.SetActionsOpen(false)) },
+                            onZoom = { onEvent(ReaderUiEvent.SetPdfZoom(it)) },
+                        )
+                    }
                     if (ui.showJump && !filyOpen) {
                         PdfJumpDialog(ui.visiblePdfPage ?: pdf.page, pdf.pageCount, onJump = onPage, onDismiss = { onEvent(ReaderUiEvent.SetJump(false)) })
                     }

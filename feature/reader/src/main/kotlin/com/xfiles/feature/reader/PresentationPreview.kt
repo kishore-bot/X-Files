@@ -5,6 +5,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -149,6 +150,7 @@ internal fun PresentationPreview(document: StructuredDocument, slideEditor: Slid
     val haptics = rememberHaptics()
     val reduced = LocalReducedMotion.current
     val uriHandler = LocalUriHandler.current
+    val chrome = LocalViewerChrome.current
     val vm: SlidePresentationViewModel = hiltViewModel()
     val ui by vm.state.collectAsStateWithLifecycle()
     val slides = remember(document.blocks) { groupSlides(document.blocks) }
@@ -274,16 +276,25 @@ internal fun PresentationPreview(document: StructuredDocument, slideEditor: Slid
                 }
             }
         }
-        Thumbnails(slides, position) { target -> scope.launch { pager.animateScrollToPage(target) } }
         if (document.truncated) Text("Showing the available slides within the preview limit.", color = EzColors.TextSecondary)
-        SlideControls(
-            current = position,
-            count = slides.size,
-            onPrevious = { scope.launch { pager.animateScrollToPage(position - 1) } },
-            onNext = { scope.launch { pager.animateScrollToPage(position + 1) } },
-            onPresent = { haptics.confirm(); presenting = true },
-            onArrange = if (slideEditor != null) ({ haptics.tick(); sorting = true }) else null,
-        )
+        // The thumbnail strip and controls are the bottom bar; they hide and return with the reader's top bar.
+        AnimatedVisibility(
+            visible = chrome.visible,
+            enter = EzMotion.expandFromTop(reduced),
+            exit = EzMotion.collapseToTop(reduced),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Thumbnails(slides, position) { target -> scope.launch { pager.animateScrollToPage(target) } }
+                SlideControls(
+                    current = position,
+                    count = slides.size,
+                    onPrevious = { scope.launch { pager.animateScrollToPage(position - 1) } },
+                    onNext = { scope.launch { pager.animateScrollToPage(position + 1) } },
+                    onPresent = { haptics.confirm(); presenting = true },
+                    onArrange = if (slideEditor != null) ({ haptics.tick(); sorting = true }) else null,
+                )
+            }
+        }
     }
 }
 

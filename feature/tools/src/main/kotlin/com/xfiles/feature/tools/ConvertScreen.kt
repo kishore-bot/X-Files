@@ -267,7 +267,7 @@ private fun toolIcon(tool: ConvertTool): ImageVector = when (tool) {
     ConvertTool.ScanToPdf -> EzIcons.Camera
     ConvertTool.TextToPdf -> EzIcons.NoteAdd
     ConvertTool.PdfToText -> EzIcons.Lines
-    ConvertTool.PictureToText -> EzIcons.Search
+    ConvertTool.PictureToText -> EzIcons.ScanText
     ConvertTool.PdfToZip -> EzIcons.Archive
 }
 

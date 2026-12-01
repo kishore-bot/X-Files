@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xfiles.design.EzColors
+import com.xfiles.design.EzIcons
 import com.xfiles.design.glassCard
 
 /**
@@ -59,7 +60,7 @@ internal fun MediaChoiceRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (selected) Icon(MediaIcons.Check, null, Modifier.size(20.dp), tint = EzColors.Primary)
+            if (selected) Icon(EzIcons.Check, null, Modifier.size(20.dp), tint = EzColors.Primary)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
