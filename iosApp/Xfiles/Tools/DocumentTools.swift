@@ -64,7 +64,7 @@ struct DocumentTools: View {
 
         func accepts(_ record: DocumentRecord) -> Bool {
             let ext = (record.name as NSString).pathExtension.lowercased()
-            switch self {
+            return switch self {
             case .textPDF: false
             case .imagesPDF: record.viewerKind == .image
             case .officeReplace: ["docx", "pptx", "odt", "odp"].contains(ext)

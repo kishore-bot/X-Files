@@ -92,7 +92,7 @@ struct DocumentScanner: View {
         }
 
         @MainActor
-        final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
+        final class Coordinator: NSObject, @MainActor VNDocumentCameraViewControllerDelegate {
             var owner: Camera
             init(_ owner: Camera) { self.owner = owner }
 
