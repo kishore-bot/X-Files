@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.xfiles.design.EzIcons
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -39,7 +40,7 @@ internal fun GestureLevelPill(kind: MediaDrag, level: Float, modifier: Modifier 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            if (kind == MediaDrag.Volume) MediaIcons.Volume else MediaIcons.Brightness,
+            if (kind == MediaDrag.Volume) EzIcons.Volume else EzIcons.Brightness,
             label,
             Modifier.size(20.dp),
             tint = Color.White,

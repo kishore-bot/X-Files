@@ -28,13 +28,13 @@ import com.xfiles.design.staggeredEnter
 enum class LibraryTool(val title: String, val subtitle: String, val icon: ImageVector) {
     PdfTools("PDF tools", "Merge, split, rotate, sign, add a password and more", EzIcons.PdfFile),
     ScanToPdf("Scan to PDF", "Use the camera, straighten and clean up pages", EzIcons.Camera),
-    ImageToText("Image to text", "Read text from a photo or the camera, on this device", EzIcons.TextT),
+    ImageToText("Image to text", "Read text from a photo or the camera, on this device", EzIcons.ScanText),
     ImagesToPdf("Images to PDF", "Turn pictures into one PDF", EzIcons.Image),
     TextToPdf("Text to PDF", "Type or paste text and style it", EzIcons.Lines),
     NewText("New text file", "Write notes or Markdown", EzIcons.NoteAdd),
     TidyUp("Tidy up", "Find copies and look-alikes, gather receipts and tickets", EzIcons.Sparkles),
     CompressZip("Create archive", "ZIP, TAR, TAR.GZ and 7z", EzIcons.Archive),
-    ExtractArchive("Extract", "Open a ZIP and save all or selected files", EzIcons.Folder),
+    ExtractArchive("Extract", "Open a ZIP and save all or selected files", EzIcons.Unarchive),
 }
 
 /** Tools are grouped: making and converting documents first, then tidying and archives. */

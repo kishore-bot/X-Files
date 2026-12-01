@@ -77,7 +77,7 @@ internal fun BookTopBar(
                 if (bookmarked) EzIcons.Bookmark else EzIcons.BookmarkOutline,
                 onBookmark,
             ),
-            ReaderAction("Hide controls", EzIcons.Close, onHide),
+            ReaderAction("Hide controls", EzIcons.Fullscreen, onHide),
         ),
         settingsOpen = settingsOpen,
         onSettingsOpen = { settingsOpen = it },

@@ -77,7 +77,7 @@ fun PdfReorderScreen(
                     },
                     enabled = if (output != null) !frame.busy else frame.isOpen && !frame.busy && slots.isNotEmpty(),
                     onClick = { if (output != null) save.launch(reorderedName(frame.name)) else viewModel.apply() },
-                    icon = EzIcons.Rotate,
+                    icon = EzIcons.Reorder,
                     running = frame.running,
                     progress = frame.progress,
                 )
@@ -95,7 +95,7 @@ fun PdfReorderScreen(
         } else {
             item("hero") {
                 ToolHero(
-                    icon = EzIcons.Rotate,
+                    icon = EzIcons.Reorder,
                     tint = EzColors.Accent,
                     title = "Reorder pages",
                     blurb = "Drag pages into order, turn them or remove them. Nothing changes until you apply.",
