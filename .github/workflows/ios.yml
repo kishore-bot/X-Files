@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   ios-build:
-    runs-on: macos-26
+    # The arm64 runners often never pick the job up; the Intel runner builds the same device binary.
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
