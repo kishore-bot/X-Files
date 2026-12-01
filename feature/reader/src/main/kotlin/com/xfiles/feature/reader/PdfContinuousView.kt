@@ -267,6 +267,7 @@ private fun PdfPageSlot(
     val aspect = bitmap?.let { it.width.toFloat() / it.height } ?: PAPER_ASPECT
     val haptics = LocalHapticFeedback.current
     val selection = remember(index, bitmap) { PdfTextSelection(haptics) }
+    val chromeTap by rememberUpdatedState(LocalViewerChrome.current.toggle)
     val scope = rememberCoroutineScope()
     val currentSource by rememberUpdatedState(source)
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -302,7 +303,7 @@ private fun PdfPageSlot(
             .then(
                 if (image == null) Modifier else Modifier
                     .pointerInput(index, bitmap) {
-                        detectTapGestures(onTap = { if (selection.range.value != null) selection.clear() })
+                        detectTapGestures(onTap = { if (selection.range.value != null) selection.clear() else chromeTap() })
                     }
                     .pointerInput(index, bitmap) {
                         var active = false

@@ -92,7 +92,7 @@ fun ArchiveToolContent(
         } else {
             item("hero") {
                 ToolHero(
-                    icon = if (compress) EzIcons.Archive else EzIcons.Folder,
+                    icon = if (compress) EzIcons.Archive else EzIcons.Unarchive,
                     tint = EzColors.Primary,
                     title = title,
                     blurb = if (compress) {
@@ -125,7 +125,7 @@ fun ArchiveToolContent(
                         FilePickCard(
                             title = "Choose an archive",
                             hint = "Choose a ZIP, TAR, TAR.GZ, or 7z file",
-                            icon = EzIcons.Folder,
+                            icon = EzIcons.Archive,
                             tint = EzColors.Primary,
                             onClick = onPickArchive,
                         )
@@ -165,7 +165,7 @@ private fun ArchiveBottomBar(state: ArchiveUiState, onEvent: (ArchiveEvent) -> U
             label = label,
             enabled = state.canStart,
             onClick = { onEvent(ArchiveEvent.Run) },
-            icon = if (compress) EzIcons.Archive else EzIcons.Folder,
+            icon = if (compress) EzIcons.Archive else EzIcons.Unarchive,
             running = state.running,
             progress = progressFraction(state.progress),
         )

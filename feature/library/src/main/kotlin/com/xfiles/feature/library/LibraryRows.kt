@@ -227,7 +227,7 @@ internal fun FileRow(
                             actions.onCompress()
                         }
                         actions.onExtract?.let { extract ->
-                            FileMenuItem("Extract", EzIcons.Folder) {
+                            FileMenuItem("Extract", EzIcons.Unarchive) {
                                 menuOpen = false
                                 extract()
                             }
@@ -344,7 +344,7 @@ internal fun LibraryCategory.icon(): ImageVector? = when (this) {
     LibraryCategory.All -> null
     LibraryCategory.Pdf -> EzIcons.PdfFile
     LibraryCategory.Docs -> EzIcons.Document
-    LibraryCategory.Slides -> EzIcons.Play
+    LibraryCategory.Slides -> EzIcons.Slideshow
     LibraryCategory.Sheets -> EzIcons.Table
     LibraryCategory.Books -> EzIcons.Book
     LibraryCategory.Images -> EzIcons.Image

@@ -50,6 +50,7 @@ internal fun ColumnScope.SuppliedSheetGrid(
     hasMultipleSheets: Boolean,
 ) {
     val haptics = rememberHaptics()
+    val toggleChrome = LocalViewerChrome.current.toggle
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     var selected by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var scroller by remember { mutableStateOf<SheetGridScroller?>(null) }
@@ -130,7 +131,8 @@ internal fun ColumnScope.SuppliedSheetGrid(
                 val activate: () -> Unit = {
                     haptics.tick()
                     selected = address
-                    if (cellEditor != null) editing = EditTarget(sheet.title, number, anchorColumn, text)
+                    // An editable cell opens its editor; in a read-only sheet the tap also hides or shows the bars.
+                    if (cellEditor != null) editing = EditTarget(sheet.title, number, anchorColumn, text) else toggleChrome()
                 }
                 if (merge == null) {
                     SpreadsheetCell(

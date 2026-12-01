@@ -108,7 +108,7 @@ fun ArchiveBrowser(
                             pendingExportFolder = ""
                             pickFolder.launch(null)
                         }) {
-                            Icon(EzIcons.Archive, contentDescription = "Extract everything to a folder")
+                            Icon(EzIcons.Unarchive, contentDescription = "Extract everything to a folder")
                         }
                     }
                 }
@@ -304,7 +304,7 @@ private fun ArchiveRow(node: ArchiveNode, showPath: Boolean, onOpen: () -> Unit,
         }
         if (onExtract != null) {
             IconButton(onClick = onExtract) {
-                Icon(EzIcons.Archive, contentDescription = "Extract ${node.name} to a folder")
+                Icon(EzIcons.Unarchive, contentDescription = "Extract ${node.name} to a folder")
             }
         }
     }

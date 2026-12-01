@@ -1,0 +1,82 @@
+name: iOS build
+
+# Builds the SwiftUI app for devices without signing and keeps the result as a run artifact. The IPA has to be
+# signed with an Apple certificate (or a sideloading tool) before it can be installed.
+on:
+  pull_request:
+    branches: [dev-deploy]
+    paths:
+      - "iosApp/**"
+      - "engine/**"
+      - "rust-toolchain.toml"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-build:
+    # The arm64 runners often never pick the job up; the Intel runner builds the same device binary.
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      # rust-toolchain.toml pins the toolchain; the iOS target is added to that same toolchain.
+      - name: Rust toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project iosApp/Xfiles.xcodeproj \
+            -scheme Xfiles \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Package the unsigned IPA
+        run: |
+          app="$RUNNER_TEMP/derived/Build/Products/Release-iphoneos/Xfiles.app"
+          test -d "$app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/Xfiles-unsigned.ipa" Payload)
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: xfiles-ios-unsigned
+          path: Xfiles-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
