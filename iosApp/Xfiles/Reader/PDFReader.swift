@@ -88,7 +88,7 @@ struct PDFReader: View {
             visited += 1
             if let page = node.destination?.page, let label = node.label {
                 let index = document.index(for: page)
-                if index >= 0 && index < document.pageCount {
+                if (0..<document.pageCount).contains(index) {
                     entries.append(OutlineEntry(id: entries.count, title: label, page: index, depth: max(0, depth - 1)))
                 }
             }
