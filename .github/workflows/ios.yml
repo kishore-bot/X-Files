@@ -11,6 +11,9 @@ on:
       - "rust-toolchain.toml"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
+  # Temporary, for this branch only: runs the build before the workflow reaches dev-deploy.
+  push:
+    branches: [ios-ci-intel]
 
 permissions:
   contents: read
@@ -21,7 +24,7 @@ concurrency:
 
 jobs:
   ios-build:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
