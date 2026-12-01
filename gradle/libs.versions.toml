@@ -7,7 +7,7 @@ min-sdk = "30"
 target-sdk = "37"
 activity = "1.13.0"
 compose-bom = "2026.11.01"
-haze = "2.0.1"
+haze = "2.1.0"
 
 oxikt = "1.4.0"
 ndk = "29.0.14206865"
