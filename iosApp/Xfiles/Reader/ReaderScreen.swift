@@ -16,10 +16,20 @@ struct ReaderScreen: View {
     @State private var commandAfterDismissal: ReaderCommand?
     @State private var destinationAfterDismissal: FilyDestination?
     @State private var toolPreset: DocumentTools.Operation?
+    @State private var chromeHidden = false
 
     private enum Panel: String, Identifiable {
         case tools, fily, signatures, editText, markup, scanner, duplicates, contents
         var id: Self { self }
+    }
+
+    // A single tap hides the navigation bar and status bar on the readers one reads through, and the next
+    // tap brings them back, as in the Android app. Media has its own controls; archives and Quick Look do not.
+    private func canHideChrome(_ kind: DocumentKind) -> Bool {
+        switch kind {
+        case .pdf, .text, .book, .office, .sheet, .slides, .image: true
+        case .media, .archive, .other: false
+        }
     }
 
     var body: some View {
@@ -61,6 +71,15 @@ struct ReaderScreen: View {
                 ProgressView("Opening file")
             }
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded {
+            if let file, canHideChrome(file.record.viewerKind) {
+                withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() }
+            }
+        })
+        .statusBarHidden(chromeHidden)
+        .persistentSystemOverlays(chromeHidden ? .hidden : .automatic)
+        .toolbar(chromeHidden ? .hidden : .visible, for: .navigationBar)
         .navigationTitle(file?.record.name ?? "Reader")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
