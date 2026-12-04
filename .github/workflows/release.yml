@@ -124,19 +124,30 @@ jobs:
           export LIBCLANG_PATH="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/lib"
           export PATH="$ANDROID_HOME/cmake/$CMAKE_VERSION/bin:$PATH"
           ./gradlew --no-configuration-cache :sharedLogic:testAndroidHostTest :androidApp:assembleProdRelease \
-            -Pxfiles.version=${{ steps.version.outputs.name }}
+            -Pxfiles.version=${{ steps.version.outputs.name }} -Pxfiles.splitAbis
 
-      - name: Name and checksum the APK
-        id: apk
+      - name: Name and checksum the APKs
         run: |
-          src=$(ls androidApp/build/outputs/apk/prod/release/*.apk | head -1)
-          bash scripts/verify-ffmpeg-apk.sh "$src"
+          set -o pipefail
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$apksigner" verify "$src"
-          out="Xfiles-${{ steps.version.outputs.name }}.apk"
-          cp "$src" "$out"
-          sha256sum "$out" > "$out.sha256"
-          echo "file=$out" >> "$GITHUB_OUTPUT"
+          mkdir -p release-assets
+          shopt -s nullglob
+          apks=(androidApp/build/outputs/apk/prod/release/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then echo "No release APKs were built." >&2; exit 1; fi
+          for src in "${apks[@]}"; do
+            # androidApp-prod-<abi>-release.apk, where <abi> is arm64-v8a, x86_64 or universal.
+            base=$(basename "$src"); mid=${base#*-prod-}; mid=${mid%-release.apk}
+            case "$mid" in
+              universal) abis="arm64-v8a x86_64" ;;
+              arm64-v8a|x86_64) abis="$mid" ;;
+              *) echo "Unexpected APK name: $base" >&2; exit 1 ;;
+            esac
+            bash scripts/verify-ffmpeg-apk.sh "$src" "$abis"
+            "$apksigner" verify "$src"
+            cp "$src" "release-assets/Xfiles-${{ steps.version.outputs.name }}-${mid}.apk"
+          done
+          (cd release-assets && for f in *.apk; do sha256sum "$f" > "$f.sha256"; done)
+          ls -l release-assets
 
       - name: Publish the release
         uses: softprops/action-gh-release@v3
@@ -145,6 +156,4 @@ jobs:
           name: Xfiles ${{ steps.version.outputs.name }}
           prerelease: ${{ steps.version.outputs.prerelease }}
           generate_release_notes: true
-          files: |
-            ${{ steps.apk.outputs.file }}
-            ${{ steps.apk.outputs.file }}.sha256
+          files: release-assets/*

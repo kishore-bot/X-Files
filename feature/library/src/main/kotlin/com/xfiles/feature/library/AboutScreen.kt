@@ -29,8 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,12 +53,23 @@ import com.xfiles.design.glassCard
 private const val SOURCE = "https://github.com/kishore-bot/X-Files"
 private enum class AboutPanel { Feedback, Licenses, Privacy, Formats }
 
+/** The state of a user-initiated "Check for updates", shown as a line under the version. */
+private sealed interface UpdateStatus {
+    data object Idle : UpdateStatus
+    data object Checking : UpdateStatus
+    data object UpToDate : UpdateStatus
+    data class Available(val version: String, val url: String) : UpdateStatus
+    data object Failed : UpdateStatus
+}
+
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     var panel by rememberSaveable { mutableStateOf<AboutPanel?>(null) }
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var update by remember { mutableStateOf<UpdateStatus>(UpdateStatus.Idle) }
     val (version, build) = remember(context) { packageVersion(context) }
     fun open(url: String) {
         try {
@@ -87,6 +100,37 @@ fun AboutScreen(onBack: () -> Unit) {
                                 Text("Build $build", Modifier.align(Alignment.CenterVertically), color = EzColors.TextSecondary)
                             }
                             TextButton(onClick = { open("$SOURCE/releases") }) { Text("Release notes") }
+                            TextButton(
+                                onClick = {
+                                    if (update !is UpdateStatus.Checking) {
+                                        update = UpdateStatus.Checking
+                                        scope.launch {
+                                            update = UpdateCheck.latest().fold(
+                                                onSuccess = {
+                                                    if (version.isNotBlank() && UpdateCheck.isNewer(it.version, version)) {
+                                                        UpdateStatus.Available(it.version, it.url)
+                                                    } else {
+                                                        UpdateStatus.UpToDate
+                                                    }
+                                                },
+                                                onFailure = { UpdateStatus.Failed },
+                                            )
+                                        }
+                                    }
+                                },
+                                enabled = update !is UpdateStatus.Checking,
+                            ) { Text("Check for updates") }
+                        }
+                        when (val u = update) {
+                            UpdateStatus.Checking ->
+                                Text("Checking…", style = MaterialTheme.typography.bodySmall, color = EzColors.TextSecondary)
+                            UpdateStatus.UpToDate ->
+                                Text("You're on the latest version.", style = MaterialTheme.typography.bodySmall, color = EzColors.TextSecondary)
+                            UpdateStatus.Failed ->
+                                Text("Couldn't check right now. Try again later.", style = MaterialTheme.typography.bodySmall, color = EzColors.TextSecondary)
+                            is UpdateStatus.Available ->
+                                TextButton(onClick = { open(u.url) }) { Text("Version ${u.version} is available — get it") }
+                            UpdateStatus.Idle -> Unit
                         }
                     }
                 }
