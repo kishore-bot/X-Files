@@ -42,18 +42,26 @@ import kotlinx.coroutines.delay
 
 /** The dark stage Fily was drawn for (the night splash colour); the light splash fades into it. */
 private val Stage = Color(0xFF140A12)
-private const val FLIGHT_MS = 800
-private const val HOVER_MS = 600L
+// The first launch gets the full flight with a hover; later launches get a quick greeting with no pause.
+private const val FLIGHT_FIRST_MS = 700
+private const val FLIGHT_AGAIN_MS = 460
+private const val HOVER_FIRST_MS = 420L
 private const val EXIT_MS = 280
-private const val SKIP_MS = 150
+private const val SKIP_MS = 140
+private const val SEEN_SPLASH = "seen_fily_splash"
 
 /**
  * Puts Fily's launch flight over the app: [FilySplash] in a view of its own, removed when it ends. It goes on after
- * setContent, which would otherwise replace it.
+ * setContent, which would otherwise replace it. The full flight plays once; later launches get a shorter greeting.
  */
 internal fun ComponentActivity.showFilySplash() {
+    val prefs = getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE)
+    val firstTime = !prefs.getBoolean(SEEN_SPLASH, false)
+    prefs.edit().putBoolean(SEEN_SPLASH, true).apply()
     val view = ComposeView(this)
-    view.setContent { FilySplash(onFinished = { view.post { (view.parent as? ViewGroup)?.removeView(view) } }) }
+    view.setContent {
+        FilySplash(firstTime = firstTime, onFinished = { view.post { (view.parent as? ViewGroup)?.removeView(view) } })
+    }
     addContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 }
 
@@ -62,7 +70,7 @@ internal fun ComponentActivity.showFilySplash() {
  * flies up as the app appears. A tap skips it. It starts on the splash's own colour, so the hand-over is seamless.
  */
 @Composable
-internal fun FilySplash(onFinished: () -> Unit) {
+internal fun FilySplash(firstTime: Boolean, onFinished: () -> Unit) {
     val done by rememberUpdatedState(onFinished)
     val flight = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }
@@ -70,9 +78,9 @@ internal fun FilySplash(onFinished: () -> Unit) {
     var skipped by remember { mutableStateOf(false) }
     LaunchedEffect(skipped) {
         if (!skipped) {
-            flight.animateTo(1f, tween(FLIGHT_MS, easing = CubicBezierEasing(0.15f, 0.7f, 0.25f, 1f)))
+            flight.animateTo(1f, tween(if (firstTime) FLIGHT_FIRST_MS else FLIGHT_AGAIN_MS, easing = CubicBezierEasing(0.15f, 0.7f, 0.25f, 1f)))
             landed = true
-            delay(HOVER_MS)
+            if (firstTime) delay(HOVER_FIRST_MS)
         }
         exit.animateTo(1f, tween(if (skipped) SKIP_MS else EXIT_MS, easing = FastOutLinearInEasing))
         done()
@@ -104,16 +112,18 @@ internal fun FilySplash(onFinished: () -> Unit) {
                 state = if (landed) FilyMascotState.Happy else FilyMascotState.Idle,
                 size = 200.dp,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Xfiles",
-                color = Color.White,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer { alpha = ((flight.value - 0.6f) / 0.4f).coerceIn(0f, 1f) },
-            )
+            if (firstTime) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Xfiles",
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.graphicsLayer { alpha = ((flight.value - 0.6f) / 0.4f).coerceIn(0f, 1f) },
+                )
+            }
         }
     }
 }
