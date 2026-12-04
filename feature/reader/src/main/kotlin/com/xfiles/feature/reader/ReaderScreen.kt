@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xfiles.core.documents.FileEntry
@@ -343,6 +344,13 @@ fun ReaderScreen(
         LocalViewerChrome provides ViewerChrome(chromeVisible, toggleChrome),
     ) {
         Box(Modifier.fillMaxSize()) {
+            // The first time a file that can hide its bars is open, a brief pill explains the tap gesture.
+            if (!inPip) {
+                TapToHideHint(
+                    canHide = canHideChrome,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp).zIndex(1f),
+                )
+            }
             Column(Modifier.fillMaxSize().padding(horizontal = if (inPip) 0.dp else 12.dp, vertical = if (inPip) 0.dp else 8.dp)) {
                 AnimatedVisibility(
                     visible = chromeVisible && !inPip && !epub,
