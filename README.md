@@ -14,7 +14,9 @@ An offline-first file library, reader, editor, and media player for Android, iPh
 
 Android 11 and later. The signed APK supports `arm64-v8a` and `x86_64`. The current source version is set in [gradle.properties](gradle.properties).
 
-[Download beta.09](https://github.com/kishore-bot/X-Files/releases/download/v1.0.0-beta.09/Xfiles-1.0.0-beta.09.apk) · [SHA-256 checksum](https://github.com/kishore-bot/X-Files/releases/download/v1.0.0-beta.09/Xfiles-1.0.0-beta.09.apk.sha256) · [All Android releases](https://github.com/kishore-bot/X-Files/releases)
+[Download the latest APK](https://github.com/kishore-bot/X-Files/releases/latest) · [All Android releases](https://github.com/kishore-bot/X-Files/releases)
+
+Each release lists its APK and a SHA-256 checksum. The `/releases/latest` link always points at the current release.
 
 <a id="features"></a>
 
