@@ -69,6 +69,20 @@ android {
             keyPassword = System.getenv("XFILES_KEY_PASSWORD")
         }
     }
+    // Per-ABI release APKs (opt-in with -Pxfiles.splitAbis, which the release workflow passes) so a phone
+    // downloads only its own native libraries — the Rust engine, FFmpeg and llama.cpp roughly halve the size.
+    // A universal APK is still produced for anyone who wants one file. Debug and day-to-day builds stay
+    // universal, which is faster to assemble and keeps the PR check's single-APK expectations intact.
+    if (providers.gradleProperty("xfiles.splitAbis").isPresent) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a", "x86_64")
+                isUniversalApk = true
+            }
+        }
+    }
     // dev: day-to-day builds, installable next to prod. prod: what users get.
     flavorDimensions += "env"
     productFlavors {
