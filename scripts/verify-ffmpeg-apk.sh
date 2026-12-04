@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-apk=${1:?Usage: verify-ffmpeg-apk.sh APK}
+apk=${1:?Usage: verify-ffmpeg-apk.sh APK [ABIS]}
+# The ABIs this APK is expected to carry. A universal or unsplit APK has both (the default); a per-ABI
+# split APK has only its own, so the release workflow passes that single ABI.
+abis=${2:-arm64-v8a x86_64}
 entries=$(unzip -Z1 "$apk")
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
@@ -18,7 +21,7 @@ if [[ -z "$zipalign" ]]; then
 fi
 "$zipalign" -c -P 16 4 "$apk"
 
-for abi in arm64-v8a x86_64; do
+for abi in $abis; do
   case "$abi" in
     arm64-v8a) machine=AArch64 ;;
     x86_64) machine='Advanced Micro Devices X86-64' ;;
