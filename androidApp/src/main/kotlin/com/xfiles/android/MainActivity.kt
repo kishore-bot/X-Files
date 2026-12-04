@@ -309,6 +309,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Fily flies in on a plain launch from the home screen; opening a file, a share or a widget button goes straight in.
+        val plainLaunch = intent.action == Intent.ACTION_MAIN && intent.getStringExtra(WidgetActions.EXTRA) == null
+        if (savedInstanceState == null && plainLaunch && android.animation.ValueAnimator.areAnimatorsEnabled()) showFilySplash()
     }
 
     @Composable
