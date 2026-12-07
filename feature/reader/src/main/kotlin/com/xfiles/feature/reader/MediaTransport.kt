@@ -27,9 +27,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -216,8 +218,12 @@ private fun MediaSeekBar(
         activeTrackColor = EzColors.PrimaryLight,
         inactiveTrackColor = Color.White.copy(alpha = 0.34f),
     )
+    // Material3 1.5 only offers custom thumb and track slots on the SliderState overload. Passing
+    // onValueChange keeps the slider controlled, so mirror the playback fraction into the state.
+    val state = remember { SliderState(value = fraction) }
+    SideEffect { state.value = fraction }
     Slider(
-        value = fraction,
+        state = state,
         onValueChange = { value ->
             pendingFinish?.cancel()
             val step = (value * SCRUB_STEPS).toInt()
