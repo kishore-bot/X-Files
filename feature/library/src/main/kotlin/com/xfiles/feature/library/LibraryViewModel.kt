@@ -87,6 +87,13 @@ class LibraryViewModel @Inject constructor(
     private val mutableCategory = MutableStateFlow(LibraryCategory.entries.firstOrNull { it.name == progress.read("library", "category") } ?: LibraryCategory.All)
     /** The selected filter chip. */
     val category = mutableCategory.asStateFlow()
+    private val mutableTabRequest = MutableStateFlow<String?>(null)
+    /** A bottom tab Fily asked for ("Library", "Recent"); the screen shows it once, then clears the request. */
+    val tabRequest = mutableTabRequest.asStateFlow()
+
+    fun requestTab(name: String?) {
+        mutableTabRequest.value = name
+    }
 
     /** Names indexed once per list change (on a background dispatcher), not once per keystroke. */
     private val fileCorpus: Flow<Corpus> = corpus(library.map { it.files })

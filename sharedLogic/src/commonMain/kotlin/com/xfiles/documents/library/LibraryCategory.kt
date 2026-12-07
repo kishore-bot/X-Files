@@ -35,7 +35,7 @@ fun libraryCategories(name: String): Set<LibraryCategory> {
         "csv", "tsv" -> setOf(LibraryCategory.Sheets, LibraryCategory.Data)
         "json", "geojson", "jsonl", "ndjson" -> setOf(LibraryCategory.Data)
         "xml", "svg", "plist" -> setOf(LibraryCategory.Data, LibraryCategory.Code)
-        "zip" -> setOf(LibraryCategory.Archives)
+        "zip", "tar", "tgz", "gz", "7z" -> setOf(LibraryCategory.Archives)
         "html", "htm", "xhtml", "md", "markdown", "log", "txt", "text" -> setOf(LibraryCategory.Text)
         "mp4", "m4v", "mov", "3gp", "3g2", "webm", "mkv",
         "mp3", "m4a", "aac", "wav", "ogg", "oga", "opus", "flac", "amr", "mid", "midi" -> setOf(LibraryCategory.Media)

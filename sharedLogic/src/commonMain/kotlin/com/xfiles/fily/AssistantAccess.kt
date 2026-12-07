@@ -24,10 +24,14 @@ class AssistantAccess(private val storage: FilyPreferences) {
     val contentAccess: StateFlow<Boolean> = contentState.asStateFlow()
     val generation: Long get() = policy.value.generation
 
+    /**
+     * Turning Fily on also allows reading file contents, since nearly every question about a file needs it; the
+     * user can still switch contents off on its own. Turning Fily off always revokes both.
+     */
     fun setEnabled(on: Boolean) {
         val current = policy.value
         if (on == current.enabled) return
-        save(current.copy(enabled = on, content = false, generation = nextGeneration(current.generation)))
+        save(current.copy(enabled = on, content = on, generation = nextGeneration(current.generation)))
     }
 
     fun setContentAccess(on: Boolean) {

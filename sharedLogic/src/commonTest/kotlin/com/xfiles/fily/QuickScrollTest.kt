@@ -33,6 +33,26 @@ class QuickScrollTest {
     }
 
     @Test
+    fun pageCommandsScrollAFileWithoutPages() {
+        assertEquals("scroll_down", op("next page"))
+        assertEquals("scroll_up", op("previous page"))
+        assertEquals("scroll_up", op("page up"))
+        val paged = listOf("next_page", "previous_page", "scroll_down", "scroll_up")
+        assertEquals("previous_page", QuickCommands.parse("previous page", paged)?.operation)
+    }
+
+    @Test
+    fun libraryFiltersWithoutASectionWord() {
+        assertEquals("pdf", QuickCommands.librarySection("show pdfs"))
+        assertEquals("images", QuickCommands.librarySection("show me all my photos"))
+        assertEquals("recent", QuickCommands.librarySection("go to recent"))
+        assertEquals("slides", QuickCommands.librarySection("open the slides tab"))
+        assertEquals("all", QuickCommands.librarySection("show all files"))
+        assertNull(QuickCommands.librarySection("open my notes"))
+        assertNull(QuickCommands.librarySection("show the falcon meeting notes"))
+    }
+
+    @Test
     fun nothingWhenTheViewerCannotScroll() {
         assertNull(QuickCommands.parse("scroll down the page", listOf("next_page")))
     }

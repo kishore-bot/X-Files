@@ -14,6 +14,15 @@ class DocumentKindTest {
     }
 
     @Test
+    fun opensTarGzipAndSevenZipArchives() {
+        for (name in listOf("backup.tar", "backup.TAR.GZ", "backup.tgz", "notes.txt.gz", "photos.7z", "bundle.zip")) {
+            assertEquals(true, isArchiveName(name), name)
+            assertEquals(DocumentKind.Document, documentKindFromName(name), name)
+        }
+        assertEquals(false, isArchiveName("report.pdf"))
+    }
+
+    @Test
     fun handlesUnknownAndMissingExtensions() {
         assertEquals(DocumentKind.Unknown, documentKindFromName("archive.unsupported"))
         assertEquals(DocumentKind.Unknown, documentKindFromName("pdf"))

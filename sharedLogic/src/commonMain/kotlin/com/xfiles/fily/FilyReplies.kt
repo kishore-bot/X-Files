@@ -108,8 +108,9 @@ internal object FilyReplies {
     private fun count(n: Int, more: Boolean) = if (more) "at least $n files" else "$n files"
 
     private fun failure(tool: String, args: JsonObject?, reason: String?): String? = when (reason) {
-        "access_off" -> "Fily's file access is off. You can turn it on in Xfiles Info."
-        "content_restricted" -> "I'm not allowed to read inside files. You can allow it in Xfiles Info."
+        "access_off" -> "Fily is switched off. Turn on Enable Fily in Fily settings, the gear at the top of this panel."
+        "content_restricted" ->
+            "I'm not allowed to read inside files. Turn on Allow access to file contents in Fily settings, the gear at the top of this panel."
         "not_available" -> "I couldn't find that file."
         "busy" -> "That tool is busy. Wait for it to finish, then try again."
         "editor_confirmation_needed" -> "Your current draft is still open. Choose whether to replace it when you close Fily."

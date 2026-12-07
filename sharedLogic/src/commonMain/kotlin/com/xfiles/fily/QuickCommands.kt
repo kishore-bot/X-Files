@@ -34,8 +34,9 @@ object QuickCommands {
             text.matches(Regex("""^(go to )?(the )?(last|final) (page|slide)$""")) && can("go_to_page") && pageCount != null ->
                 QuickCommand("go_to_page", pageCount.toString())
             text.matches(Regex("""^(go to )?(the )?first (page|slide)$""")) && can("go_to_page") -> QuickCommand("go_to_page", "1")
-            text.matches(Regex("""^(go to |show |show me )?(the )?next (page|slide)$|^(turn the )?page$|^page down$""")) -> pick("next_page")
-            text.matches(Regex("""^(go to |show |go back to )?(the )?previous (page|slide)$|^(go )?back (a|one) (page|slide)$|^page up$""")) -> pick("previous_page")
+            // In a file without pages (text, Markdown, a web page) "next page" means a screen further down.
+            text.matches(Regex("""^(go to |show |show me )?(the )?next (page|slide)$|^(turn the )?page$|^page down$""")) -> pick("next_page", "scroll_down")
+            text.matches(Regex("""^(go to |show |go back to )?(the )?previous (page|slide)$|^(go )?back (a|one) (page|slide)$|^page up$""")) -> pick("previous_page", "scroll_up")
             text.matches(Regex("""^(show |show me )?(the )?next (photo|picture|image|pic)$""")) -> pick("next_photo")
             text.matches(Regex("""^(show |show me )?(the )?previous (photo|picture|image|pic)$""")) -> pick("previous_photo")
             text.matches(Regex("""^(go )?(next|forward)( one)?$""")) -> pick("next_page", "next_photo")
@@ -142,14 +143,21 @@ object QuickCommands {
         "archives" to "archive|archives|zip|zips|zip files",
     )
     private val sectionRequest = Regex(
-        """^(go to|open|show me|show|switch to|take me to)( the| my)? (.+?)( section| tab| category| filter| files| folder)( of the app| in the app)?$""",
+        """^(go to|open|show me|show|switch to|take me to)( all my| the| my| all)? (.+?)( section| tab| category| filter| files| folder)?( of the app| in the app)?$""",
     )
 
-    /** "go to the slides section", "show me the PDF tab": the library filter to show ("slides"), or null. */
+    /**
+     * "go to the slides section", "show me the PDF tab", "show pdfs": the library filter to show ("slides"), or null.
+     * "open <word>" is usually a file ("open my notes"), so it needs a section word ("open the PDF tab").
+     */
     fun librarySection(request: String): String? {
         val text = request.lowercase().replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex(" +"), " ").trim().replace(filler, "").trim()
-        val words = sectionRequest.matchEntire(text)?.groupValues?.get(3) ?: return null
-        return sections.entries.firstOrNull { (_, names) -> words in names.split('|') }?.key
+        val match = sectionRequest.matchEntire(text) ?: return null
+        if (match.groupValues[1] == "open" && match.groupValues[4].isEmpty()) return null
+        // "show all files": "all" may be the section itself, not a word before it.
+        val candidates = listOf(match.groupValues[3], (match.groupValues[2] + " " + match.groupValues[3]).trim(),
+            (match.groupValues[2] + " " + match.groupValues[3] + match.groupValues[4]).trim())
+        return candidates.firstNotNullOfOrNull { words -> sections.entries.firstOrNull { (_, names) -> words in names.split('|') }?.key }
     }
 
     private val choice = Regex("""^(the |that )?(first|second|third|fourth|fifth|last|top|\d+(?:st|nd|rd|th)|number (\w+))( one| file| document)?$""")
