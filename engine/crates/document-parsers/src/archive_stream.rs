@@ -390,7 +390,7 @@ fn gzip_member(file: &mut dyn ReadSeek, cancel: &CancelToken) -> Result<(String,
         .header()
         .and_then(|header| header.filename())
         .and_then(|bytes| std::str::from_utf8(bytes).ok())
-        .and_then(|name| name.rsplit(['/', '\']).next())
+        .and_then(|name| name.rsplit(['/', '\\']).next())
         .map(str::trim)
         .filter(|name| !name.is_empty() && *name != "." && *name != "..")
         .unwrap_or(GZIP_FALLBACK_NAME)
