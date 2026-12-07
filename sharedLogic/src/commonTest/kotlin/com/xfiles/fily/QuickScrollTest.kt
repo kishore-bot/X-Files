@@ -33,6 +33,15 @@ class QuickScrollTest {
     }
 
     @Test
+    fun pageCommandsScrollAFileWithoutPages() {
+        assertEquals("scroll_down", op("next page"))
+        assertEquals("scroll_up", op("previous page"))
+        assertEquals("scroll_up", op("page up"))
+        val paged = listOf("next_page", "previous_page", "scroll_down", "scroll_up")
+        assertEquals("previous_page", QuickCommands.parse("previous page", paged)?.operation)
+    }
+
+    @Test
     fun nothingWhenTheViewerCannotScroll() {
         assertNull(QuickCommands.parse("scroll down the page", listOf("next_page")))
     }

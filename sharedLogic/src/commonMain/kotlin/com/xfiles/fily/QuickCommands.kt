@@ -34,8 +34,9 @@ object QuickCommands {
             text.matches(Regex("""^(go to )?(the )?(last|final) (page|slide)$""")) && can("go_to_page") && pageCount != null ->
                 QuickCommand("go_to_page", pageCount.toString())
             text.matches(Regex("""^(go to )?(the )?first (page|slide)$""")) && can("go_to_page") -> QuickCommand("go_to_page", "1")
-            text.matches(Regex("""^(go to |show |show me )?(the )?next (page|slide)$|^(turn the )?page$|^page down$""")) -> pick("next_page")
-            text.matches(Regex("""^(go to |show |go back to )?(the )?previous (page|slide)$|^(go )?back (a|one) (page|slide)$|^page up$""")) -> pick("previous_page")
+            // In a file without pages (text, Markdown, a web page) "next page" means a screen further down.
+            text.matches(Regex("""^(go to |show |show me )?(the )?next (page|slide)$|^(turn the )?page$|^page down$""")) -> pick("next_page", "scroll_down")
+            text.matches(Regex("""^(go to |show |go back to )?(the )?previous (page|slide)$|^(go )?back (a|one) (page|slide)$|^page up$""")) -> pick("previous_page", "scroll_up")
             text.matches(Regex("""^(show |show me )?(the )?next (photo|picture|image|pic)$""")) -> pick("next_photo")
             text.matches(Regex("""^(show |show me )?(the )?previous (photo|picture|image|pic)$""")) -> pick("previous_photo")
             text.matches(Regex("""^(go )?(next|forward)( one)?$""")) -> pick("next_page", "next_photo")
