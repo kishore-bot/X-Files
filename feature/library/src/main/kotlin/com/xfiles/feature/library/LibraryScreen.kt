@@ -112,7 +112,6 @@ import com.xfiles.design.EzTextButton
 import com.xfiles.design.FileNameStyle
 import com.xfiles.design.FileTypeTile
 import com.xfiles.design.FilyMascot
-import com.xfiles.design.FilyMascotCallToAction
 import com.xfiles.design.GlassIconButton
 import com.xfiles.design.LocalFilyOpen
 import com.xfiles.design.LocalHapticsEnabled
@@ -312,7 +311,6 @@ fun LibraryScreen(
         if (chromeHeight > 0) chromeHeight.toDp() + 12.dp else PortraitClearance
     }
     val startClearance = if (landscape) 112.dp else 0.dp
-    val showsAssistant = tab == HomeTab.Library && (query.isNotEmpty() || !noFolders)
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -501,18 +499,17 @@ fun LibraryScreen(
                             query.isNotEmpty() -> "No matching file names"
                             tab == HomeTab.Recent -> "No recent files"
                             noFolders -> "No folders added"
-                            else -> "No matching files"
+                            fileCategory == LibraryCategory.All -> "No files found"
+                            else -> "No ${emptyNoun(fileCategory)} found"
                         }
                         val description = when {
-                            query.isNotEmpty() -> "Try another search or category."
+                            query.isNotEmpty() -> "Try another name or category."
                             tab == HomeTab.Recent -> "Open a file to see it here."
                             noFolders -> "Add a folder to browse the files in it."
-                            else -> "Try another search or category."
+                            fileCategory == LibraryCategory.All -> "Your linked folders have no files yet."
+                            else -> "Your linked folders have no ${emptyNoun(fileCategory)}."
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            EmptyMessage(title, description)
-                            if (showsAssistant) FilyMascotCallToAction(onAsk = onFily, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-                        }
+                        EmptyMessage(title, description)
                     }
                 } else {
                     items(matching, key = { "$section|${it.uri}" }, contentType = { "file" }) { file ->
@@ -528,7 +525,7 @@ fun LibraryScreen(
                             playback = if (file.kind == DocumentKind.Video) {
                                 remember(file.uri, playbackRevision) { playbackFor(file) }
                             } else null,
-                            modifier = if (reducedMotion) Modifier else Modifier.animateItem(placementSpec = EzMotion.defaultSpatial()),
+                            modifier = if (reducedMotion) Modifier else Modifier.animateItem(fadeOutSpec = null, placementSpec = EzMotion.defaultSpatial()),
                         )
                     }
                 }
@@ -548,7 +545,7 @@ fun LibraryScreen(
                         SearchNote("No matches inside these files.")
                     }
                     items(visibleHits, key = { "inside|${it.file.uri}" }, contentType = { "snippet" }) { hit ->
-                        val motion = if (reducedMotion) Modifier else Modifier.animateItem(placementSpec = EzMotion.defaultSpatial())
+                        val motion = if (reducedMotion) Modifier else Modifier.animateItem(fadeOutSpec = null, placementSpec = EzMotion.defaultSpatial())
                         ContentMatchRow(hit, onClick = { onFile(hit.file) }, modifier = RowGutter.then(motion))
                     }
                 }
@@ -632,4 +629,20 @@ private fun scrollRange(info: LazyListLayoutInfo): Int {
     if (first.index > 0 || last.index < info.totalItemsCount - 1) return Int.MAX_VALUE
     val content = (last.offset + last.size + info.afterContentPadding) - (first.offset - info.beforeContentPadding)
     return content - info.viewportSize.height
+}
+
+/** The plural the empty message uses: "No PDFs found", "No spreadsheets found". */
+private fun emptyNoun(category: LibraryCategory): String = when (category) {
+    LibraryCategory.All -> "files"
+    LibraryCategory.Pdf -> "PDFs"
+    LibraryCategory.Docs -> "documents"
+    LibraryCategory.Slides -> "slides"
+    LibraryCategory.Sheets -> "spreadsheets"
+    LibraryCategory.Books -> "books"
+    LibraryCategory.Images -> "images"
+    LibraryCategory.Media -> "audio or video"
+    LibraryCategory.Text -> "text files"
+    LibraryCategory.Code -> "code files"
+    LibraryCategory.Data -> "data files"
+    LibraryCategory.Archives -> "archives"
 }

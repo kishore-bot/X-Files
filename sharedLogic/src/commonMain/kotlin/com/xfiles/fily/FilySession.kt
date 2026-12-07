@@ -364,7 +364,7 @@ class FilySession(
         const val MAX_HISTORY_TEXT_CHARS = 200
         const val MAX_TOOL_STEPS = 3
         /** What training asked for; the executor caps it to what fits the context. */
-        const val EXCERPT_CHARS = 4000
+        const val EXCERPT_CHARS = 1500
         const val MAX_HISTORY_EXCHANGES = 2
         const val UNOFFERED_TOOL = """{"status":"failed","reason":"unsupported_tool"}"""
         const val MAX_FILE_HINTS = 80
