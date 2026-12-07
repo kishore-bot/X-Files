@@ -36,6 +36,8 @@ class FilySession(
     private val fileNames: () -> List<String> = { emptyList() },
     /** Debug trace of tool results and built-in commands; a no-op in release builds. */
     private val log: (String) -> Unit = {},
+    /** What Fily is doing now ("Reading Falcon meeting notes…"), shown while the model works. */
+    private val progress: (String) -> Unit = {},
 ) {
     /** Completed exchanges, oldest first; each starts with the user's turn. */
     private val history = ArrayList<List<FilyTurn>>()
@@ -132,6 +134,7 @@ class FilySession(
             exchange += FilyTurn(FilyRole.Assistant, buildJsonObject {
                 put("kind", "tool"); put("name", "getDocumentExcerpt"); put("arguments", args)
             }.toString())
+            progress(working("getDocumentExcerpt", args))
             val stepEvidence = mutableListOf<DocumentEvidence>()
             val result = tools.execute("getDocumentExcerpt", args) { stepEvidence.addAll(it) }
             log("Built-in: read open file -> ${result.take(300)}")
@@ -147,7 +150,8 @@ class FilySession(
             val current = this.screen
             val state = FilyTurn(FilyRole.User, FilyPrompt.appState(access.enabled.value, access.contentAccess.value, today(), current))
             val earlier = history.takeLast(MAX_HISTORY_EXCHANGES).flatten()
-            val raw = complete(FilyPrompt.render(system, listOf(state) + earlier + exchange), grammar).trim()
+            progress(if (exchange.any { it.role == FilyRole.Tool }) "Writing the answer…" else "Thinking…")
+            val raw =complete(FilyPrompt.render(system, listOf(state) + earlier + exchange), grammar).trim()
             val response = parseModelResponse(raw)
             exchange += FilyTurn(FilyRole.Assistant, raw)
             val toolName = response.toolName
@@ -164,6 +168,7 @@ class FilySession(
             if (toolName in Grounding.CONTENT_TOOLS) requestedEvidence = true
             val stepEvidence = mutableListOf<DocumentEvidence>()
             val result = if (toolName in toolNames) {
+                progress(working(toolName, response.toolArgs))
                 tools.execute(toolName, withOpenFile(response.toolArgs, this.screen)) { stepEvidence.addAll(it) }
             } else UNOFFERED_TOOL
             log("Tool $toolName -> ${result.take(300)}")
@@ -189,6 +194,21 @@ class FilySession(
             }
         }
         error("unreachable")
+    }
+
+    /** A short line for the step about to run; file names come from the app, never from the model. */
+    private fun working(tool: String, args: JsonObject?): String {
+        val id = (args?.get("documentId") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: screen.selectedDocumentId
+        val name = id?.let(tools::nameOf)?.let(FilyReplies::spoken)
+        return when (tool) {
+            "getDocumentExcerpt" -> if (name != null) "Reading $name…" else "Reading the file…"
+            "findTextInDocument" -> if (name != null) "Searching $name…" else "Searching the file…"
+            "getDocumentInfo" -> "Checking the file…"
+            "searchLibrary", "searchDocuments" -> "Searching your files…"
+            "listRecentDocuments" -> "Checking recent files…"
+            "openDocument" -> "Opening the file…"
+            else -> "Working on it…"
+        }
     }
 
     /** A blank document ID ("what does page 2 say" with a PDF open) means the open file. */

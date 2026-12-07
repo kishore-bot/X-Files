@@ -212,7 +212,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
         needsLanguage -> "Speech pack needed" to Color(0xFFF5A524)
         engineMissing -> "On-device speech recognition needed" to Color(0xFFF5A524)
         recognition == SpeechState.Error -> "Speech recognition unavailable" to Color(0xFFE5484D)
-        ui.working -> "Processing…" to Color(0xFF3E63DD)
+        ui.working -> (ui.progress ?: "Processing…") to Color(0xFF3E63DD)
         speaking == TtsState.Error -> "Offline speech playback unavailable" to Color(0xFFE5484D)
         speaking == TtsState.Speaking -> "Speaking" to Color(0xFF8E4EC6)
         recognition == SpeechState.Listening -> "Listening · speak now" to Color(0xFF30A46C)
@@ -236,7 +236,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
             pack == SpeechPack.Failed -> "The speech pack didn't download. Check your connection and try again."
             needsLanguage -> "To hear you offline, your phone needs a speech pack for this language. Download it, then tap Fily."
             engineMissing -> "Fily needs an on-device speech recognizer. On Android 12 or later, install or enable a compatible speech service, then tap Fily."
-            ui.working -> "Processing…"
+            ui.working -> ui.progress ?: "Processing…"
             ui.error != null -> ui.error.orEmpty()
             else -> ui.reply.orEmpty()
         }

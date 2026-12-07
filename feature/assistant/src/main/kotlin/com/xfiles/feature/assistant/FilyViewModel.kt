@@ -82,6 +82,7 @@ class FilyViewModel @Inject internal constructor(
             today = { LocalDate.now().toString() },
             reader = reader,
             fileNames = fileNames,
+            progress = { step -> mutableUi.value.takeIf { it.working }?.let { mutableUi.value = it.copy(progress = step) } },
         )
     }
 
@@ -214,5 +215,7 @@ data class FilyUiState(
     val request: String? = null,
     val reply: String? = null,
     val working: Boolean = false,
+    /** What Fily is doing while [working] ("Reading Falcon meeting notes…"); null before the first step. */
+    val progress: String? = null,
     val error: String? = null,
 )
