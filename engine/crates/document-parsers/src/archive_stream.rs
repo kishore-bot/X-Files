@@ -1,4 +1,4 @@
-//! Bounded TAR, gzip TAR and 7z adapters for the archive browser.
+//! Bounded TAR, gzip TAR, single-file gzip and 7z adapters for the archive browser.
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read, SeekFrom};
@@ -20,8 +20,13 @@ const SEVEN_Z_MEMORY_KIB: usize = 64 * 1024;
 pub(crate) enum StreamFormat {
     Tar,
     TarGzip,
+    /// One gzipped file that is not a TAR, such as notes.txt.gz: a single entry.
+    Gzip,
     SevenZip,
 }
+
+/// Name for a gzip member when its header carries no usable original file name.
+const GZIP_FALLBACK_NAME: &str = "decompressed";
 
 enum Reader {
     Tar(Box<dyn ReadSeek>, StreamFormat),
@@ -80,7 +85,12 @@ impl StreamIndex {
                 }
                 Reader::Seven(reader)
             }
-            _ => {
+            StreamFormat::Gzip => {
+                let (name, size) = gzip_member(&mut *file, &cancel)?;
+                add(entry_info(name, size, file_size, false))?;
+                Reader::Tar(file, format)
+            }
+            StreamFormat::Tar | StreamFormat::TarGzip => {
                 walk_tar(&mut file, format, MAX_SCAN_BYTES, &cancel, |entry, _| add(entry))?;
                 Reader::Tar(file, format)
             }
@@ -118,6 +128,7 @@ impl StreamIndex {
         progress.start(total, wanted.len() as u32);
         fs::create_dir_all(dest)?;
         let cancel = &self.cancel;
+        let gzip_entry = self.entries.first().cloned();
         let mut extract = |entry: ArchiveEntryInfo, reader: &mut dyn Read| {
             cancel.check()?;
             if !wanted.remove(entry.path.as_str()) {
@@ -139,6 +150,14 @@ impl StreamIndex {
             Ok(())
         };
         match &mut self.reader {
+            Reader::Tar(file, StreamFormat::Gzip) => {
+                if let Some(entry) = gzip_entry {
+                    file.seek(SeekFrom::Start(0))?;
+                    let mut decoder = MultiGzDecoder::new(&mut **file);
+                    let mut member = ScanReader { input: &mut decoder, left: MAX_SCAN_BYTES, cancel };
+                    extract(entry, &mut member)?;
+                }
+            }
             Reader::Tar(file, format) => {
                 walk_tar(file, *format, MAX_SCAN_BYTES, cancel, &mut extract)?;
             }
@@ -336,4 +355,135 @@ pub(crate) fn is_tar_header(header: &[u8; 512]) -> bool {
     let Ok(expected) = u32::from_str_radix(value.trim_matches([' ', '\0']), 8) else { return false };
     let actual = header[..148].iter().chain(&header[156..]).map(|&byte| u32::from(byte)).sum::<u32>() + 8 * 32;
     expected == actual
+}
+
+/// Whether a gzip stream holds a TAR (a .tar.gz) rather than one compressed file (a .gz).
+/// Requires a real header: an all-zero first block is treated as gzipped data, not an empty TAR.
+pub(crate) fn gzip_holds_tar(file: &mut dyn ReadSeek) -> Result<bool> {
+    file.seek(SeekFrom::Start(0))?;
+    let mut header = [0u8; 512];
+    let mut filled = 0;
+    {
+        let mut decoder = MultiGzDecoder::new(&mut *file);
+        while filled < header.len() {
+            let count = decoder.read(&mut header[filled..])?;
+            if count == 0 {
+                break;
+            }
+            filled += count;
+        }
+    }
+    file.seek(SeekFrom::Start(0))?;
+    Ok(filled == header.len() && header.iter().any(|&byte| byte != 0) && is_tar_header(&header))
+}
+
+/// Decompresses a single-file gzip once to learn its size, and names it from the gzip header's original
+/// file name. The whole stream is read, so the trailer CRC is checked before the entry is listed.
+fn gzip_member(file: &mut dyn ReadSeek, cancel: &CancelToken) -> Result<(String, u64)> {
+    file.seek(SeekFrom::Start(0))?;
+    let mut decoder = MultiGzDecoder::new(&mut *file);
+    let size = {
+        let mut member = ScanReader { input: &mut decoder, left: MAX_SCAN_BYTES, cancel };
+        io::copy(&mut member, &mut io::sink()).map_err(|err| cancel.check().err().unwrap_or_else(|| err.into()))?
+    };
+    let name = decoder
+        .header()
+        .and_then(|header| header.filename())
+        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .and_then(|name| name.rsplit(['/', '\']).next())
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && *name != "." && *name != "..")
+        .unwrap_or(GZIP_FALLBACK_NAME)
+        .to_owned();
+    Ok((name, size))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Cursor, Write};
+
+    use flate2::{Compression, GzBuilder, write::GzEncoder};
+
+    use super::*;
+    use crate::archive_index::ArchiveIndex;
+
+    fn gzip(name: Option<&str>, data: &[u8]) -> Vec<u8> {
+        let builder = match name {
+            Some(name) => GzBuilder::new().filename(name),
+            None => GzBuilder::new(),
+        };
+        let mut encoder = builder.write(Vec::new(), Compression::default());
+        encoder.write_all(data).unwrap();
+        encoder.finish().unwrap()
+    }
+
+    fn open(bytes: Vec<u8>) -> ArchiveIndex {
+        let len = bytes.len() as u64;
+        ArchiveIndex::open(Box::new(Cursor::new(bytes)), len, CancelToken::default()).unwrap()
+    }
+
+    fn extract(index: &mut ArchiveIndex, name: &str, tag: &str) -> Vec<u8> {
+        let dir = tempfile::tempdir().unwrap();
+        let progress = ExtractProgress::default();
+        index.extract_to_dir(&[name.to_string()], dir.path(), &progress, None).unwrap();
+        fs::read(dir.path().join(name)).unwrap_or_else(|err| panic!("{tag}: {err}"))
+    }
+
+    #[test]
+    fn opens_a_single_gzipped_file_under_its_original_name() {
+        let text = b"line one\nline two\n".repeat(200);
+        let mut index = open(gzip(Some("notes.txt"), &text));
+        let entries = index.entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].path, "notes.txt");
+        assert_eq!(entries[0].size, text.len() as u64);
+        assert!(!entries[0].is_dir);
+        assert_eq!(extract(&mut index, "notes.txt", "named"), text);
+    }
+
+    #[test]
+    fn names_a_gzip_without_a_usable_header_name() {
+        for name in [None, Some("../"), Some("dir/../")] {
+            let mut index = open(gzip(name, b"payload"));
+            assert_eq!(index.entries()[0].path, GZIP_FALLBACK_NAME, "{name:?}");
+            assert_eq!(extract(&mut index, GZIP_FALLBACK_NAME, "fallback"), b"payload");
+        }
+        // A path in the header keeps only its last component.
+        assert_eq!(open(gzip(Some("logs/app.log"), b"x")).entries()[0].path, "app.log");
+    }
+
+    #[test]
+    fn opens_small_and_zero_filled_gzip_files_as_single_entries() {
+        assert_eq!(open(gzip(Some("tiny.txt"), b"hi")).entries()[0].size, 2);
+        let zeros = vec![0u8; 4096];
+        let mut index = open(gzip(Some("disk.img"), &zeros));
+        assert_eq!(index.entries()[0].path, "disk.img");
+        assert_eq!(extract(&mut index, "disk.img", "zeros"), zeros);
+    }
+
+    #[test]
+    fn still_opens_a_tar_gz_as_an_archive() {
+        let mut tar = tar::Builder::new(Vec::new());
+        let data = b"inside the tarball";
+        let mut header = tar::Header::new_gnu();
+        header.set_size(data.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        tar.append_data(&mut header, "folder/inner.txt", &data[..]).unwrap();
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(&tar.into_inner().unwrap()).unwrap();
+        let mut index = open(encoder.finish().unwrap());
+        let paths: Vec<_> = index.entries().iter().map(|entry| entry.path.clone()).collect();
+        assert_eq!(paths, ["folder/inner.txt"]);
+        assert_eq!(extract(&mut index, "folder/inner.txt", "tar.gz"), data);
+    }
+
+    #[test]
+    fn rejects_a_corrupt_gzip_trailer() {
+        let mut bytes = gzip(Some("notes.txt"), b"payload that will fail its checksum");
+        let crc = bytes.len() - 8;
+        bytes[crc] ^= 0xff;
+        let len = bytes.len() as u64;
+        assert!(ArchiveIndex::open(Box::new(Cursor::new(bytes)), len, CancelToken::default()).is_err());
+    }
 }
