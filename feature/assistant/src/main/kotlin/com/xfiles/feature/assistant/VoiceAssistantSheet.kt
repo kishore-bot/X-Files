@@ -321,6 +321,25 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
                             engineMissing -> EzTextButton("Get Google speech", recognizer::getSpeechEngine)
                         }
                     }
+                    // TEST HARNESS (debug builds only, never merged): type a request instead of speaking.
+                    if (enabled && !settingsOpen &&
+                        (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                    ) {
+                        var typed by remember { mutableStateOf("") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.OutlinedTextField(
+                                typed, { typed = it }, Modifier.weight(1f),
+                                placeholder = { Text("Type to Fily") }, singleLine = true,
+                            )
+                            EzTextButton("Ask", {
+                                android.util.Log.i("FilyHarness", "ASK: $typed")
+                                recognizer.cancel()
+                                wantsToListen = false
+                                viewModel.ask(session, listOf(typed))
+                                typed = ""
+                            })
+                        }
+                    }
                     if (enabled && hasMic && !settingsOpen) {
                         val action = when {
                             speaking == TtsState.Speaking || replyPending -> "Interrupt"
