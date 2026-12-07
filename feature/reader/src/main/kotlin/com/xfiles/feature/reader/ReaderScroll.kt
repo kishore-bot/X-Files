@@ -8,7 +8,9 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import com.xfiles.fily.ReaderPosition
+import kotlinx.coroutines.withContext
 
 /** Scroll operations a viewer can take for the voice assistant; the names match its controlReader catalog. */
 internal val SCROLL_OPERATIONS = setOf("scroll_down", "scroll_up", "scroll_top", "scroll_bottom")
@@ -22,7 +24,12 @@ interface ViewerScroll {
     val operations: Set<String>
     val position: ReaderPosition get() = ReaderPosition()
 
-    suspend fun perform(operation: String): String? = if (scroll(operation)) null else "unsupported_here"
+    /**
+     * Runs [scroll] on Compose's main dispatcher. The assistant calls from a ViewModel coroutine, which has no
+     * frame clock, and animated scrolls (animateScrollBy, animateScrollToPage) throw without one.
+     */
+    suspend fun perform(operation: String): String? =
+        if (withContext(AndroidUiDispatcher.Main) { scroll(operation) }) null else "unsupported_here"
 
     /** Performs [operation] on the main thread. Returns false when the viewer did not take it. */
     suspend fun scroll(operation: String): Boolean
