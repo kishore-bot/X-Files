@@ -105,7 +105,11 @@ impl ArchiveIndex {
         let stream = if size >= 6 && signature == *b"7z\xBC\xAF\x27\x1C" {
             Some(StreamFormat::SevenZip)
         } else if size >= 2 && signature.starts_with(&[0x1f, 0x8b]) {
-            Some(StreamFormat::TarGzip)
+            if crate::archive_stream::gzip_holds_tar(&mut *reader)? {
+                Some(StreamFormat::TarGzip)
+            } else {
+                Some(StreamFormat::Gzip)
+            }
         } else if !matches!(&signature[..4], b"PK\x03\x04" | b"PK\x05\x06" | b"PK\x07\x08") && byte_size >= 512 {
             let mut header = [0; 512];
             reader.read_exact(&mut header)?;
