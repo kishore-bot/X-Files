@@ -249,6 +249,39 @@ class ToolExecutor(
         return excerptJson(id, text, available = true, truncated = cut || full.truncated)
     }
 
+    /**
+     * For the answer engine: the passages of [said] that answer [question], within [budget] characters. Read
+     * under the same content switch as the excerpt tool; null when refused, missing or unreadable.
+     */
+    internal suspend fun answerPassages(said: String, question: String, budget: Int): List<FilyPassage>? = reading {
+        val doc = resolve(said) ?: return@reading null
+        val retrieved = if (Passages.namesPage(question)) null else documents.retrieve(doc.id, question, budget)
+        if (retrieved is FilyRetrieval.Passages && retrieved.passages.isNotEmpty()) return@reading retrieved.passages
+        val full = documents.text(doc.id, SOURCE_CHARS) ?: return@reading null
+        if (retrieved is FilyRetrieval.Whole) FilyPassages.pages(full.text, full.pageStarts)
+        else Passages.select(full.text, question, budget, full.pageStarts).first
+    }
+
+    /** For summaries: the whole readable text of [said] as page passages, under the content switch. */
+    internal suspend fun wholeDocument(said: String): List<FilyPassage>? = reading {
+        val doc = resolve(said) ?: return@reading null
+        val full = documents.text(doc.id, SOURCE_CHARS) ?: return@reading null
+        FilyPassages.pages(full.text, full.pageStarts).filter { it.text.isNotBlank() }
+    }
+
+    /** Library files whose text matches [query], best first (app IDs, as on screen); empty when refused. */
+    internal suspend fun contentMatches(query: String, limit: Int): List<ListedFile> = reading {
+        documents.searchContent(query.take(256), limit).map { doc -> ListedFile(doc.id, doc.name) }
+    }.orEmpty()
+
+    private suspend fun <T> reading(block: suspend () -> T?): T? = try {
+        access.authorized(content = true) { block() }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
     private fun excerptJson(id: String, text: String, available: Boolean, truncated: Boolean): String =
         buildJsonObject {
             put("documentId", id)

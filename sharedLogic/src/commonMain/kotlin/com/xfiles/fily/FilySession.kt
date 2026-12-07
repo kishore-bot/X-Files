@@ -127,6 +127,16 @@ class FilySession(
         val evidence = mutableListOf<DocumentEvidence>()
         var requestedEvidence = false
         val open = screen.selectedDocumentId
+        // Fixed recipes first: the app finds dates, amounts, contacts and key points itself, which a
+        // 350M model does unreliably, and answers at once. Anything else goes to the model below.
+        val kind = FilyAnswers.kind(request)
+        if (access.contentAccess.value) {
+            if (open != null && ToolSelector.readsOpenFile(request, screen)) {
+                answerFromOpenFile(request, open, kind)?.let { return it }
+            } else if (open == null && kind in LIBRARY_FACTS && !fileDetails.containsMatchIn(request.lowercase()) && FilyAnswers.searchWords(request).isNotEmpty()) {
+                answerFromLibrary(request, kind)?.let { return it }
+            }
+        }
         if (open != null && "getDocumentExcerpt" in toolNames && ToolSelector.readsOpenFile(request, screen)) {
             // The app takes the model's first, trained step itself: read the open file. A small
             // model sometimes skips it and answers without the text; it now only writes the answer.
@@ -159,7 +169,10 @@ class FilySession(
                 val spoken = spokenTextFor(response)
                 if (response.kind == "reply" && (requestedEvidence || Grounding.hasPageCitation(spoken))) {
                     exchange.removeAt(exchange.lastIndex)
-                    return finish(exchange, AfterTool.Say(Grounding.check(spoken, evidence)))
+                    val checked = Grounding.check(spoken, evidence)
+                    // An answer the file doesn't support is replaced by what the file does say, when part of it matches.
+                    val said = if (checked == Grounding.NOT_FOUND) fileSays(request, evidence) ?: checked else checked
+                    return finish(exchange, AfterTool.Say(said))
                 }
                 remember(exchange)
                 if (response.kind == "tool") return "I couldn't finish that. Try asking another way."
@@ -195,6 +208,61 @@ class FilySession(
         }
         error("unreachable")
     }
+
+    /**
+     * The open-file recipes: a date, amount or contact pulled from the best-matching sentence, or the key
+     * points of the file (or of the part the question names). Null hands the question to the model.
+     */
+    private suspend fun answerFromOpenFile(request: String, open: String, kind: AnswerKind): String? {
+        if (kind == AnswerKind.Other) return null
+        val name = tools.nameOf(open)?.let(FilyReplies::spoken)
+        progress(if (name != null) "Reading $name…" else "Reading the file…")
+        val text = if (kind == AnswerKind.Summary) {
+            val topical = FilyAnswers.terms(request).isNotEmpty()
+            val passages = (if (topical) tools.answerPassages(open, request, TOPIC_CHARS) else tools.wholeDocument(open)) ?: return null
+            val points = FilyAnswers.keyPoints(passages, request)
+            if (points.isEmpty()) return null
+            val heading = if (topical) "Here's what it says about that:" else "Here are the key points:"
+            heading + points.mapIndexed { index, point -> "\n${index + 1}. ${FilyAnswers.quote(point.text, 220)}${pageNote(point.page)}" }.joinToString("")
+        } else {
+            val passages = tools.answerPassages(open, request, FACT_CHARS) ?: return null
+            val fact = FilyAnswers.fact(kind, request, passages, tools.nameOf(open).orEmpty()) ?: return null
+            "${fact.value.replaceFirstChar(Char::uppercase)}. The file says: “${FilyAnswers.quote(fact.sentence)}”${pageNote(fact.page)}"
+        }
+        log("Answer engine ($kind) -> ${text.take(200)}")
+        return finish(mutableListOf(FilyTurn(FilyRole.User, request)), AfterTool.Say(text, citations = listOf(open)))
+    }
+
+    /**
+     * "When is my flight?" with no file open: the library's full-text search finds the files that mention
+     * it, and the first one holding the asked value answers, naming the file. Null hands it to the model.
+     */
+    private suspend fun answerFromLibrary(request: String, kind: AnswerKind): String? {
+        progress("Searching your files…")
+        val words = FilyAnswers.searchWords(request)
+        val matches = tools.contentMatches(words.joinToString(" "), LIBRARY_FILES)
+            .ifEmpty { tools.contentMatches(words.first(), LIBRARY_FILES) }
+        for (file in matches) {
+            val alias = tools.alias(file.documentId)
+            val name = FilyReplies.spoken(file.name)
+            progress("Reading $name…")
+            val passages = tools.answerPassages(alias, request, FACT_CHARS) ?: continue
+            val fact = FilyAnswers.fact(kind, request, passages, file.name) ?: continue
+            val text = "${fact.value.replaceFirstChar(Char::uppercase)}, from $name: “${FilyAnswers.quote(fact.sentence)}”${pageNote(fact.page)}"
+            log("Answer engine library ($kind) -> ${text.take(200)}")
+            return finish(mutableListOf(FilyTurn(FilyRole.User, request)), AfterTool.Say(text, citations = listOf(alias), offered = listOf(file)))
+        }
+        return null
+    }
+
+    /** The honest fallback: the passage that best matches the question, quoted, instead of "not found". */
+    private fun fileSays(request: String, evidence: List<DocumentEvidence>): String? {
+        if (FilyAnswers.terms(request).isEmpty()) return null
+        val best = FilyAnswers.bestPassage(request, evidence.map { FilyPassage(it.text, it.page) }) ?: return null
+        return "I'm not sure of the exact answer. Here's what the file says: “${FilyAnswers.quote(best.text, 240)}”${pageNote(best.page)}"
+    }
+
+    private fun pageNote(page: Int?): String = if (page != null) " (page $page)." else "."
 
     /** A short line for the step about to run; file names come from the app, never from the model. */
     private fun working(tool: String, args: JsonObject?): String {
@@ -244,6 +312,9 @@ class FilySession(
         if (status != null) lastAction = FilyActionReceipt(tool.take(48), status)
         return json
     }
+
+    /** About files themselves (opened, size, added), which the library tools answer, not their text. */
+    private val fileDetails = Regex("""\b(open(ed)?|recent(ly)?|modified|created|added|saved|download(ed)?|size|big|space|storage)\b""")
 
     private val pdfSaveQuestion = Regex(
         """(?i)^(?:hey fily[, ]+)?(?:did (?:I|you) save (?:the |that |this |my )?pdf|did (?:the |that |this |my )?pdf save|(?:was|is) (?:the |that |this |my )?pdf saved)[?.!]*$""",
@@ -366,6 +437,11 @@ class FilySession(
         /** What training asked for; the executor caps it to what fits the context. */
         const val EXCERPT_CHARS = 1500
         const val MAX_HISTORY_EXCHANGES = 2
+        /** Retrieval budgets for the answer engine: a fact needs a few passages, a topic a few more. */
+        const val FACT_CHARS = 3000
+        const val TOPIC_CHARS = 4000
+        const val LIBRARY_FILES = 3
+        val LIBRARY_FACTS = setOf(AnswerKind.When, AnswerKind.HowMuch, AnswerKind.Contact)
         const val UNOFFERED_TOOL = """{"status":"failed","reason":"unsupported_tool"}"""
         const val MAX_FILE_HINTS = 80
         const val OFF_REPLY = "Fily is turned off. Switch on \"Fily and assistants\" in About Xfiles to use me."
