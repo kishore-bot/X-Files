@@ -42,6 +42,17 @@ class QuickScrollTest {
     }
 
     @Test
+    fun libraryFiltersWithoutASectionWord() {
+        assertEquals("pdf", QuickCommands.librarySection("show pdfs"))
+        assertEquals("images", QuickCommands.librarySection("show me all my photos"))
+        assertEquals("recent", QuickCommands.librarySection("go to recent"))
+        assertEquals("slides", QuickCommands.librarySection("open the slides tab"))
+        assertEquals("all", QuickCommands.librarySection("show all files"))
+        assertNull(QuickCommands.librarySection("open my notes"))
+        assertNull(QuickCommands.librarySection("show the falcon meeting notes"))
+    }
+
+    @Test
     fun nothingWhenTheViewerCannotScroll() {
         assertNull(QuickCommands.parse("scroll down the page", listOf("next_page")))
     }

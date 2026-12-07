@@ -178,6 +178,9 @@ fun LibraryScreen(
     onFily: () -> Unit,
     onListedFiles: (List<FileEntry>) -> Unit,
     onSelectedFiles: (List<FileEntry>) -> Unit,
+    /** A tab Fily asked for, by [HomeTab] name; [onTabRequestHandled] runs once it is shown. */
+    tabRequest: String? = null,
+    onTabRequestHandled: () -> Unit = {},
 ) {
     val search = rememberTextFieldState()
     val query = search.text.toString().trim()
@@ -187,6 +190,11 @@ fun LibraryScreen(
         mutableStateOf(HomeTab.entries.firstOrNull { it.name == tabPreferences.getString("tab", null) } ?: HomeTab.Library)
     }
     LaunchedEffect(tab) { tabPreferences.edit().putString("tab", tab.name).apply() }
+    LaunchedEffect(tabRequest) {
+        val wanted = HomeTab.entries.firstOrNull { it.name == tabRequest } ?: return@LaunchedEffect
+        tab = wanted
+        onTabRequestHandled()
+    }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var removingFolder by rememberSaveable { mutableStateOf<String?>(null) }
     // The multi-select set. It is cleared when the tab changes, and by the back gesture.

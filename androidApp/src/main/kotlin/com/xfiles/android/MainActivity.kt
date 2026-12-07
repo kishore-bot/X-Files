@@ -70,6 +70,7 @@ import com.xfiles.feature.library.AboutScreen
 import com.xfiles.feature.library.SettingsScreen
 import com.xfiles.feature.library.LibraryScreen
 import com.xfiles.feature.library.LibraryViewModel
+import com.xfiles.documents.library.LibraryCategory
 import com.xfiles.feature.reader.DocumentAnalysisViewModel
 import com.xfiles.feature.reader.LocalMediaPip
 import com.xfiles.feature.reader.MediaPip
@@ -318,6 +319,7 @@ class MainActivity : ComponentActivity() {
         val searchEnabled by library.searchEnabled.collectAsStateWithLifecycle()
         val listing by library.listing.collectAsStateWithLifecycle()
         val category by library.category.collectAsStateWithLifecycle()
+        val tabRequest by library.tabRequest.collectAsStateWithLifecycle()
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) navigator.openDocument(uri)
         }
@@ -398,6 +400,8 @@ class MainActivity : ComponentActivity() {
             onFily = onFily,
             onListedFiles = onListedFiles,
             onSelectedFiles = onSelectedFiles,
+            tabRequest = tabRequest,
+            onTabRequestHandled = { library.requestTab(null) },
         )
     }
 
@@ -503,6 +507,16 @@ class MainActivity : ComponentActivity() {
                     val markup = analysis.markup.value
                     if (markup.marks.isEmpty() && !markup.saving && navigator.top == Route.Reader) navigator.back()
                     navigator.top != Route.Reader
+                }
+                // "Show PDFs", "go to recent": the Library's filter chip or its Recent tab.
+                showSection = { section ->
+                    if (navigator.top != Route.Library) navigator.show(Route.Library)
+                    if (section == "recent") {
+                        library.requestTab("Recent")
+                    } else {
+                        library.requestTab("Library")
+                        LibraryCategory.entries.firstOrNull { it.name.equals(section, ignoreCase = true) }?.let(library::setCategory)
+                    }
                 }
             }
         }
