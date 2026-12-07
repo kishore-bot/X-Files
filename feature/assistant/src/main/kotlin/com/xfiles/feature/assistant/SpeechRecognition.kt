@@ -125,8 +125,14 @@ class SpeechRecognition(
             override fun onEndOfSpeech() { _level.value = 0f }
             override fun onError(error: Int) {
                 Log.w(TAG, "Recognition error $error")
-                if (error == ERROR_LANGUAGE_NOT_SUPPORTED || error == ERROR_LANGUAGE_UNAVAILABLE) needsLanguage()
-                else _state.value = SpeechState.Error
+                _level.value = 0f
+                when (error) {
+                    ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE -> needsLanguage()
+                    // Nothing was said, or nothing understood: the session simply ended, so Fily listens again
+                    // without flashing "unavailable".
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> _state.value = SpeechState.Idle
+                    else -> _state.value = SpeechState.Error
+                }
             }
             override fun onResults(results: Bundle?) {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter(String::isNotBlank)
@@ -259,8 +265,6 @@ class SpeechRecognition(
     private companion object {
         const val TAG = "EzSpeech"
         const val MAX_HINTS = 100
-        /** "Speech Recognition & Synthesis from Google": the on-device recognizer and its language packs. */
-        const val GOOGLE_SPEECH = "com.google.android.tts"
         // SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE (API 31).
         const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
         const val ERROR_LANGUAGE_UNAVAILABLE = 13
