@@ -1,12 +1,16 @@
 package com.xfiles.feature.reader
 
+import android.content.res.Configuration
 import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,13 +42,16 @@ import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +77,7 @@ import kotlinx.coroutines.delay
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun MediaPlayerContent(
+    viewModel: MediaPlayerViewModel,
     player: ExoPlayer, monitor: MediaOutputMonitor, video: Boolean, file: FileEntry,
     onClose: () -> Unit, onFily: (() -> Unit)?,
     softwarePreferred: Boolean, onSwitchDecoder: () -> Unit,
@@ -78,14 +87,8 @@ internal fun MediaPlayerContent(
     val activity = LocalActivity.current
     val pip = LocalMediaPip.current
     val inPip by pip.isInPictureInPicture.collectAsStateWithLifecycle()
-    val viewModel: MediaPlayerViewModel = hiltViewModel(key = file.uri.toString())
     val state by viewModel.state.collectAsStateWithLifecycle()
     val output by monitor.snapshot.collectAsStateWithLifecycle()
-    DisposableEffect(player, file.uri, video) {
-        viewModel.attach(player, file, video)
-        player.prepare()
-        onDispose { viewModel.detach() }
-    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(monitor, lifecycle, state.playing, output.autoLosslessAvailable) {
         if (!state.playing && !output.autoLosslessAvailable) return@LaunchedEffect
@@ -116,7 +119,11 @@ internal fun MediaPlayerContent(
     var tapSeek by remember(player) { mutableStateOf<Pair<Long, Long>?>(null) }
     var menuOpen by remember(player) { mutableStateOf(false) }
     var transform by remember(player) { mutableStateOf(VideoTransform()) }
-    var fullscreen by rememberSaveable(file.uri) { mutableStateOf(video) }
+    var fullscreen by rememberSaveable(file.uri) { mutableStateOf(false) }
+    val configuration = LocalConfiguration.current
+    val landscape = video && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var landscapeTransportHeight by remember { mutableStateOf(48.dp) }
+    val density = LocalDensity.current
     var videoBounds by remember(player) { mutableStateOf<ComposeRect?>(null) }
     val view = LocalView.current
     val brightBehind = rememberBrightBehindSubtitles(
@@ -126,9 +133,9 @@ internal fun MediaPlayerContent(
             state.subtitleStyle.color == SubtitleColor.Auto && state.subtitleStyle.background == SubtitleBackground.None,
     )
 
-    // A wide video turns the phone sideways by itself; Lock rotation holds whatever the screen is showing now.
-    LaunchedEffect(state.rotationLocked, state.aspect > 1f, video, fullscreen) {
-        if (video && activity != null) {
+    // Wide videos request landscape on entering fullscreen. Rotation lock takes precedence.
+    LaunchedEffect(activity, state.rotationLocked, state.aspect > 1f, video, fullscreen, inPip) {
+        if (video && activity != null && !inPip) {
             activity.requestedOrientation = when {
                 state.rotationLocked -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
                 fullscreen && state.aspect > 1f -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -148,14 +155,17 @@ internal fun MediaPlayerContent(
         onDispose { if (video) bars?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
     }
     // The screen stays awake while something plays.
-    DisposableEffect(view, state.playing) {
-        view.keepScreenOn = state.playing
+    DisposableEffect(view, state.playbackActive) {
+        view.keepScreenOn = state.playbackActive
         onDispose { view.keepScreenOn = false }
     }
     // The PiP window's shape, actions and auto-enter follow the playing video.
-    LaunchedEffect(activity, video, state.playing, state.aspect, videoBounds) {
+    val pipBounds = videoBounds?.let {
+        if (state.scale == VideoScale.Fit && transform.scale == 1f) it.fittedVideoBounds(state.aspect) else it
+    }
+    LaunchedEffect(activity, video, state.playing, state.playbackActive, state.seekable, state.aspect, pipBounds) {
         if (video && activity != null) {
-            pip.update(activity, playerPipSpec(context, state.aspect, videoBounds, state.playing))
+            pip.update(activity, playerPipSpec(context, state.aspect, pipBounds, state.playing, state.seekable, state.playbackActive))
         }
     }
     DisposableEffect(player, activity) {
@@ -164,6 +174,18 @@ internal fun MediaPlayerContent(
     if (video) PipRemoteControls(player)
     // Sheets can't be used in the small Picture-in-Picture window, so they close as it opens.
     val filyOpen = LocalFilyOpen.current
+    val toggleFullscreen: () -> Unit = {
+        fullscreen = !fullscreen
+        viewModel.onEvent(MediaPlayerEvent.TouchControls)
+    }
+    BackHandler(enabled = fullscreen && !inPip && !menuOpen && !filyOpen && state.sheet == null) {
+        toggleFullscreen()
+    }
+    LaunchedEffect(landscape) {
+        menuOpen = false
+        transform = VideoTransform()
+        viewModel.onEvent(MediaPlayerEvent.ScrubCancelled)
+    }
     LaunchedEffect(inPip, filyOpen) {
         if (inPip || filyOpen) {
             menuOpen = false
@@ -171,8 +193,9 @@ internal fun MediaPlayerContent(
         }
     }
 
-    if (state.failed) {
-        Column(Modifier.fillMaxSize()) {
+    if (state.failed && !inPip) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            TextButton(onClick = onClose) { Text("Back to library") }
             Box(Modifier.weight(1f)) {
                 ExternalOpen(file, message = "This media could not be played in Xfiles.")
             }
@@ -199,6 +222,10 @@ internal fun MediaPlayerContent(
     }
 
     val total = state.duration
+    val showControls = (state.controlsVisible || menuOpen || !video) && !inPip
+    val onSeekBack = { viewModel.onEvent(MediaPlayerEvent.SeekBack) }
+    val onPlayPause = { viewModel.onEvent(MediaPlayerEvent.PlayPause) }
+    val onSeekForward = { viewModel.onEvent(MediaPlayerEvent.SeekForward) }
     val onDrag: (MediaDragState?) -> Unit = { next ->
         if ((gesture.value == null) != (next == null)) viewModel.onEvent(MediaPlayerEvent.SetDragging(next != null))
         gesture.value = next
@@ -217,7 +244,7 @@ internal fun MediaPlayerContent(
                     .mediaTapGestures(
                         player = player,
                         haptics = haptics,
-                        enabled = !inPip,
+                        enabled = !inPip && !filyOpen && state.sheet == null,
                         onToggleControls = {
                             if (menuOpen) menuOpen = false else viewModel.onEvent(MediaPlayerEvent.ToggleControls)
                         },
@@ -229,16 +256,16 @@ internal fun MediaPlayerContent(
                             }
                             viewModel.onEvent(if (forward) MediaPlayerEvent.SeekForward else MediaPlayerEvent.SeekBack)
                         },
-                        onPlayPause = { viewModel.onEvent(MediaPlayerEvent.PlayPause) },
+                        onPlayPause = onPlayPause,
                         onBoost = { on ->
-                            if (!on || !output.usbDirectRequested) viewModel.onEvent(MediaPlayerEvent.Boost(on))
+                            if (!on || !menuOpen && !output.usbDirectRequested) viewModel.onEvent(MediaPlayerEvent.Boost(on))
                         },
                     )
                     .mediaDragGestures(
                         player = player,
                         device = device,
                         haptics = haptics,
-                        enabled = !inPip && state.sheet == null && !menuOpen,
+                        enabled = !inPip && !filyOpen && state.sheet == null && !menuOpen,
                         onDrag = onDrag,
                         onSeek = { viewModel.onEvent(MediaPlayerEvent.SeekTo(it)) },
                         transform = transform,
@@ -247,25 +274,24 @@ internal fun MediaPlayerContent(
                         onTransform = { transform = it },
                     )
                     .semantics {
-                        customActions = listOf(
-                            CustomAccessibilityAction("Play or pause") {
-                                viewModel.onEvent(MediaPlayerEvent.PlayPause)
+                        if (!inPip && !filyOpen) {
+                            onClick(if (showControls) "Hide playback controls" else "Show playback controls") {
+                                viewModel.onEvent(MediaPlayerEvent.ToggleControls)
                                 true
-                            },
-                            CustomAccessibilityAction("Back 10 seconds") {
-                                viewModel.onEvent(MediaPlayerEvent.SeekBack)
-                                true
-                            },
-                            CustomAccessibilityAction("Forward 10 seconds") {
-                                viewModel.onEvent(MediaPlayerEvent.SeekForward)
-                                true
-                            },
-                        )
+                            }
+                            customActions = buildList {
+                                add(CustomAccessibilityAction("Play or pause") { onPlayPause(); true })
+                                if (state.seekable) {
+                                    add(CustomAccessibilityAction("Back 10 seconds") { onSeekBack(); true })
+                                    add(CustomAccessibilityAction("Forward 10 seconds") { onSeekForward(); true })
+                                }
+                            }
+                        }
                     },
             ) {
                 ContentFrame(
                     player = player,
-                    contentScale = state.scale.scale,
+                    contentScale = if (inPip) VideoScale.Fit.scale else state.scale.scale,
                     surfaceType = if (hdrSource) SURFACE_TYPE_SURFACE_VIEW else SURFACE_TYPE_TEXTURE_VIEW,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         val shown = if (inPip) VideoTransform() else transform
@@ -290,7 +316,10 @@ internal fun MediaPlayerContent(
         if (video && !inPip) {
             // Subtitles lift above the controls while they show, or sit where the style's position puts them.
             val lift by animateDpAsState(
-                state.subtitleStyle.position.lift(state.controlsVisible),
+                state.subtitleStyle.position.lift(
+                    controlsShown = showControls,
+                    controlsClearance = if (landscape) landscapeTransportHeight + 12.dp else 150.dp,
+                ).coerceAtMost((configuration.screenHeightDp * 0.6f).dp),
                 animationSpec = if (reduced) snap() else EzMotion.fastSpatial(),
                 label = "subtitleLift",
             )
@@ -304,18 +333,20 @@ internal fun MediaPlayerContent(
                     .padding(bottom = lift, start = 24.dp, end = 24.dp),
             )
         }
-        GestureOverlay(gesture, total)
+        if (!inPip) GestureOverlay(gesture, total)
         val scrub = state.scrubFraction
-        if (scrub != null && total > 0L) {
+        val gestureFeedback = scrub != null || tapSeek != null || gesture.value != null
+        val buffering = !inPip && !gestureFeedback && state.playerState == Player.STATE_BUFFERING
+        if (!inPip && scrub != null && total > 0L) {
             // The picture follows the finger; this box says where it is going.
             ScrubBubble((scrub * total).toLong(), total, state.position)
         } else if (gesture.value == null && tapSeek != null && total > 0L && !inPip) {
             tapSeek?.let { (from, target) -> ScrubBubble(target, total, from) }
-        } else if (state.playerState == Player.STATE_BUFFERING) {
+        } else if (buffering && (!landscape || !showControls)) {
             CircularProgressIndicator(color = Color.White)
         }
         AnimatedVisibility(
-            visible = (state.controlsVisible || menuOpen || !video) && !inPip,
+            visible = showControls,
             enter = EzMotion.fadeEnter(reduced),
             exit = EzMotion.fadeExit(reduced || inPip),
             modifier = Modifier.fillMaxSize(),
@@ -344,7 +375,10 @@ internal fun MediaPlayerContent(
                                 android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE,
                             )
                         ) add(ReaderAction("Picture-in-picture", EzIcons.PictureInPicture) {
-                            pip.enter(activity, playerPipSpec(context, state.aspect, videoBounds, state.playing))
+                            pip.enter(
+                                activity,
+                                playerPipSpec(context, state.aspect, pipBounds, state.playing, state.seekable, state.playbackActive),
+                            )
                         })
                         add(ReaderAction(
                             if (state.rotationLocked) "Unlock rotation" else "Lock rotation",
@@ -355,6 +389,10 @@ internal fun MediaPlayerContent(
                         viewModel.onEvent(MediaPlayerEvent.OpenSheet(MediaSheet.Details))
                     })
                 }
+                val changeMenu: (Boolean) -> Unit = {
+                    menuOpen = it
+                    viewModel.onEvent(MediaPlayerEvent.TouchControls)
+                }
                 Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
                     MediaTopBar(
                         title = file.name,
@@ -362,7 +400,8 @@ internal fun MediaPlayerContent(
                         onFily = onFily,
                         actions = actions,
                         menuOpen = menuOpen,
-                        onMenuOpen = { menuOpen = it; viewModel.onEvent(MediaPlayerEvent.TouchControls) },
+                        onMenuOpen = changeMenu,
+                        landscape = landscape,
                     )
                     if (output.usbLosslessDevice != null) {
                         EzChip(
@@ -373,6 +412,22 @@ internal fun MediaPlayerContent(
                         )
                     }
                 }
+                if (landscape && !gestureFeedback) {
+                    Row(
+                        Modifier.align(Alignment.Center)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MediaPlaybackButtons(state.playing, state.seekable, onSeekBack, onPlayPause, onSeekForward)
+                    }
+                    if (buffering) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center).padding(bottom = 108.dp),
+                            color = Color.White,
+                        )
+                    }
+                }
                 MediaTransport(
                     playing = state.playing,
                     seekable = state.seekable,
@@ -380,18 +435,22 @@ internal fun MediaPlayerContent(
                     duration = total,
                     scrubFraction = state.scrubFraction,
                     repeatOne = if (video) null else state.repeatOne,
-                    onBack = { viewModel.onEvent(MediaPlayerEvent.SeekBack) },
-                    onToggle = { viewModel.onEvent(MediaPlayerEvent.PlayPause) },
-                    onForward = { viewModel.onEvent(MediaPlayerEvent.SeekForward) },
+                    onBack = onSeekBack,
+                    onToggle = onPlayPause,
+                    onForward = onSeekForward,
                     onRepeat = { viewModel.onEvent(MediaPlayerEvent.ToggleRepeat) },
                     onScrub = { viewModel.onEvent(MediaPlayerEvent.Scrub(it)) },
                     onScrubFinished = { viewModel.onEvent(MediaPlayerEvent.ScrubFinished) },
+                    onScrubCancelled = { viewModel.onEvent(MediaPlayerEvent.ScrubCancelled) },
                     fullscreen = fullscreen.takeIf { video },
-                    onFullscreen = {
-                        fullscreen = !fullscreen
-                        viewModel.onEvent(MediaPlayerEvent.TouchControls)
-                    },
+                    onFullscreen = toggleFullscreen,
                     modifier = Modifier.align(Alignment.BottomCenter),
+                    landscapeSettings = if (landscape) {
+                        { LandscapeMediaSettings(actions, menuOpen && !filyOpen, changeMenu) }
+                    } else null,
+                    landscapeRowModifier = Modifier.onSizeChanged {
+                        landscapeTransportHeight = with(density) { it.height.toDp() }
+                    },
                 )
             }
         }

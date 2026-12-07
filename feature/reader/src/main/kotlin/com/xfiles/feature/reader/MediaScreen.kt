@@ -2,6 +2,8 @@ package com.xfiles.feature.reader
 
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -12,7 +14,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -43,13 +48,17 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
     val activity = LocalActivity.current
     val pip = LocalMediaPip.current
     val progress = LocalViewerProgress.current
+    val viewModel: MediaPlayerViewModel = hiltViewModel(key = file.uri.toString())
     var session by remember(file.uri) { mutableStateOf<AndroidMediaSession?>(null) }
     var preferSoftware by rememberSaveable(file.uri) { mutableStateOf(false) }
     var retried by rememberSaveable(file.uri) { mutableStateOf(false) }
     var handoff by remember(file.uri) { mutableStateOf<AudioRecovery?>(null) }
     fun switchAudio(active: ExoPlayer, software: Boolean) {
         if (preferSoftware == software || session?.player !== active) return
-        handoff = AudioRecovery(active.currentMediaItem, active.resumePosition(), active.playWhenReady, active.trackSelectionParameters)
+        handoff = AudioRecovery(
+            active.currentMediaItem, active.resumePosition(viewModel.positionToSave(active)),
+            active.playWhenReady, active.trackSelectionParameters,
+        )
         preferSoftware = software
     }
     // Survives rotation and process death, so the video picks up where it was instead of restarting.
@@ -64,7 +73,7 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
         }
     }
 
-    DisposableEffect(file.uri, lifecycle, preferSoftware) {
+    DisposableEffect(file.uri, lifecycle, preferSoftware, video) {
         val recovery = handoff
         val activePlayer = ExoPlayer.Builder(
             context,
@@ -112,9 +121,11 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
         val monitor = MediaOutputMonitor(context, activePlayer, video)
         monitor.start()
         session = AndroidMediaSession(activePlayer, monitor)
+        viewModel.attach(activePlayer, file, video)
+        activePlayer.prepare()
         fun keepPlace() {
-            if (activePlayer.playerError == null) {
-                resumeAt = activePlayer.resumePosition()
+            if (activePlayer.playerError == null && activePlayer.playbackState != Player.STATE_IDLE) {
+                resumeAt = activePlayer.resumePosition(viewModel.positionToSave(activePlayer))
                 progress?.let { it.store.savePlayback(it.file, resumeAt, activePlayer.duration) }
             }
             // Rotation keeps playing; leaving the app comes back paused.
@@ -122,15 +133,18 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
         }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
+                val keepPlaying = activity?.isChangingConfigurations == true || pip.isInPictureInPicture.value
+                viewModel.cancelScrub(resume = keepPlaying)
                 keepPlace()
                 // Picture-in-Picture keeps the picture playing: the window shrinks, it is not left.
-                if (activity?.isChangingConfigurations != true && !pip.isInPictureInPicture.value) activePlayer.pause()
+                if (!keepPlaying) activePlayer.pause()
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
             keepPlace()
+            viewModel.detach(activePlayer)
             activePlayer.removeListener(playbackListener)
             monitor.close()
             activePlayer.release()
@@ -145,21 +159,25 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
         while (true) {
             delay(4_000)
             if (activePlayer.playerError == null && activePlayer.playbackState != Player.STATE_IDLE) {
-                progress.store.savePlayback(progress.file, activePlayer.resumePosition(), activePlayer.duration)
+                progress.store.savePlayback(
+                    progress.file, activePlayer.resumePosition(viewModel.positionToSave(activePlayer)), activePlayer.duration,
+                )
             }
         }
     }
     if (activeSession == null) {
-        CircularProgressIndicator()
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
     } else {
-        MediaPlayerContent(activeSession.player, activeSession.output, video, file, onClose, onFily, preferSoftware) {
+        MediaPlayerContent(viewModel, activeSession.player, activeSession.output, video, file, onClose, onFily, preferSoftware) {
             switchAudio(activeSession.player, software = !preferSoftware)
         }
     }
 }
 
-private fun Player.resumePosition(): Long {
-    val position = currentPosition.coerceAtLeast(0L)
+private fun Player.resumePosition(positionMs: Long): Long {
+    val position = positionMs.coerceAtLeast(0L)
     return if (duration > 0L) position.coerceAtMost(duration) else position
 }
 
