@@ -123,10 +123,14 @@ jobs:
           # llama.cpp's bindings need libclang (bindgen) and CMake; the NDK and SDK provide both.
           export LIBCLANG_PATH="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/lib"
           export PATH="$ANDROID_HOME/cmake/$CMAKE_VERSION/bin:$PATH"
-          # splitAbis only affects the APK outputs; the .aab always carries every ABI for Play to split server-side.
-          ./gradlew --no-configuration-cache :sharedLogic:testAndroidHostTest \
-            :androidApp:assembleProdRelease :androidApp:bundleProdRelease \
+          ./gradlew --no-configuration-cache :sharedLogic:testAndroidHostTest :androidApp:assembleProdRelease \
             -Pxfiles.version=${{ steps.version.outputs.name }} -Pxfiles.splitAbis
+          # AGP refuses to bundle while ABI splits are on (issuetracker.google.com/402800800), so build the
+          # .aab in its own run without them. Drop the per-split shrunk resources so the bundle sees only its own.
+          # The .aab carries every ABI anyway; Play splits it per device.
+          rm -rf androidApp/build/intermediates/shrunk_resources_proto_format
+          ./gradlew --no-configuration-cache :androidApp:bundleProdRelease \
+            -Pxfiles.version=${{ steps.version.outputs.name }}
 
       - name: Name and checksum the APKs
         run: |
