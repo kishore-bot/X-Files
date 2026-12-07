@@ -1,4 +1,4 @@
-﻿accelerate==1.15.0
+accelerate==1.15.0
 annotated-doc==0.0.6
 annotated-types==0.8.0
 anyio==4.16.0
@@ -7,7 +7,7 @@ certifi==2026.10.23
 charset-normalizer==3.5.2
 click==8.5.1
 colorama==0.4.6
-filelock==4.2.10
+filelock==4.3.0
 fsspec==2026.9.0
 -e git+https://github.com/kishore-bot/EzFiles.git@512412e8c2299cc77a4cb929b88933c88d9703be#egg=gguf&subdirectory=training\tools\llama-b12377\source\llama.cpp-b12377\gguf-py
 h11==0.16.0
