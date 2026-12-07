@@ -33,7 +33,7 @@ internal object ToolSelector {
         """\b(recent|recently|last opened|opened)\b""" to listOf("listRecentDocuments"),
         """\b(find|search|where|look for|latest|newest|oldest|biggest|largest|which|any)\b""" to listOf("searchLibrary"),
         """\b(word|phrase|mention|mentions|occurrences?|appear)\b""" to listOf("findTextInDocument"),
-        """\b(say|says|said|about|summar|amount|total|due|deadline|date|who|what|how much|read)\b""" to listOf("getDocumentExcerpt"),
+        """\b(say|says|said|about|summar\w*|amount|total|due|deadline|date|who|what|how much|read)\b""" to listOf("getDocumentExcerpt"),
         """\b(how big|size|when (was|did)|modified|details|info)\b""" to listOf("getDocumentInfo"),
     ).map { (pattern, tools) -> Regex(pattern) to tools }
 
