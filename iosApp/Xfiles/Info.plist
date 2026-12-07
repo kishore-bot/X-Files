@@ -27,6 +27,11 @@
                 <string>public.audiovisual-content</string>
                 <string>org.idpf.epub-container</string>
                 <string>public.zip-archive</string>
+                <string>public.tar-archive</string>
+                <string>org.gnu.gnu-tar-archive</string>
+                <string>org.gnu.gnu-zip-archive</string>
+                <string>org.gnu.gnu-zip-tar-archive</string>
+                <string>org.7-zip.7-zip-archive</string>
                 <string>org.openxmlformats.wordprocessingml.document</string>
                 <string>org.openxmlformats.spreadsheetml.sheet</string>
                 <string>org.openxmlformats.presentationml.presentation</string>
