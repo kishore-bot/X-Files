@@ -3,7 +3,6 @@ package com.xfiles.feature.assistant
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import android.app.Application
-import android.os.Build
 import android.speech.SpeechRecognizer
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -14,7 +13,6 @@ import com.xfiles.fily.AssistantAccess
 import com.xfiles.fily.AssistantModel
 import com.xfiles.fily.FilyDocuments
 import com.xfiles.fily.FilyNavigator
-import com.xfiles.fily.FilyGpuGuard
 import com.xfiles.fily.FilyPrefKeys
 import com.xfiles.fily.FilyPreferences
 import com.xfiles.fily.FilyPrompt
@@ -33,6 +31,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @HiltViewModel
@@ -50,8 +50,8 @@ class FilyViewModel @Inject internal constructor(
     private val mutableGeneration = MutableStateFlow<FilyGeneration?>(null)
     val generation = mutableGeneration.asStateFlow()
     private var request: Job? = null
-    /** Set while the loaded model runs on the GPU; its answers are what prove or rule out the GPU. */
-    private var gpuGuard: FilyGpuGuard? = null
+    /** One model load at a time: the warm-up when the panel opens and a question that needs the model share it. */
+    private val loading = Mutex()
 
     private val mutableSpeechLanguage = MutableStateFlow(preferences.get(FilyPrefKeys.SPEECH_LANGUAGE)?.takeIf(String::isNotBlank))
     /** The picked recognition and speech language (BCP-47), or null for the phone's own English. */
@@ -70,12 +70,10 @@ class FilyViewModel @Inject internal constructor(
     ): FilySession {
         val tools = ToolExecutor(access, documents, reader, navigator, tidy)
         return FilySession(
+            // Only questions that need the model reach here; screen commands are answered before it loads.
             complete = { prompt, grammar ->
+                ensureModel()
                 val result = inference.complete(prompt, grammar)
-                gpuGuard?.let { guard ->
-                    withContext(Dispatchers.IO) { guard.answered(result.gpu) }
-                    if (!result.gpu) gpuGuard = null
-                }
                 mutableGeneration.value = result
                 result.text
             },
@@ -136,19 +134,23 @@ class FilyViewModel @Inject internal constructor(
     }
 
     fun ask(session: FilySession, alternatives: List<String>) {
-        if (!access.enabled.value || install.value != ModelInstall.Installed || request?.isActive == true) return
+        if (request?.isActive == true) return
         val words = session.bestTranscript(alternatives).takeIf { it.isNotBlank() } ?: return
-        val folder = downloads.folder(AssistantModel.Fily) ?: return
-        val path = File(folder, AssistantModel.Fily.files.single().name).absolutePath
+        if (!access.enabled.value) {
+            mutableUi.value = FilyUiState(request = words, error = "Fily is switched off. Turn it on in Fily settings.")
+            return
+        }
         mutableUi.value = FilyUiState(request = words, working = true)
         request = viewModelScope.launch {
             try {
-                ensureModel(path, gpuWanted = Build.HARDWARE.contains("qcom", ignoreCase = true))
                 access.requireEnabled()
+                // Screen commands ("previous page", "scroll up") answer at once; the model loads only for a question.
                 val reply = session.ask(words)
                 if (access.enabled.value) mutableUi.value = FilyUiState(request = words, reply = reply)
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (missing: ModelMissing) {
+                mutableUi.value = FilyUiState(request = words, error = "Download Fily's model in Fily settings to ask questions.")
             } catch (error: Exception) {
                 Log.w("XfilesFily", "On-device inference failed", error)
                 mutableUi.value = FilyUiState(request = words, error = "Fily could not answer. Try again.")
@@ -163,37 +165,42 @@ class FilyViewModel @Inject internal constructor(
         request?.cancel()
         inference.cancel()
         inference.close()
-        gpuGuard = null
         mutableUi.value = FilyUiState()
     }
 
     /**
-     * Loads the model unless it is already the loaded one. The GPU guard is consulted only for a real load,
-     * so a running GPU model never reads its own "trying" state as a crash. Disk work runs on IO.
+     * Loads the model in the background when the Fily panel opens, so the first question doesn't wait for it.
+     * Screen commands never wait for this; a failure here is retried by the question that needs the model.
      */
-    private suspend fun ensureModel(path: String, gpuWanted: Boolean) {
-        if (inference.isLoaded(path)) return
-        withContext(Dispatchers.IO) {
-            val guard = FilyGpuGuard(preferences, buildStamp(path))
-            val useGpu = gpuWanted && guard.startLoad(preferGpu = true)
-            val onGpu = inference.load(path, useGpu, FilyPrompt.STABLE_PREFIX)
-            if (useGpu && !onGpu) guard.failed()
-            gpuGuard = guard.takeIf { onGpu }
+    fun warmUp() {
+        if (!access.enabled.value || install.value != ModelInstall.Installed) return
+        viewModelScope.launch {
+            try {
+                ensureModel()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("XfilesFily", "Fily warm-up failed", error)
+            } catch (error: LinkageError) {
+                Log.e("XfilesFily", "Native inference unavailable", error)
+            }
         }
     }
 
-    /** Changes with the app build (version and install time) and with the model file, so each gets one GPU attempt. */
-    private fun buildStamp(path: String): String {
-        val app = getApplication<Application>()
-        val info = runCatching { app.packageManager.getPackageInfo(app.packageName, 0) }.getOrNull()
-        val code = when {
-            info == null -> 0L
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> info.longVersionCode
-            else -> info.versionCode.toLong()
+    /**
+     * Loads the model on the CPU unless it is already loaded. The GPU is not used: on phones its load and
+     * first answer took far longer than the CPU, and a slow or wrong GPU answer stalled every request.
+     */
+    private suspend fun ensureModel(): Unit = loading.withLock {
+        if (install.value != ModelInstall.Installed) throw ModelMissing()
+        val folder = downloads.folder(AssistantModel.Fily) ?: throw ModelMissing()
+        val path = File(folder, AssistantModel.Fily.files.single().name).absolutePath
+        if (!inference.isLoaded(path)) {
+            withContext(Dispatchers.IO) { inference.load(path, preferGpu = false, FilyPrompt.STABLE_PREFIX) }
         }
-        val model = File(path)
-        return "$code.${info?.lastUpdateTime ?: 0L}.${model.length()}.${model.lastModified()}"
     }
+
+    private class ModelMissing : IllegalStateException("The Fily model is not installed")
 
     override fun onCleared() {
         stop()

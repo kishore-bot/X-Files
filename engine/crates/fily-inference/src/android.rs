@@ -142,7 +142,7 @@ fn run_with_model(
 ) -> Result<(), String> {
     let params = LlamaModelParams::default().with_n_gpu_layers(if gpu { u32::MAX } else { 0 });
     let model = LlamaModel::load_from_file(backend, path, &params).map_err(|error| error.to_string())?;
-    let threads = thread::available_parallelism().map_or(4, |count| count.get().min(4)) as i32;
+    let threads = inference_threads();
     let params = LlamaContextParams::default()
         .with_n_ctx(NonZeroU32::new(CONTEXT_TOKENS as u32))
         .with_n_batch(BATCH_TOKENS as u32)
@@ -309,4 +309,30 @@ fn generate(
         reused_tokens: reused as u32,
         prefill_ms,
     })
+}
+
+/// The number of threads for prompt and token decoding: one per performance core, from 2 to 4.
+///
+/// Phones mix fast and slow cores. A thread on a slow core holds back every step that waits for it,
+/// so the fast cores alone decode faster than all cores together. A core counts as fast when its
+/// top clock is at least 80% of the fastest core's. When the clocks cannot be read, this uses up to
+/// 4 of the available cores.
+fn inference_threads() -> i32 {
+    let available = thread::available_parallelism().map_or(4, |count| count.get());
+    let clocks: Vec<u64> = (0..available.max(8))
+        .filter_map(|cpu| {
+            std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu{cpu}/cpufreq/cpuinfo_max_freq")).ok()?.trim().parse().ok()
+        })
+        .collect();
+    let fast = performance_cores(&clocks).unwrap_or(available);
+    fast.min(available).clamp(2, 4) as i32
+}
+
+/// How many of `clocks` run at 80% or more of the highest, or `None` if no clock was read.
+fn performance_cores(clocks: &[u64]) -> Option<usize> {
+    let top = *clocks.iter().max()?;
+    if top == 0 {
+        return None;
+    }
+    Some(clocks.iter().filter(|&&clock| clock * 5 >= top * 4).count())
 }
