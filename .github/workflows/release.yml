@@ -113,7 +113,7 @@ jobs:
             echo "::warning::Firestore reporting is disabled. XFILES_GOOGLE_SERVICES_JSON_BASE64 is missing."
           fi
 
-      - name: Build the release APK
+      - name: Build the release APKs and the Play Store bundle
         env:
           ORG_GRADLE_PROJECT_lazyMatrixLocalRepo: ${{ github.workspace }}/.ci-maven
           XFILES_KEYSTORE_PASSWORD: ${{ secrets.XFILES_KEYSTORE_PASSWORD }}
@@ -123,7 +123,9 @@ jobs:
           # llama.cpp's bindings need libclang (bindgen) and CMake; the NDK and SDK provide both.
           export LIBCLANG_PATH="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/lib"
           export PATH="$ANDROID_HOME/cmake/$CMAKE_VERSION/bin:$PATH"
-          ./gradlew --no-configuration-cache :sharedLogic:testAndroidHostTest :androidApp:assembleProdRelease \
+          # splitAbis only affects the APK outputs; the .aab always carries every ABI for Play to split server-side.
+          ./gradlew --no-configuration-cache :sharedLogic:testAndroidHostTest \
+            :androidApp:assembleProdRelease :androidApp:bundleProdRelease \
             -Pxfiles.version=${{ steps.version.outputs.name }} -Pxfiles.splitAbis
 
       - name: Name and checksum the APKs
@@ -146,7 +148,12 @@ jobs:
             "$apksigner" verify "$src"
             cp "$src" "release-assets/Xfiles-${{ steps.version.outputs.name }}-${mid}.apk"
           done
-          (cd release-assets && for f in *.apk; do sha256sum "$f" > "$f.sha256"; done)
+          # The Play Store bundle: a single signed .aab carrying every ABI.
+          aabs=(androidApp/build/outputs/bundle/prodRelease/*.aab)
+          if [ ${#aabs[@]} -ne 1 ]; then echo "Expected exactly one release bundle, found ${#aabs[@]}." >&2; exit 1; fi
+          jarsigner -verify "${aabs[0]}" >/dev/null
+          cp "${aabs[0]}" "release-assets/Xfiles-${{ steps.version.outputs.name }}.aab"
+          (cd release-assets && for f in *.apk *.aab; do sha256sum "$f" > "$f.sha256"; done)
           ls -l release-assets
 
       - name: Publish the release
