@@ -170,17 +170,22 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
         files: MutableMap<String, FileEntry>,
         budget: Int,
     ): Int {
-        val queue = ArrayDeque<String>()
+        // Each queued folder carries whether a .nomedia above it hides its pictures, videos and audio.
+        val queue = ArrayDeque<Pair<String, Boolean>>()
         val visited = HashSet<String>()
         visited.add(rootId)
-        queue.add(rootId)
+        queue.add(rootId to false)
         var remaining = budget
         while (queue.isNotEmpty() && remaining > 0) {
             currentCoroutineContext().ensureActive()
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, queue.removeFirst())
+            val (folderId, hiddenAbove) = queue.removeFirst()
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId)
             val result = PerformanceTrace.section("XfilesProviderChildren") {
                 resolver.query(children, CHILD_COLUMNS, null, null, null)
             } ?: throw IOException("Folder provider unavailable")
+            val folders = ArrayList<String>()
+            val found = ArrayList<Pair<String, FileEntry>>()
+            var noMedia = false
             result.use { cursor ->
                 if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING) || cursor.extras.containsKey(DocumentsContract.EXTRA_ERROR)) {
                     throw IOException("Folder provider unavailable")
@@ -191,17 +196,27 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
                     val id = cursor.getString(0) ?: continue
                     if (!visited.add(id)) continue
                     val name = cursor.getString(1) ?: continue
+                    if (name.equals(".nomedia", ignoreCase = true)) noMedia = true
+                    // Hidden files and folders (".thumbnails", ".trash", ".nomedia") are app data, not the user's files.
+                    if (name.startsWith('.')) continue
                     val mime = cursor.getString(2)
                     if (mime == Document.MIME_TYPE_DIR) {
-                        queue.add(id)
+                        folders.add(id)
                     } else if (cursor.getInt(3) and Document.FLAG_VIRTUAL_DOCUMENT == 0) {
                         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
                         val size = if (cursor.isNull(4)) null else cursor.getLong(4)
                         val modified = if (cursor.isNull(5)) null else cursor.getLong(5)
-                        files.putIfAbsent("${tree.authority}:$id", FileEntry(uri, name, documentKind(name, mime), size, modified))
+                        found.add("${tree.authority}:$id" to FileEntry(uri, name, documentKind(name, mime), size, modified))
                     }
                 }
             }
+            // A .nomedia folder (WhatsApp stickers, app caches) hides its media here and below, as in the phone's gallery.
+            val hidesMedia = hiddenAbove || noMedia
+            for ((key, entry) in found) {
+                if (hidesMedia && entry.kind in MEDIA_KINDS) continue
+                files.putIfAbsent(key, entry)
+            }
+            folders.forEach { queue.add(it to hidesMedia) }
         }
         return remaining
     }
@@ -282,6 +297,7 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
         const val RECENT_SCAN_MS = 2_000L
         const val MAX_FOLDERS = 20
         const val MAX_SCAN_ENTRIES = 6000
+        val MEDIA_KINDS = setOf(DocumentKind.Image, DocumentKind.Video, DocumentKind.Audio)
         val CHILD_COLUMNS = arrayOf(
             Document.COLUMN_DOCUMENT_ID,
             Document.COLUMN_DISPLAY_NAME,
