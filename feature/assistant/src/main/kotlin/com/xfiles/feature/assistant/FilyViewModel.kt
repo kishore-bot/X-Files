@@ -72,13 +72,8 @@ class FilyViewModel @Inject internal constructor(
         return FilySession(
             // Only questions that need the model reach here; screen commands are answered before it loads.
             complete = { prompt, grammar ->
-                val loadStart = System.nanoTime()
                 ensureModel()
-                Log.i("FilyHarness", "LOAD ${(System.nanoTime() - loadStart) / 1_000_000} ms")
-                Log.i("FilyHarness", "PROMPT chars=${prompt.length} tail=${prompt.takeLast(700).replace('\n', '|')}")
-                val started = System.nanoTime()
                 val result = inference.complete(prompt, grammar)
-                Log.i("FilyHarness", "MODEL ${(System.nanoTime() - started) / 1_000_000} ms gpu=${result.gpu}: ${result.text}")
                 mutableGeneration.value = result
                 result.text
             },
@@ -87,7 +82,6 @@ class FilyViewModel @Inject internal constructor(
             today = { LocalDate.now().toString() },
             reader = reader,
             fileNames = fileNames,
-            log = { Log.i("FilyHarness", "TRACE $it") },
         )
     }
 
@@ -140,7 +134,6 @@ class FilyViewModel @Inject internal constructor(
     }
 
     fun ask(session: FilySession, alternatives: List<String>) {
-        Log.i("FilyHarness", "ask enabled=${access.enabled.value} install=${install.value} busy=${request?.isActive}")
         if (request?.isActive == true) return
         val words = session.bestTranscript(alternatives).takeIf { it.isNotBlank() } ?: return
         if (!access.enabled.value) {
@@ -153,7 +146,6 @@ class FilyViewModel @Inject internal constructor(
                 access.requireEnabled()
                 // Screen commands ("previous page", "scroll up") answer at once; the model loads only for a question.
                 val reply = session.ask(words)
-                Log.i("FilyHarness", "REPLY: $reply")
                 if (access.enabled.value) mutableUi.value = FilyUiState(request = words, reply = reply)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -185,7 +177,6 @@ class FilyViewModel @Inject internal constructor(
         viewModelScope.launch {
             try {
                 ensureModel()
-                Log.i("FilyHarness", "WARM loaded")
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
