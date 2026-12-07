@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -314,6 +315,8 @@ fun LibraryScreen(
     var browseVisible by rememberSaveable { mutableStateOf(true) }
     var searchFocused by remember { mutableStateOf(false) }
     val searchRevealDistance = with(LocalDensity.current) { 24.dp.toPx() }
+    // Full height of the search field and filter chips, kept while they are hidden.
+    var browseHeight by remember { mutableStateOf(0) }
     val revealOnScroll = remember(listState, searchRevealDistance) {
         object : NestedScrollConnection {
             private var travel = 0f
@@ -325,7 +328,12 @@ fun LibraryScreen(
                 if (travel >= searchRevealDistance) {
                     browseVisible = true
                     travel = 0f
-                } else if (travel <= -searchRevealDistance && listState.canScrollBackward && listState.canScrollForward) {
+                } else if (
+                    travel <= -searchRevealDistance && listState.canScrollBackward && listState.canScrollForward &&
+                    // Hiding the bar gives the list its height. If the list would then fit, it snaps back to the top,
+                    // the bar returns, and the drag flips it again and again: the chips flicker and get cut off.
+                    scrollRange(listState.layoutInfo) > browseHeight
+                ) {
                     browseVisible = false
                     travel = 0f
                 }
@@ -401,7 +409,7 @@ fun LibraryScreen(
                 enter = EzMotion.expandFromTop(reducedMotion),
                 exit = EzMotion.collapseToTop(reducedMotion),
             ) {
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().onSizeChanged { if (it.height > 0) browseHeight = it.height }) {
                     LibrarySearch(
                         search, compact = landscape, modifier = RowGutter.padding(vertical = 4.dp),
                         onFocus = { searchFocused = it },
@@ -603,3 +611,17 @@ fun LibraryScreen(
     }
 }
 
+
+/**
+ * How far a list can scroll in total, in pixels. When some items are not laid out, the list is longer
+ * than the screen by at least a screen, so this reports [Int.MAX_VALUE].
+ */
+private fun scrollRange(info: LazyListLayoutInfo): Int {
+    val items = info.visibleItemsInfo
+    if (items.isEmpty()) return 0
+    val first = items.first()
+    val last = items.last()
+    if (first.index > 0 || last.index < info.totalItemsCount - 1) return Int.MAX_VALUE
+    val content = (last.offset + last.size + info.afterContentPadding) - (first.offset - info.beforeContentPadding)
+    return content - info.viewportSize.height
+}
