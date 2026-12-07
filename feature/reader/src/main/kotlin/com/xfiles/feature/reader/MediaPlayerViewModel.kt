@@ -58,10 +58,12 @@ internal class MediaPlayerViewModel @Inject constructor(
     private var audioToRestore: String? = null
     private var subtitleToRestore: String? = null
     private var resumeAfterScrub = false
+    private var positionBeforeScrub = 0L
     private var pollJob: Job? = null
     private var hideJob: Job? = null
     private var subtitleClock: Job? = null
     private var subtitleLoad: Job? = null
+    private var subtitleSelectionChanged = false
     private val timelines = mutableMapOf<String, SubtitleTimeline>()
     private var activeTimeline: SubtitleTimeline? = null
 
@@ -98,7 +100,7 @@ internal class MediaPlayerViewModel @Inject constructor(
         }
     }
 
-    /** Binds the screen's player to this ViewModel. Calling it again with the same player does nothing. */
+    /** Binds the session's player to this ViewModel. Calling it again with the same player does nothing. */
     fun attach(exo: ExoPlayer, file: FileEntry, video: Boolean) {
         if (player === exo) return
         detach()
@@ -107,6 +109,7 @@ internal class MediaPlayerViewModel @Inject constructor(
         val key = file.uri.toString()
         audioToRestore = progress.read(key, "media-audio")
         subtitleToRestore = progress.read(key, "media-subtitle")?.takeIf(String::isNotEmpty)
+        subtitleSelectionChanged = false
         loadedFiles.clear()
         timelines.clear()
         activeTimeline = null
@@ -158,15 +161,17 @@ internal class MediaPlayerViewModel @Inject constructor(
                 val sidecar = savedSidecar?.let { subtitleFiles.readable(Uri.parse(it)) }
                 if (player !== exo) return@launch
                 nearbyFiles = found
-                if (sidecar != null && progress.read(key, "media-sidecar") == savedSidecar) addSubtitle(sidecar)
+                if (sidecar != null && progress.read(key, "media-sidecar") == savedSidecar) {
+                    addSubtitle(sidecar, restoring = true)
+                }
                 refreshTracks(exo)
             }
         }
     }
 
     /** Unbinds the player; the state stays for the next attach. */
-    fun detach() {
-        val exo = player ?: return
+    fun detach(exo: ExoPlayer? = player) {
+        if (exo == null || player !== exo) return
         exo.removeListener(listener)
         exo.removeAnalyticsListener(analytics)
         endSeekMeasurement()
@@ -177,7 +182,7 @@ internal class MediaPlayerViewModel @Inject constructor(
         player = null
         media = null
         mutableState.update {
-            it.copy(attached = false, playing = false, cues = emptyList(), scrubFraction = null, dragging = false, sheet = null)
+            it.copy(attached = false, playing = false, playbackActive = false, cues = emptyList(), scrubFraction = null, dragging = false, sheet = null)
         }
     }
 
@@ -185,20 +190,25 @@ internal class MediaPlayerViewModel @Inject constructor(
         val exo = player
         when (event) {
             MediaPlayerEvent.PlayPause -> exo?.togglePlayback()
-            MediaPlayerEvent.SeekBack -> exo?.let {
+            MediaPlayerEvent.SeekBack -> exo?.takeIf { it.isCurrentMediaItemSeekable }?.let {
                 beginSeekMeasurement(it, it.currentPosition - it.seekBackIncrement)
                 it.seekBack()
             }
-            MediaPlayerEvent.SeekForward -> exo?.let {
+            MediaPlayerEvent.SeekForward -> exo?.takeIf { it.isCurrentMediaItemSeekable }?.let {
                 beginSeekMeasurement(it, it.currentPosition + it.seekForwardIncrement)
                 it.seekForward()
             }
-            is MediaPlayerEvent.SeekTo -> exo?.let {
-                beginSeekMeasurement(it, event.positionMs)
-                it.seekTo(event.positionMs)
+            is MediaPlayerEvent.SeekTo -> exo?.takeIf { it.isCurrentMediaItemSeekable && it.duration > 0L }?.let {
+                val target = event.positionMs.coerceIn(0L, it.duration)
+                beginSeekMeasurement(it, target)
+                it.seekTo(target)
             }
             is MediaPlayerEvent.Scrub -> scrub(exo, event.fraction)
             MediaPlayerEvent.ScrubFinished -> finishScrub(exo)
+            MediaPlayerEvent.ScrubCancelled -> {
+                cancelScrub(resume = true)
+                return
+            }
             is MediaPlayerEvent.SetDragging -> {
                 mutableState.update { it.copy(dragging = event.active) }
                 if (!event.active) scheduleHide()
@@ -244,7 +254,12 @@ internal class MediaPlayerViewModel @Inject constructor(
                 chooseAudio(exo, event.track)
                 mutableState.update { it.copy(sheet = null) }
             }
-            is MediaPlayerEvent.ChooseSubtitle -> chooseSubtitle(exo, event.track)
+            is MediaPlayerEvent.ChooseSubtitle -> {
+                subtitleSelectionChanged = true
+                subtitleLoad?.cancel()
+                mutableState.update { it.copy(subtitleLoading = false) }
+                chooseSubtitle(exo, event.track)
+            }
             is MediaPlayerEvent.ChooseNearbySubtitle -> loadSubtitle(event.file.uri, event.file.name)
             is MediaPlayerEvent.LoadSubtitle -> loadSubtitle(event.uri)
             is MediaPlayerEvent.UpdateStyle -> {
@@ -286,13 +301,16 @@ internal class MediaPlayerViewModel @Inject constructor(
     }
 
     private fun readPlayback(exo: Player) {
-        val before = state.value.playing
-        val playing = exo.playWhenReady && exo.playbackState != Player.STATE_ENDED
+        val before = state.value.playbackActive
+        val playing = exo.playerError == null && exo.playWhenReady &&
+            (exo.playbackState == Player.STATE_BUFFERING || exo.playbackState == Player.STATE_READY)
+        val playbackActive = playing && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
         mutableState.update {
             it.copy(
                 attached = true,
                 playerState = exo.playbackState,
                 playing = playing,
+                playbackActive = playbackActive,
                 position = exo.currentPosition.coerceAtLeast(0L),
                 duration = exo.duration.coerceAtLeast(0L),
                 seekable = exo.isCurrentMediaItemSeekable,
@@ -302,7 +320,9 @@ internal class MediaPlayerViewModel @Inject constructor(
                 aspect = exo.videoSize.displayAspect(),
             )
         }
-        if (playing && !before) scheduleHide()
+        if (exo.playbackState == Player.STATE_ENDED) showControls()
+        else if (playbackActive && !before) scheduleHide()
+        else if (!playbackActive && before && state.value.scrubFraction == null) showControls()
     }
 
     private fun startPolling() {
@@ -316,29 +336,47 @@ internal class MediaPlayerViewModel @Inject constructor(
     }
 
     private fun scrub(exo: ExoPlayer?, fraction: Float) {
+        if (exo == null || !exo.isCurrentMediaItemSeekable || exo.duration <= 0L || !fraction.isFinite()) return
         val clamped = fraction.coerceIn(0f, 1f)
-        if (state.value.scrubFraction == null && exo != null) {
-            resumeAfterScrub = exo.playWhenReady
+        if (state.value.scrubFraction == null) {
+            positionBeforeScrub = exo.currentPosition
+            resumeAfterScrub = exo.playWhenReady && exo.playbackState != Player.STATE_ENDED
             exo.pause()
             exo.isScrubbingModeEnabled = true
         }
         mutableState.update { it.copy(scrubFraction = clamped) }
-        val duration = state.value.duration
-        if (exo != null && state.value.video && duration > 0L) exo.seekTo((clamped * duration).toLong())
+        if (state.value.video) exo.seekTo((clamped.toDouble() * exo.duration).toLong())
     }
 
     private fun finishScrub(exo: ExoPlayer?) {
         val fraction = state.value.scrubFraction ?: return
-        if (exo != null) {
-            val target = (fraction * state.value.duration).toLong()
-            beginSeekMeasurement(exo, target)
-            exo.seekTo(target)
+        if (exo == null || !exo.isCurrentMediaItemSeekable || exo.duration <= 0L) {
+            cancelScrub(resume = true)
+            return
+        }
+        val target = (fraction.toDouble() * exo.duration).toLong()
+        exo.isScrubbingModeEnabled = false
+        beginSeekMeasurement(exo, target)
+        exo.seekTo(target)
+        if (resumeAfterScrub) exo.play()
+        mutableState.update { it.copy(scrubFraction = null) }
+        readPlayback(exo)
+    }
+
+    fun cancelScrub(resume: Boolean) {
+        if (state.value.scrubFraction == null) return
+        player?.let { exo ->
             exo.isScrubbingModeEnabled = false
-            if (resumeAfterScrub) exo.play()
+            if (state.value.video && exo.isCurrentMediaItemSeekable) exo.seekTo(positionBeforeScrub)
+            if (resume && resumeAfterScrub && exo.playerError == null) exo.play()
             readPlayback(exo)
         }
         mutableState.update { it.copy(scrubFraction = null) }
+        scheduleHide()
     }
+
+    fun positionToSave(exo: ExoPlayer): Long =
+        if (player === exo && state.value.scrubFraction != null) positionBeforeScrub else exo.currentPosition
 
     private fun refreshTracks(exo: Player) {
         val names = loadedFiles.map { it.label() }.toSet()
@@ -413,29 +451,31 @@ internal class MediaPlayerViewModel @Inject constructor(
 
     private fun loadSubtitle(uri: Uri, knownName: String? = null) {
         val active = player ?: return
+        subtitleSelectionChanged = true
         subtitleLoad?.cancel()
         subtitleLoad = viewModelScope.launch {
             mutableState.update { it.copy(subtitleLoading = true) }
             subtitleFiles.keepReadAccess(uri)
             val name = knownName ?: subtitleFiles.displayName(uri)
             if (player !== active) return@launch
-            addSubtitle(MediaSubtitleFile(uri, name))
+            if (subtitleMimeFor(name) == null) {
+                mutableState.update { it.copy(subtitleNotice = "Choose an SRT, VTT, ASS, SSA, or TTML subtitle file.") }
+            } else if (!subtitleFiles.canRead(uri)) {
+                mutableState.update { it.copy(subtitleNotice = "This subtitle file could not be opened.") }
+            } else {
+                addSubtitle(MediaSubtitleFile(uri, name))
+            }
             mutableState.update { it.copy(subtitleLoading = false) }
         }
     }
 
     /** Adds a subtitle file to the playing video, keeping its place, and turns it on. */
-    private suspend fun addSubtitle(file: MediaSubtitleFile) {
+    private suspend fun addSubtitle(file: MediaSubtitleFile, restoring: Boolean = false) {
         val exo = player ?: return
         val source = media ?: return
-        if (subtitleMimeFor(file.name) == null) {
-            mutableState.update {
-                it.copy(subtitleNotice = "Only .srt, .vtt and .ass subtitle files can be loaded.", subtitleLoading = false)
-            }
-            return
-        }
+        if (restoring && subtitleSelectionChanged) return
         val timeline = subtitleFiles.timeline(file)
-        if (player !== exo || media !== source) return
+        if (player !== exo || media !== source || restoring && subtitleSelectionChanged) return
         if (loadedFiles.none { it.uri == file.uri }) loadedFiles += file
         if (timeline != null) timelines[file.label()] = timeline else timelines.remove(file.label())
         subtitleToRestore = null
@@ -473,7 +513,7 @@ internal class MediaPlayerViewModel @Inject constructor(
         hideJob = viewModelScope.launch {
             delay(CONTROLS_HIDE_MS)
             val now = state.value
-            if (now.video && now.playing && now.scrubFraction == null && !now.dragging && now.sheet == null) {
+            if (now.video && now.playbackActive && now.scrubFraction == null && !now.dragging && now.sheet == null) {
                 mutableState.update { it.copy(controlsVisible = false) }
             }
         }

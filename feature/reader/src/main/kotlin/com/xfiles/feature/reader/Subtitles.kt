@@ -59,8 +59,8 @@ enum class SubtitlePosition(val label: String) {
     High("High"),
     ;
 
-    fun lift(controlsShown: Boolean): Dp = when (this) {
-        Auto -> if (controlsShown) 150.dp else 28.dp
+    fun lift(controlsShown: Boolean, controlsClearance: Dp): Dp = when (this) {
+        Auto -> if (controlsShown) controlsClearance else 28.dp
         Low -> 28.dp
         High -> 220.dp
     }

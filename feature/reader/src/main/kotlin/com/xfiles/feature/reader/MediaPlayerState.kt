@@ -24,8 +24,9 @@ internal data class MediaPlayerUiState(
     val artwork: Bitmap? = null,
     val attached: Boolean = false,
     val playerState: Int = Player.STATE_IDLE,
-    /** Playing right now, or set to play and still buffering. Ended videos read as not playing. */
+    /** Play is requested for a ready or buffering session. */
     val playing: Boolean = false,
+    val playbackActive: Boolean = false,
     val position: Long = 0L,
     val duration: Long = 0L,
     val seekable: Boolean = false,

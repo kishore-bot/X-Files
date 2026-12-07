@@ -98,9 +98,30 @@ val LocalMediaPip = staticCompositionLocalOf { UnprovidedMediaPip }
 internal fun ComposeRect.toWindowHint(): Rect =
     Rect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
 
+/** The visible frame inside a fit-scaled video surface, excluding its letterbox. */
+internal fun ComposeRect.fittedVideoBounds(aspect: Float): ComposeRect {
+    if (!aspect.isFinite() || aspect <= 0f || width <= 0f || height <= 0f) return this
+    val frameWidth = minOf(width, height * aspect)
+    val frameHeight = minOf(height, width / aspect)
+    val insetX = (width - frameWidth) / 2f
+    val insetY = (height - frameHeight) / 2f
+    return ComposeRect(left + insetX, top + insetY, right - insetX, bottom - insetY)
+}
+
 /** The PiP window for the current frame; auto-enter only while a video plays. */
-internal fun playerPipSpec(context: Context, aspect: Float, bounds: ComposeRect?, playing: Boolean): PipSpec =
-    PipSpec(aspect, bounds?.toWindowHint(), pipActions(context, playing), autoEnter = playing)
+internal fun playerPipSpec(
+    context: Context,
+    aspect: Float,
+    bounds: ComposeRect?,
+    playing: Boolean,
+    seekable: Boolean,
+    autoEnter: Boolean,
+): PipSpec = PipSpec(
+    aspect,
+    bounds?.toWindowHint()?.takeUnless { it.isEmpty },
+    pipActions(context, playing, seekable),
+    autoEnter,
+)
 
 /** Plays, or pauses while playing; an ended video starts over. */
 internal fun Player.togglePlayback() {
@@ -116,18 +137,17 @@ private const val PIP_PLAY_PAUSE = "com.xfiles.media.PIP_PLAY_PAUSE"
 private const val PIP_BACK = "com.xfiles.media.PIP_BACK"
 private const val PIP_FORWARD = "com.xfiles.media.PIP_FORWARD"
 
-/** The three buttons on the PiP window: back 10 seconds, play or pause, forward 10 seconds. */
-internal fun pipActions(context: Context, playing: Boolean): List<RemoteAction> = listOf(
-    pipAction(context, PIP_BACK, R.drawable.ic_pip_back, "Back 10 seconds", 1),
-    pipAction(
+private fun pipActions(context: Context, playing: Boolean, seekable: Boolean): List<RemoteAction> = buildList {
+    if (seekable) add(pipAction(context, PIP_BACK, R.drawable.ic_pip_back, "Back 10 seconds", 1))
+    add(pipAction(
         context,
         PIP_PLAY_PAUSE,
         if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play,
         if (playing) "Pause" else "Play",
         2,
-    ),
-    pipAction(context, PIP_FORWARD, R.drawable.ic_pip_forward, "Forward 10 seconds", 3),
-)
+    ))
+    if (seekable) add(pipAction(context, PIP_FORWARD, R.drawable.ic_pip_forward, "Forward 10 seconds", 3))
+}
 
 private fun pipAction(context: Context, action: String, icon: Int, title: String, requestCode: Int): RemoteAction =
     RemoteAction(
@@ -151,8 +171,8 @@ internal fun PipRemoteControls(player: Player) {
             override fun onReceive(receiverContext: Context, intent: Intent) {
                 when (intent.action) {
                     PIP_PLAY_PAUSE -> player.togglePlayback()
-                    PIP_BACK -> player.seekBack()
-                    PIP_FORWARD -> player.seekForward()
+                    PIP_BACK -> if (player.isCurrentMediaItemSeekable) player.seekBack()
+                    PIP_FORWARD -> if (player.isCurrentMediaItemSeekable) player.seekForward()
                 }
             }
         }
