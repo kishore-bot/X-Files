@@ -127,18 +127,8 @@ class MainActivity : ComponentActivity() {
     private val openPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { pendingOpen.value = it } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val systemSplash = installSplashScreen()
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        systemSplash.setOnExitAnimationListener { splash ->
-            if (savedInstanceState != null || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                splash.remove()
-            } else {
-                // Animate the existing system logo across the first frame of the app.
-                val easeOut = android.view.animation.DecelerateInterpolator()
-                splash.iconView.animate().scaleX(0.96f).scaleY(0.96f).setDuration(150L).setInterpolator(easeOut).start()
-                splash.view.animate().alpha(0f).setDuration(150L).setInterpolator(easeOut).withEndAction(splash::remove).start()
-            }
-        }
         enableEdgeToEdge()
         if (savedInstanceState == null) captureOpenRequest(intent)
         val initialDocument = if (savedInstanceState == null) pendingOpen.value.also { pendingOpen.value = null } else null
@@ -309,9 +299,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Fily flies in on a plain launch from the home screen; opening a file, a share or a widget button goes straight in.
-        val plainLaunch = intent.action == Intent.ACTION_MAIN && intent.getStringExtra(WidgetActions.EXTRA) == null
-        if (savedInstanceState == null && plainLaunch && android.animation.ValueAnimator.areAnimatorsEnabled()) showFilySplash()
     }
 
     @Composable

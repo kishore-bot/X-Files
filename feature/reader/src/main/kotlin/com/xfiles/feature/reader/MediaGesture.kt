@@ -210,7 +210,7 @@ internal fun Modifier.mediaDragGestures(
                     if (current == null) {
                         if (moved.getDistance() < slopPx) continue
                         val kind = MediaGestures.kindFor(moved.x, moved.y, down.position.x, width)
-                        if (kind == MediaDrag.Seek && !player.isCurrentMediaItemSeekable) break
+                        if (kind == MediaDrag.Seek && (!player.isCurrentMediaItemSeekable || player.duration <= 0L)) break
                         if (kind == MediaDrag.Volume && !allowVolume) break
                         current = when (kind) {
                             MediaDrag.Seek -> MediaDragState(

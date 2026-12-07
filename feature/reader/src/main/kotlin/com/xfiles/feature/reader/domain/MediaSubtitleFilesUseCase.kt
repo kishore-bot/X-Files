@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -62,15 +63,19 @@ class MediaSubtitleFilesUseCase @Inject constructor(
         }
     }
 
-    suspend fun readable(uri: Uri): MediaSubtitleFile? = withContext(Dispatchers.IO) {
-        val readable = try {
+    suspend fun readable(uri: Uri): MediaSubtitleFile? =
+        if (canRead(uri)) MediaSubtitleFile(uri, displayName(uri)).takeIf { subtitleMimeFor(it.name) != null } else null
+
+    suspend fun canRead(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        try {
             resolver.openFileDescriptor(uri, "r")?.use { true } ?: false
         } catch (_: SecurityException) {
             false
-        } catch (_: java.io.FileNotFoundException) {
+        } catch (_: IOException) {
+            false
+        } catch (_: IllegalArgumentException) {
             false
         }
-        if (readable) MediaSubtitleFile(uri, displayName(uri)).takeIf { subtitleMimeFor(it.name) != null } else null
     }
 
     /** Subtitle files beside [video], found through the document provider's folder listing. */

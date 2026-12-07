@@ -15,6 +15,7 @@ internal sealed interface MediaPlayerEvent {
     /** A slider or a finger is moving to [fraction] of the duration. */
     data class Scrub(val fraction: Float) : MediaPlayerEvent
     data object ScrubFinished : MediaPlayerEvent
+    data object ScrubCancelled : MediaPlayerEvent
 
     /** A drag over the picture is running (true) or ended (false). */
     data class SetDragging(val active: Boolean) : MediaPlayerEvent
