@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +41,28 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.view.Gravity
+import android.view.WindowManager
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import android.view.ViewGroup
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import com.xfiles.design.LocalEzPalette
+import com.xfiles.design.glassPanel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xfiles.design.EzColors
 import com.xfiles.design.EzIcons
@@ -56,7 +76,7 @@ import com.xfiles.fily.FilySession
 import com.xfiles.fily.SpeechLanguageSupport
 import kotlinx.coroutines.delay
 
-/** Modal voice controls, with conversation, microphone access, and settings in one panel. */
+/** Fily's dock: a glass panel at the bottom with the live state, what was heard and said, and Fily itself. */
 @Composable
 fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -212,7 +232,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
         needsLanguage -> "Speech pack needed" to Color(0xFFF5A524)
         engineMissing -> "On-device speech recognition needed" to Color(0xFFF5A524)
         recognition == SpeechState.Error -> "Speech recognition unavailable" to Color(0xFFE5484D)
-        ui.working -> (ui.progress ?: "Processing…") to Color(0xFF3E63DD)
+        ui.working -> "Thinking" to Color(0xFF3E63DD)
         speaking == TtsState.Error -> "Offline speech playback unavailable" to Color(0xFFE5484D)
         speaking == TtsState.Speaking -> "Speaking" to Color(0xFF8E4EC6)
         recognition == SpeechState.Listening -> "Listening · speak now" to Color(0xFF30A46C)
@@ -226,120 +246,207 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
         label = "filyStatus",
     )
 
-    Dialog(onDismissRequest = { if (settingsOpen) settingsOpen = false else close() }) {
-        val colors = MaterialTheme.colorScheme
-        val question = if (needsLanguage) "" else partial.ifBlank { ui.request.orEmpty() }
-        val answer = when {
+    Dialog(
+        onDismissRequest = { if (settingsOpen) settingsOpen = false else close() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+    ) {
+        // A dock, not a modal: nothing is dimmed and touches above it reach the reader or the list,
+        // so the page stays usable while Fily listens, thinks or speaks. Back and the close button dismiss it.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.run {
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+                setGravity(Gravity.BOTTOM)
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
+        }
+        val heard = if (needsLanguage) "" else partial.ifBlank { ui.request.orEmpty() }
+        // Notices about setup come first; otherwise what Fily is doing, then what it said.
+        val notice = when {
             !enabled -> "Fily is switched off. You can turn it on in Fily settings."
             !hasMic -> "Allow microphone access to speak to Fily. If the prompt does not appear, grant access in Android Settings."
             packBusy -> "Fetching the offline speech pack from Google. Fily starts listening as soon as it's ready."
             pack == SpeechPack.Failed -> "The speech pack didn't download. Check your connection and try again."
             needsLanguage -> "To hear you offline, your phone needs a speech pack for this language. Download it, then tap Fily."
             engineMissing -> "Fily needs an on-device speech recognizer. On Android 12 or later, install or enable a compatible speech service, then tap Fily."
-            ui.working -> ui.progress ?: "Processing…"
+            else -> null
+        }
+        val said = when {
+            notice != null -> notice
+            ui.working -> ui.progress ?: "Thinking…"
             ui.error != null -> ui.error.orEmpty()
             else -> ui.reply.orEmpty()
         }
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerHigh, contentColor = colors.onSurface) {
+        val hint = when {
+            !enabled || !hasMic || packBusy || needsLanguage || engineMissing -> null
+            ui.working -> null
+            speaking == TtsState.Speaking || replyPending -> "Tap Fily to interrupt"
+            recognition == SpeechState.Listening -> "Tap Fily to pause"
+            else -> "Tap Fily to talk"
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+                .glassPanel(DockShape)
+                .heightIn(max = 460.dp)
+                .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 14.dp),
+        ) {
+            // Top bar: the live state on the left, settings and close on the right.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(statusColor, CircleShape))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    status,
+                    Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    color = EzColors.Text,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                IconButton(onClick = {
+                    if (!settingsOpen) recognizer.cancel()
+                    settingsOpen = !settingsOpen
+                }) {
+                    Icon(
+                        EzIcons.Settings,
+                        if (settingsOpen) "Close Fily settings" else "Fily settings",
+                        tint = if (settingsOpen) EzColors.Accent else EzColors.TextSecondary,
+                    )
+                }
+                IconButton(onClick = close) { Icon(EzIcons.Close, "Close Fily", tint = EzColors.TextSecondary) }
+            }
+            Box(Modifier.padding(end = 12.dp).fillMaxWidth().height(1.dp).background(EzColors.Hairline))
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 480.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier
+                    .weight(1f, fill = false)
+                    .padding(end = 12.dp, top = 12.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Fily", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = {
-                        if (!settingsOpen) recognizer.cancel()
-                        settingsOpen = !settingsOpen
-                    }) {
-                        Icon(EzIcons.Settings, if (settingsOpen) "Close Fily settings" else "Fily settings")
-                    }
-                    IconButton(onClick = close) { Icon(EzIcons.Close, "Close Fily") }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(8.dp).background(statusColor, CircleShape))
-                    Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                }
-                Column(
-                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (settingsOpen) {
-                        FilySettings(
-                            enabled = enabled,
-                            contents = contents,
-                            languages = languages,
-                            pickedLanguage = pickedLanguage,
-                            onEnabled = {
-                                if (!it) {
-                                    recognizer.cancel()
-                                    speaker.stop()
-                                    session.clear()
-                                }
-                                viewModel.setEnabled(it)
-                            },
-                            onContents = {
-                                if (!it) {
-                                    session.clear()
-                                    speaker.stop()
-                                }
-                                viewModel.setContentAccess(it)
-                            },
-                            onLanguage = { tag ->
-                                viewModel.selectSpeechLanguage(tag)
-                                if (languages.downloadable.any { it.tag == tag }) {
-                                    settingsOpen = false
-                                    downloadPack(tag)
-                                }
-                            },
-                        )
-                    } else {
-                        if (question.isNotBlank()) {
-                            Text(question, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                        }
-                        if (answer.isNotBlank()) {
+                if (settingsOpen) {
+                    FilySettings(
+                        enabled = enabled,
+                        contents = contents,
+                        languages = languages,
+                        pickedLanguage = pickedLanguage,
+                        onEnabled = {
+                            if (!it) {
+                                recognizer.cancel()
+                                speaker.stop()
+                                session.clear()
+                            }
+                            viewModel.setEnabled(it)
+                        },
+                        onContents = {
+                            if (!it) {
+                                session.clear()
+                                speaker.stop()
+                            }
+                            viewModel.setContentAccess(it)
+                        },
+                        onLanguage = { tag ->
+                            viewModel.selectSpeechLanguage(tag)
+                            if (languages.downloadable.any { it.tag == tag }) {
+                                settingsOpen = false
+                                downloadPack(tag)
+                            }
+                        },
+                    )
+                } else {
+                    if (heard.isNotBlank() && notice == null) {
+                        Speaker("You", EzColors.TextSecondary) {
                             Text(
-                                answer,
-                                color = if (ui.error != null && !ui.working) MaterialTheme.colorScheme.error else colors.onSurface,
+                                "“$heard”",
+                                color = EzColors.TextSecondary,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                    if (said.isNotBlank()) {
+                        Speaker("Fily", FilyLabel) {
+                            Text(
+                                said,
+                                color = when {
+                                    ui.error != null && !ui.working && notice == null -> MaterialTheme.colorScheme.error
+                                    ui.working && notice == null -> EzColors.TextSecondary
+                                    else -> EzColors.Text
+                                },
+                                fontStyle = if (ui.working && notice == null) FontStyle.Italic else FontStyle.Normal,
                                 style = MaterialTheme.typography.titleMedium.copy(lineHeight = 24.sp),
                             )
                         }
-                        val downloading = pack as? SpeechPack.Downloading
-                        when {
-                            downloading != null -> {
-                                val percent = downloading.percent
-                                if (percent == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                                else LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-                            }
-                            !enabled -> EzTextButton("Open Fily settings", { settingsOpen = true })
-                            permissionPending -> Unit
-                            !hasMic -> EzTextButton("Allow microphone", {
-                                micDenied = false
-                                startMic()
-                            })
-                            pack == SpeechPack.Failed -> EzTextButton("Try again", { downloadPack() })
-                            needsLanguage -> EzTextButton("Download speech pack", { downloadPack() })
-                            engineMissing -> EzTextButton("Get Google speech", recognizer::getSpeechEngine)
-                        }
                     }
-                    if (enabled && hasMic && !settingsOpen) {
-                        val action = when {
-                            speaking == TtsState.Speaking || replyPending -> "Interrupt"
-                            ui.working -> "Processing"
-                            recognition == SpeechState.Listening -> "Pause listening"
-                            else -> "Start listening"
+                    val downloading = pack as? SpeechPack.Downloading
+                    when {
+                        downloading != null -> {
+                            val percent = downloading.percent
+                            if (percent == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            else LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            FilyMascot(state = mascotState, size = 56.dp)
-                            if (!ui.working && !packBusy && !needsLanguage && !engineMissing) {
-                                EzTextButton(action, ::tapRobot)
+                        !enabled -> EzTextButton("Open Fily settings", { settingsOpen = true })
+                        permissionPending -> Unit
+                        !hasMic -> EzTextButton("Allow microphone", {
+                            micDenied = false
+                            startMic()
+                        })
+                        pack == SpeechPack.Failed -> EzTextButton("Try again", { downloadPack() })
+                        needsLanguage -> EzTextButton("Download speech pack", { downloadPack() })
+                        engineMissing -> EzTextButton("Get Google speech", recognizer::getSpeechEngine)
+                    }
+                }
+            }
+            // Fily itself, at the bottom: tap to talk, pause or interrupt.
+            if (enabled && !settingsOpen) {
+                Column(
+                    Modifier.fillMaxWidth().padding(end = 12.dp, top = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val tappable = hasMic && !ui.working && !packBusy && !needsLanguage && !engineMissing
+                    FilyMascot(
+                        state = mascotState,
+                        size = 88.dp,
+                        modifier = Modifier
+                            .drawBehind {
+                                drawCircle(
+                                    Brush.radialGradient(
+                                        listOf(statusColor.copy(alpha = 0.35f), Color.Transparent),
+                                        center = center,
+                                        radius = size.minDimension * 0.62f,
+                                    ),
+                                )
                             }
-                        }
+                            .clip(CircleShape)
+                            .clickable(enabled = tappable, role = Role.Button, onClickLabel = hint, onClick = ::tapRobot),
+                    )
+                    if (hint != null) {
+                        Text(hint, color = EzColors.TextSecondary, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
         }
     }
 }
+
+/** One side of the conversation: a small label ("You", "Fily") over what was said. */
+@Composable
+private fun Speaker(label: String, color: Color, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            label.uppercase(),
+            color = color,
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold),
+        )
+        content()
+    }
+}
+
+private val DockShape = RoundedCornerShape(28.dp)
+
+/** Fily's label: its hologram blue, readable on the panel in both themes. */
+private val FilyLabel: Color
+    @Composable get() = if (LocalEzPalette.current.dark) Color(0xFF7DD3FC) else Color(0xFF1D6FB8)
 
 @Composable
 private fun FilySettings(
