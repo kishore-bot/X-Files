@@ -41,6 +41,21 @@ internal object ToolSelector {
     private val elsewhere = Regex("""\b(find|search|look for|another|other|open|latest|newest|oldest|recent|recently|library|files)\b""")
     private val libraryTools = setOf("searchLibrary", "openDocument", "listRecentDocuments")
 
+    private val question = Regex("""\?\s*$|^(who|what|when|where|why|how|which|whose|is|are|was|were|does|do|did|can|could|will|should|tell me|explain|give me)\b""")
+
+    /**
+     * True when the request is a question about the open file that only needs its text, such as
+     * "who is sending the budget" or "summarise this". The app reads the file itself first, which
+     * is the model's trained first step, so the small model only has to write the answer.
+     */
+    fun readsOpenFile(request: String, screen: FilyScreen): Boolean {
+        if (screen.selectedDocumentId == null) return false
+        val text = request.lowercase().trim()
+        if (elsewhere.containsMatchIn(text)) return false
+        val matched = rules.filter { (regex, _) -> regex.containsMatchIn(text) }.flatMap { it.second }.toSet()
+        return if (matched.isEmpty()) question.containsMatchIn(text) else matched == setOf("getDocumentExcerpt")
+    }
+
     fun select(request: String, screen: FilyScreen, available: Set<String>): List<String> {
         val text = request.lowercase()
         // "Which is my current company?" with the CV open is about the CV, not a library search.

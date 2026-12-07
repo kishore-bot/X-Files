@@ -124,6 +124,25 @@ class FilySession(
         val exchange = mutableListOf(FilyTurn(FilyRole.User, request))
         val evidence = mutableListOf<DocumentEvidence>()
         var requestedEvidence = false
+        val open = screen.selectedDocumentId
+        if (open != null && "getDocumentExcerpt" in toolNames && ToolSelector.readsOpenFile(request, screen)) {
+            // The app takes the model's first, trained step itself: read the open file. A small
+            // model sometimes skips it and answers without the text; it now only writes the answer.
+            val args = buildJsonObject { put("documentId", open); put("maxChars", EXCERPT_CHARS) }
+            exchange += FilyTurn(FilyRole.Assistant, buildJsonObject {
+                put("kind", "tool"); put("name", "getDocumentExcerpt"); put("arguments", args)
+            }.toString())
+            val stepEvidence = mutableListOf<DocumentEvidence>()
+            val result = tools.execute("getDocumentExcerpt", args) { stepEvidence.addAll(it) }
+            log("Built-in: read open file -> ${result.take(300)}")
+            exchange += FilyTurn(FilyRole.Tool, result)
+            requestedEvidence = true
+            val parsed = recordResult("getDocumentExcerpt", result)
+            if (parsed != null && parsed["status"] != JsonPrimitive("failed")) evidence.addAll(stepEvidence)
+            // A refusal (content switch off, file gone) gets its fixed sentence without the model.
+            (parsed?.let { FilyReplies.afterTool("getDocumentExcerpt", args, it, request, tools::nameOf) } as? AfterTool.Say)
+                ?.let { return finish(exchange, it) }
+        }
         repeat(MAX_TOOL_STEPS + 1) { step ->
             val current = this.screen
             val state = FilyTurn(FilyRole.User, FilyPrompt.appState(access.enabled.value, access.contentAccess.value, today(), current))
@@ -324,6 +343,8 @@ class FilySession(
         const val MAX_HISTORY_TOOL_CHARS = 400
         const val MAX_HISTORY_TEXT_CHARS = 200
         const val MAX_TOOL_STEPS = 3
+        /** What training asked for; the executor caps it to what fits the context. */
+        const val EXCERPT_CHARS = 4000
         const val MAX_HISTORY_EXCHANGES = 2
         const val UNOFFERED_TOOL = """{"status":"failed","reason":"unsupported_tool"}"""
         const val MAX_FILE_HINTS = 80
