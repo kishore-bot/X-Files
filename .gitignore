@@ -89,3 +89,5 @@ private.app.gradle.kts
 # Xcode local settings and build output
 iosApp/**/xcuserdata/
 iosApp/DerivedData/
+/training/data/distill/
+/training/data/edge_v5/
