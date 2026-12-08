@@ -49,6 +49,10 @@ internal class AndroidModelDownloads @javax.inject.Inject constructor(
 
     private val startupCleanup = scope.launch {
         File(root, "moonshine-base-en").deleteRecursively()
+        // Earlier Fily versions (fily-v8 and older) are replaced, not kept: each is about 380 MB.
+        val current = AssistantModel.entries.map { it.folder }.toSet()
+        root.listFiles()?.filter { it.isDirectory && it.name.startsWith("fily-v") && it.name !in current }
+            ?.forEach { it.deleteRecursively() }
         // No attempt creates a directory until leftovers from an interrupted process are removed.
         root.listFiles()?.filter { it.name.startsWith(".install-") }?.forEach { it.deleteRecursively() }
     }
