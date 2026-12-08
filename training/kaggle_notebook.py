@@ -11,10 +11,10 @@ if not os.path.exists("X-Files"):
 os.chdir("/kaggle/working/X-Files/training")
 subprocess.run("pip install -q transformers==5.23.0 peft==0.21.3 accelerate==1.15.0 jsonschema sentencepiece", shell=True, check=True)
 
-# %% 2. Base model (LFM2-350M), downloaded once
+# %% 2. Base model (LFM2.5-350M, the one the shipped Fily was trained on), downloaded once
 from huggingface_hub import snapshot_download
 BASE = "/kaggle/working/LFM2"
-snapshot_download("LiquidAI/LFM2-350M", local_dir=BASE)
+snapshot_download("LiquidAI/LFM2.5-350M", local_dir=BASE)
 
 # %% 3. Data: generate with Gemini here (about 90 min at 10 requests/min), or upload data/distill from your PC
 from kaggle_secrets import UserSecretsClient

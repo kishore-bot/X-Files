@@ -1,6 +1,6 @@
 # Training Fily with Gemini as the teacher
 
-Fily is a 350M model (LFM2-350M with a LoRA adapter). The app already answers dates, amounts,
+Fily is a 350M model (LiquidAI LFM2.5-350M with a LoRA adapter). The app already answers dates, amounts,
 contacts and key points itself (`FilyAnswers.kt`). What still reaches the model is the open
 question about a file: *who is sending the budget*, *why was the order cancelled*, *is Lena coming*,
 *explain the refund rule*. `distill_gemini.py` uses Gemini to write the training data for exactly
@@ -54,7 +54,7 @@ cd training
 py -3.13 -m venv .venv; .venv\Scripts\activate
 pip install torch --index-url https://download.pytorch.org/whl/cu124
 pip install transformers==5.23.0 peft==0.21.3 accelerate==1.15.0 safetensors sentencepiece jsonschema huggingface_hub
-python -c "from huggingface_hub import snapshot_download; snapshot_download('LiquidAI/LFM2-350M', local_dir=r'$HOME\Downloads\LFM2')"
+python -c "from huggingface_hub import snapshot_download; snapshot_download('LiquidAI/LFM2.5-350M', local_dir=r'$HOME\Downloads\LFM2')"
 python train.py --init-adapter runs/<your current adapter> --output runs/fily-distill-v1 `
   --train-file data/distill/train.jsonl --validation-file data/distill/validation.jsonl --learning-rate 5e-5
 ```
@@ -81,5 +81,5 @@ size, SHA-256, URL) is updated so phones download the new Fily.
   honestly instead of guessing.
 - Fily is still a 350M model. Distillation teaches it the shape of good answers for this app. It
   does not give it general knowledge.
-- For a bigger jump, run the same pipeline with `LiquidAI/LFM2-700M` or `LFM2-1.2B` as the
+- For a bigger jump, run the same pipeline with a larger LFM2.5 model (such as `LiquidAI/LFM2.5-1.2B-Instruct`) as the
   base. Expect larger downloads and slower answers on the phone.
