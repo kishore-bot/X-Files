@@ -10,6 +10,8 @@ if not os.path.exists("X-Files"):
                     "https://github.com/kishore-bot/X-Files.git"], check=True)
 os.chdir("/kaggle/working/X-Files/training")
 subprocess.run("pip install -q transformers==5.23.0 peft==0.21.3 accelerate==1.15.0 jsonschema sentencepiece", shell=True, check=True)
+# Kaggle ships torchao 0.10, which this peft refuses to load. LoRA training doesn't use it.
+subprocess.run("pip uninstall -y -q torchao", shell=True, check=True)
 
 # %% 2. Base model (LFM2.5-350M, the one the shipped Fily was trained on), downloaded once
 from huggingface_hub import snapshot_download
