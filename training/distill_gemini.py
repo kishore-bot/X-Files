@@ -343,7 +343,7 @@ def build(replay, seed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("stage", choices=["models", "documents", "questions", "build", "all"])
-    parser.add_argument("--teacher", default=os.environ.get("FILY_TEACHER_MODEL", "gemini-2.5-flash"),
+    parser.add_argument("--teacher", default=os.environ.get("FILY_TEACHER_MODEL", "gemini-3.5-flash-lite"),
                         help="Gemini model id; run the 'models' stage to see yours")
     parser.add_argument("--count", type=int, default=300, help="documents to write in total")
     parser.add_argument("--rpm", type=int, default=10, help="requests per minute (free tier is about 10)")
