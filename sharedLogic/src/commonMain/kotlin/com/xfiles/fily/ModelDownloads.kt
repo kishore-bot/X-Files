@@ -12,8 +12,8 @@ data class ModelFile(val name: String, val bytes: Long, val sha256: String)
  */
 enum class AssistantModel(val label: String, val folder: String, val files: List<ModelFile>) {
     Fily(
-        "Fily assistant model", "fily-v8",
-        listOf(ModelFile("Fily-EzFiles-350M-Q8_0.gguf", 379_220_000, "44b6af9cb9e94c07509cbfe7c6107504c7eb40dadbb70edeaedf1b98d127de0a")),
+        "Fily assistant model", "fily-v9",
+        listOf(ModelFile("Fily-EzFiles-350M-Q8_0.gguf", 379_220_000, "b8336cb8a98b75c3486ba2da46f585feea3e3a2ede02f1af26a3f504b0887ce6")),
     ),
     ;
 
@@ -21,7 +21,7 @@ enum class AssistantModel(val label: String, val folder: String, val files: List
 
     companion object {
         /** Release assets: each file is downloaded from this URL plus its name. */
-        const val RELEASE_URL = "https://github.com/kishore-bot/X-Files/releases/download/models-v1/"
+        const val RELEASE_URL = "https://github.com/kishore-bot/X-Files/releases/download/models-v2/"
     }
 }
 
