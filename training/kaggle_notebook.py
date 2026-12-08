@@ -23,14 +23,18 @@ subprocess.run("python distill_gemini.py all --count 300 --rpm 10", shell=True, 
 # Already generated on your PC? Upload training/data/distill as a dataset and instead run:
 # shutil.copytree("/kaggle/input/fily-distill-data", "data/distill", dirs_exist_ok=True)
 
-# %% 4. Your current adapter, so Fily keeps everything it already knows
-ADAPTER = "/kaggle/input/fily-adapter"          # edit: the dataset holding adapter_model.safetensors
-shutil.copytree(ADAPTER, "runs/fily-current", dirs_exist_ok=True)
+# %% 4. Your current adapter, so Fily keeps everything it already knows.
+# No adapter? Set ADAPTER = None. Training then starts fresh from the base model, so build the data
+# with a large replay first (distill_gemini.py build --replay 15000) so Fily relearns its app skills.
+ADAPTER = "/kaggle/input/fily-adapter"          # edit: the dataset holding adapter_model.safetensors, or None
+if ADAPTER:
+    shutil.copytree(ADAPTER, "runs/fily-current", dirs_exist_ok=True)
 
 # %% 5. Train (train.py uses float16 on a T4 automatically)
+start = "--init-adapter runs/fily-current --learning-rate 5e-5" if ADAPTER else "--learning-rate 1e-4"
 subprocess.run(
-    f"python train.py --model {BASE} --init-adapter runs/fily-current --output runs/fily-distill-v1 "
-    "--train-file data/distill/train.jsonl --validation-file data/distill/validation.jsonl --learning-rate 5e-5",
+    f"python train.py --model {BASE} {start} --output runs/fily-distill-v1 "
+    "--train-file data/distill/train.jsonl --validation-file data/distill/validation.jsonl",
     shell=True, check=True,
 )
 
