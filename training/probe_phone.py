@@ -53,7 +53,8 @@ def ok(output, want):
                 return False
         elif str(have).lower() != str(value).lower():
             return False
-    searched = (str(args.get("query", "")) + " " + str(args.get("category", ""))).lower()
+    # openDocument with a name for an ID works too: ToolExecutor.openByName searches the names.
+    searched = " ".join(str(args.get(k, "")) for k in ("query", "category", "documentId")).lower()
     if "names" in want and not any(word in searched for word in want["names"]):
         return False
     if "text" in want and not any(word in str(args.get("text", "")).lower() for word in want["text"]):
