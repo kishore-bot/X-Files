@@ -71,5 +71,12 @@
   {"viewer": "sheets", "say": "switch to the next worksheet", "want": {"any": ["controlReader"], "args": {"operation": "next_sheet"}}},
   {"viewer": "sheets", "say": "scroll to the bottom of the sheet", "want": {"any": ["controlReader"], "args": {"operation": "scroll_bottom"}}},
   {"viewer": "photo", "say": "rotate this photo", "want": {"any": ["reply"]}},
-  {"viewer": "photo", "say": "share this photo", "want": {"any": ["prepareShareDocument"], "args": {"documentId": "doc_1"}}}
+  {"viewer": "photo", "say": "share this photo", "want": {"any": ["prepareShareDocument"], "args": {"documentId": "doc_1"}}},
+  {"section": "slides", "listed": [["doc_7", "Budget_Deck_2026.pptx"], ["doc_8", "Team_Offsite.pptx"], ["doc_9", "13790.pptx"]], "say": "open up the team offsite slides", "want": {"any": ["openDocument"], "args": {"documentId": "doc_8"}}},
+  {"section": "slides", "listed": [["doc_7", "Budget_Deck_2026.pptx"], ["doc_8", "Team_Offsite.pptx"], ["doc_9", "13790.pptx"]], "say": "send the third one to arjun", "want": {"any": ["prepareShareDocument"], "args": {"documentId": "doc_9"}}},
+  {"section": "slides", "listed": [["doc_7", "Budget_Deck_2026.pptx"], ["doc_8", "Team_Offsite.pptx"], ["doc_9", "13790.pptx"]], "say": "what is the budget deck all about", "want": {"any": ["getDocumentExcerpt"], "args": {"documentId": "doc_7"}}},
+  {"section": "all", "listed": [["doc_3", "notes.txt"], ["doc_4", "beach.png"], ["doc_5", "Q3_Report.pdf"]], "say": "what's written in this text file", "want": {"any": ["getDocumentExcerpt"], "args": {"documentId": "doc_3"}}},
+  {"section": "all", "listed": [["doc_3", "beach.png"], ["doc_4", "Q3_Report.pdf"]], "say": "what's written in this text file", "want": {"any": ["clarify"]}},
+  {"section": "pdf", "listed": [["doc_3", "Bank_Statement_Oct.pdf"], ["doc_4", "Q3_Report.pdf"], ["doc_5", "Insurance_Policy.pdf"]], "say": "print the bank statement for me", "want": {"any": ["preparePrintDocument"], "args": {"documentId": "doc_3"}}},
+  {"section": "sheets", "listed": [["doc_3", "Expenses_2026.xlsx"], ["doc_4", "Budget.xlsx"]], "say": "show me the newest one in here", "want": {"any": ["searchLibrary"], "args": {"fileType": "spreadsheet", "sort": "modified_desc"}}}
 ]

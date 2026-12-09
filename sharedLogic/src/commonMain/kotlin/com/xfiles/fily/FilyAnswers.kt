@@ -35,8 +35,14 @@ internal object FilyAnswers {
         Regex("""\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b""", RegexOption.IGNORE_CASE),
     )
     private val time = Regex("""\b\d{1,2}(?:[:.]\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)|\b(?:[01]?\d|2[0-3]):[0-5]\d\b""", RegexOption.IGNORE_CASE)
+    // A currency word must start a word: "1 Hrs 457.00" in an invoice's labour column is not "Rs 457.00".
     private val amount = Regex(
-        """(?:₹|rs\.?|inr|usd|us\$|\$|€|eur|£|gbp)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakhs?|crores?|k|million|m))?|\b\d[\d,]*(?:\.\d+)?\s?(?:lakhs?|crores?|rupees|inr|usd|dollars|eur|euros|gbp|pounds|/-)""",
+        """(?:₹|(?<![a-z])(?:rs\.?|inr|usd|us\$|eur|gbp)|\$|€|£)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:lakhs?|crores?|k|million|m)\b)?|\b\d[\d,]*(?:\.\d+)?\s?(?:lakhs?|crores?|rupees|inr|usd|dollars|eur|euros|gbp|pounds|/-)""",
+        RegexOption.IGNORE_CASE,
+    )
+    /** "Total 4,825.09", "Grand total: ₹ 4825", "Total amount due Rs. 38,300": the figure a total labels. */
+    private val totalFigure = Regex(
+        """\b(?:grand |net |sub)?total\b(?:\s+(?:amount|due|payable|price|cost|value|incl\.?|including|tax|gst|is|was|of))*\s*[:=\-]?\s*((?:₹|(?<![a-z])(?:rs\.?|inr|usd)|\$|€|£)?\s?\d[\d,]*(?:\.\d+)?)""",
         RegexOption.IGNORE_CASE,
     )
     private val email = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""")
@@ -85,7 +91,14 @@ internal object FilyAnswers {
         val wantsTotal = "total" in question.lowercase()
         val wantsEmail = emailAsked.containsMatchIn(question.lowercase())
         val candidates = sentences(passages).mapIndexedNotNull { index, (sentence, page) ->
-            val value = valueIn(kind, sentence, wantsEmail) ?: return@mapIndexedNotNull null
+            // The last total that is not a subtotal: "Subtotal 900 Tax 162 Total 1062" totals 1062.
+            val labelled = if (wantsTotal && kind == AnswerKind.HowMuch) {
+                totalFigure.findAll(sentence).lastOrNull { !it.value.trimStart().startsWith("sub", ignoreCase = true) }
+                    ?.groupValues?.get(1)?.trim()?.trimEnd(',')
+            } else {
+                null
+            }
+            val value = labelled ?: valueIn(kind, sentence, wantsEmail) ?: return@mapIndexedNotNull null
             val stems = words(sentence).map(::stem).toSet()
             val overlap = wanted.count { it in stems }
             if (wanted.isNotEmpty() && overlap == 0) return@mapIndexedNotNull null
@@ -102,7 +115,7 @@ internal object FilyAnswers {
             val clock = time.find(sentence)?.value?.trim()
             if (clock != null && clock !in date) "$date at $clock" else date
         } ?: time.find(sentence)?.value?.trim()
-        AnswerKind.HowMuch -> amount.find(sentence)?.value?.trim()
+        AnswerKind.HowMuch -> amount.find(sentence)?.value?.trim()?.trimEnd(',')
         AnswerKind.Contact -> if (wantsEmail) email.find(sentence)?.value
         else phone.find(sentence)?.value?.trim()?.takeIf { digits -> digits.count(Char::isDigit) in 10..13 } ?: email.find(sentence)?.value
         else -> null

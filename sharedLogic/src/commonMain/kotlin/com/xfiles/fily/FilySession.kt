@@ -18,6 +18,10 @@ data class FilyAppState(
     val openDocumentId: String? = null,
     val selectedFileIds: List<String> = emptyList(),
     val pdfSaveStatus: PdfSaveStatus? = null,
+    /** The open file's name as the user sees it ("invoice_march.pdf"). */
+    val openFileName: String? = null,
+    /** The library filter shown ("slides", "all"); null outside the library. */
+    val section: String? = null,
 )
 
 /**
@@ -75,6 +79,14 @@ class FilySession(
                 selectedFileIds = app?.selectedFileIds.orEmpty().take(20).map(tools::alias),
                 lastAction = lastAction,
                 pdfSaveStatus = app?.pdfSaveStatus,
+                openFileName = if (document != null) app?.openFileName?.take(MAX_NAME_CHARS) else null,
+                section = if (document == null) app?.section else null,
+                // The top of the list on screen, so "the second one" or "this text file" can be resolved.
+                listed = if (document == null) {
+                    listedFiles().take(MAX_LISTED).map { ListedFile(tools.alias(it.documentId), it.name.take(MAX_NAME_CHARS)) }
+                } else {
+                    emptyList()
+                },
             )
         }
 
@@ -118,6 +130,15 @@ class FilySession(
         if (screen.selectedDocumentId == null) QuickCommands.listPosition(request)?.let { position ->
             val listed = listedFiles()
             if (listed.isNotEmpty()) return openListed(request, listed, position)
+        }
+        // "describe the first slide" in the Slides list: the key points of that listed file, by name.
+        if (screen.selectedDocumentId == null && access.contentAccess.value) QuickCommands.listQuestion(request)?.let { position ->
+            val listed = listedFiles()
+            val file = (if (position == -1) listed.lastOrNull() else listed.getOrNull(position))
+                ?: return if (listed.isEmpty()) "No files are listed here." else "There ${if (listed.size == 1) "is only 1 file" else "are only ${listed.size} files"} on screen."
+            val alias = tools.alias(file.documentId)
+            tools.question = SUMMARY_REQUEST
+            answerFromOpenFile(SUMMARY_REQUEST, alias, AnswerKind.Summary)?.let { return "${FilyReplies.spoken(file.name)}. $it" }
         }
         val toolNames = ToolSelector.select(request, screen, tools.supported)
         val system = FilyPrompt.system(toolNames)
@@ -333,7 +354,9 @@ class FilySession(
      * Of the recognizer's guesses, the one that is a command for this screen, else the one that
      * names the most file-name words, else its own first choice.
      */
-    fun bestTranscript(alternatives: List<String>): String {
+    fun bestTranscript(heard: List<String>): String {
+        // "so", "an", "um": the recognizer caught a stray word, not a request. Blank means keep listening.
+        val alternatives = heard.filterNot(QuickCommands::isNoise)
         val first = alternatives.firstOrNull().orEmpty()
         val screen = screen
         alternatives.firstOrNull { QuickCommands.parse(it, screen.readerCapabilities, screen.pageCount) != null }?.let { return it }
@@ -444,6 +467,10 @@ class FilySession(
         val LIBRARY_FACTS = setOf(AnswerKind.When, AnswerKind.HowMuch, AnswerKind.Contact)
         const val UNOFFERED_TOOL = """{"status":"failed","reason":"unsupported_tool"}"""
         const val MAX_FILE_HINTS = 80
+        /** Listed files told to the model: enough for "the third one", few enough to keep the prompt short. */
+        const val MAX_LISTED = 5
+        const val SUMMARY_REQUEST = "summarise this"
+        const val MAX_NAME_CHARS = 60
         const val OFF_REPLY = "Fily is turned off. Switch on \"Fily and assistants\" in About Xfiles to use me."
         val COMMAND_HINTS = listOf(
             "Fily", "next page", "previous page", "go to page", "zoom in", "zoom out", "scroll down", "scroll up",

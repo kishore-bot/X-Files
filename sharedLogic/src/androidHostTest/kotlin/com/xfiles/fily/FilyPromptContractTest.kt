@@ -47,6 +47,25 @@ class FilyPromptContractTest {
         assertEquals("ready_for_review", state.getValue("pdfSaveStatus").jsonPrimitive.content)
     }
 
+    @Test
+    fun screenContextKeepsTheTrainedKeyOrder() {
+        val reader = FilyPrompt.appState(true, true, "2026-12-09", FilyScreen(
+            selectedDocumentId = "doc_1",
+            openFileName = "bill.pdf",
+            route = "Reader",
+            page = 2,
+            pageCount = 4,
+        ))
+        assertTrue("\"selectedDocumentId\":\"doc_1\",\"openFileName\":\"bill.pdf\",\"screen\":\"Reader\",\"page\":2" in reader, reader)
+        val library = FilyPrompt.appState(true, true, "2026-12-09", FilyScreen(
+            route = "Library",
+            section = "slides",
+            listed = listOf(ListedFile("doc_2", "13790.pptx"), ListedFile("doc_3", "deck.pptx")),
+        ))
+        assertTrue("\"authorizedIds\":[\"doc_2\",\"doc_3\"],\"screen\":\"Library\",\"section\":\"slides\"," +
+            "\"listed\":[{\"id\":\"doc_2\",\"name\":\"13790.pptx\"},{\"id\":\"doc_3\",\"name\":\"deck.pptx\"}]" in library, library)
+    }
+
     // Known drift (2026-11-22): EzFiles training set edge_v5 trains control_viewer as a live tool with scroll,
     // cell and sheet operations, while both apps still send the older "proposed" entry. Re-enable once the app
     // catalog is moved to the shipped model's training catalog.

@@ -130,7 +130,8 @@ class SpeechRecognition(
                     ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE -> needsLanguage()
                     // Nothing was said, or nothing understood: the session simply ended, so Fily listens again
                     // without flashing "unavailable".
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> _state.value = SpeechState.Idle
+                    // Some phones' offline engine also reports a dropped session (11) after each reply.
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, ERROR_SERVER_DISCONNECTED -> _state.value = SpeechState.Idle
                     else -> _state.value = SpeechState.Error
                 }
             }
@@ -268,6 +269,8 @@ class SpeechRecognition(
         // SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE (API 31).
         const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
         const val ERROR_LANGUAGE_UNAVAILABLE = 13
+        // SpeechRecognizer.ERROR_SERVER_DISCONNECTED (API 31).
+        const val ERROR_SERVER_DISCONNECTED = 11
     }
 }
 
