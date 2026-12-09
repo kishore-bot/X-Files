@@ -27,6 +27,8 @@ ELSEWHERE = re.compile(re.search(r'private val elsewhere = Regex\("""(.*?)"""\)'
 QUESTION = re.compile(re.search(r'private val question = Regex\("""(.*?)"""\)', _selector).group(1))
 MAX_TOOLS = int(re.search(r"MAX_TOOLS = (\d+)", _selector).group(1))
 LIBRARY_TOOLS = {"searchLibrary", "openDocument", "listRecentDocuments"}
+# Newer ToolSelector keeps a picked searchLibrary through the four-tool cut.
+KEEPS_SEARCH = '"searchLibrary" in picked && "searchLibrary" !in offered' in _selector
 
 _executor = (FILY / "ToolExecutor.kt").read_text(encoding="utf-8")
 # The app passes a tidy helper, so getTidyReport is supported too.
@@ -79,11 +81,14 @@ def select(request, open_id=None, capabilities=()):
         base = ["getDocumentExcerpt", "findTextInDocument"] + ([] if about_open else ["searchLibrary"])
     else:
         base = ["searchLibrary", "openDocument", "listRecentDocuments"]
-    out = []
+    picked = []
     for name in matched + base:
-        if name in SUPPORTED and (name != "controlReader" or capabilities) and name not in out:
-            out.append(name)
-    return out[:MAX_TOOLS]
+        if name in SUPPORTED and (name != "controlReader" or capabilities) and name not in picked:
+            picked.append(name)
+    offered = picked[:MAX_TOOLS]
+    if KEEPS_SEARCH and "searchLibrary" in picked and "searchLibrary" not in offered:
+        offered = offered[:-1] + ["searchLibrary"]
+    return offered
 
 
 def reads_open_file(request, open_id=None):
