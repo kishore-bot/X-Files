@@ -1,5 +1,8 @@
 package com.xfiles.documents
 
+import com.xfiles.documents.code.SourceCodeExtensions
+import com.xfiles.documents.code.SourceCodeFileNames
+
 enum class DocumentKind {
     Text,
     Image,
@@ -16,15 +19,21 @@ fun isArchiveName(name: String): Boolean = when (name.substringAfterLast('.', ""
     else -> false
 }
 
-fun documentKindFromName(name: String): DocumentKind = when (name.substringAfterLast('.', "").lowercase()) {
-    "txt", "md", "markdown", "csv", "tsv", "log", "json", "xml", "kt", "kts", "rs", "py", "js", "ts", "yaml", "yml", "toml", "ini", "java", "c", "h", "cpp", "sh" -> DocumentKind.Text
+val MarkdownExtensions = setOf("md", "markdown", "mdown", "mkd", "mdx")
+
+fun documentKindFromName(name: String): DocumentKind = when (val extension = name.substringAfterLast('.', "").lowercase()) {
+    "txt", "text", "csv", "tsv", "log", "json" -> DocumentKind.Text
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "heif", "heic", "avif", "ico" -> DocumentKind.Image
     "pdf" -> DocumentKind.Pdf
     "doc", "docx", "docm", "dotx", "dotm", "xls", "xlsx", "xlsm", "xltx", "ppt", "pptx", "pptm",
     "ppsx", "potx", "epub", "zip", "tar", "tgz", "gz", "7z", "rtf", "odt", "ott", "ods", "odp", "html", "htm" -> DocumentKind.Document
     "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus" -> DocumentKind.Audio
     "mp4", "mkv", "webm", "mov", "avi", "m4v" -> DocumentKind.Video
-    else -> DocumentKind.Unknown
+    else -> if (extension in MarkdownExtensions || extension in SourceCodeExtensions || name.lowercase() in SourceCodeFileNames) {
+        DocumentKind.Text
+    } else {
+        DocumentKind.Unknown
+    }
 }
 
 /** Structured text sent with an application/ MIME type; the name's extension, when present, still decides first. */

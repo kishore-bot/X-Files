@@ -22,6 +22,7 @@ mod legacy_ppt_draw;
 mod legacy_xls;
 mod listing;
 mod markdown;
+mod markdown_extensions;
 mod markdown_html;
 mod numfmt;
 mod odf;
@@ -65,6 +66,7 @@ mod zip;
 use document_core::{Engine, Limits, Parser};
 
 pub use image::ImageParser;
+pub use markdown_html::{render as render_markdown_preview, render_source as render_source_preview};
 pub use package::{CompoundParser, ZipParser};
 pub use pdf::PdfParser;
 pub use pdf_annot::{

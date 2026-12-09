@@ -261,7 +261,8 @@ fun ReaderScreen(
             }
             val rich = when (preview) {
                 is FilePreview.Html -> true
-                is FilePreview.Text -> isSvgName(fileName) || fileName.endsWith(".json", ignoreCase = true) || isSourceCode(fileName)
+                is FilePreview.Text -> preview.markdownHtml == null &&
+                    (isSvgName(fileName) || fileName.endsWith(".json", ignoreCase = true) || isSourceCode(fileName))
                 is FilePreview.Structured -> structuredDocument && preview.source != null
                 else -> false
             }

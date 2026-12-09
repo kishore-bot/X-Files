@@ -5,8 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -169,11 +174,21 @@ private fun ReaderPreview(
                 if (state.file.name.endsWith(".json", ignoreCase = true)) parseJsonOrNull(preview.content) else null
             }
             when {
+                preview.markdownHtml != null && !ui.showSearch -> MarkdownPreview(
+                    html = preview.markdownHtml.orEmpty(),
+                    truncated = preview.truncated,
+                    text = preview.content,
+                    fileName = state.file.name,
+                    uri = state.file.uri,
+                    source = ui.showSource,
+                    onSource = { onEvent(ReaderUiEvent.SetSource(it)) },
+                    onOpenSibling = onOpenArchiveEntry,
+                )
                 // SVG: the drawn picture by default, its highlighted markup under "Source".
                 isSvgName(state.file.name) && !ui.showSearch && !ui.showSource -> HtmlPreview(svgAsHtml(preview.content))
                 isSvgName(state.file.name) && !ui.showSearch -> CodePreview(preview.content, state.file.name)
                 !plain && json != null -> JsonTreePreview(json, preview.content)
-                !plain && isSourceCode(state.file.name) -> CodePreview(preview.content, state.file.name)
+                !plain && isSourceCode(state.file.name) -> CodePreview(preview.content, state.file.name, preview.truncated)
                 else -> TextPreview(preview, ui.showSearch, onSearchClose = { onEvent(ReaderUiEvent.SetSearch(false)) })
             }
         }
@@ -247,5 +262,28 @@ private fun ReaderPreview(
         )
         is FilePreview.Media -> MediaScreen(state.file, preview.video, onBack)
         FilePreview.Unsupported -> ExternalOpen(state.file)
+    }
+}
+
+@Composable
+private fun MarkdownPreview(
+    html: String,
+    truncated: Boolean,
+    text: String,
+    fileName: String,
+    uri: Uri,
+    source: Boolean,
+    onSource: (Boolean) -> Unit,
+    onOpenSibling: (Uri) -> Unit,
+) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !source, onClick = { onSource(false) }, label = { Text("Preview") })
+            FilterChip(selected = source, onClick = { onSource(true) }, label = { Text("Source") })
+        }
+        Box(Modifier.weight(1f)) {
+            if (source) CodePreview(text, fileName, truncated, language = "markdown")
+            else HtmlPreview(html, baseUri = uri, onOpenSibling = onOpenSibling, markdown = true, truncated = truncated)
+        }
     }
 }

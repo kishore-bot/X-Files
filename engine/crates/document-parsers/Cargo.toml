@@ -12,6 +12,7 @@ quick-xml.workspace = true
 flate2.workspace = true
 crc32fast.workspace = true
 pulldown-cmark = { workspace = true, features = ["html"] }
+pulldown-latex = "=0.8.0"
 aes.workspace = true
 cbc.workspace = true
 sha1.workspace = true
