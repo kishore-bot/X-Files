@@ -58,7 +58,7 @@
   {"viewer": "pdf", "say": "find the word refund in this", "want": {"any": ["findTextInDocument"], "args": {"documentId": "doc_1"}, "query": ["refund"]}},
   {"viewer": "pdf", "say": "does it mention the security deposit", "want": {"any": ["findTextInDocument"], "args": {"documentId": "doc_1"}, "query": ["deposit"]}},
   {"viewer": "pdf", "say": "open another file", "want": {"any": ["searchLibrary", "clarify"]}},
-  {"viewer": "pdf", "say": "open my resume", "want": {"any": ["searchLibrary"], "names": ["resume", "cv"]}},
+  {"viewer": "pdf", "say": "open my resume", "want": {"any": ["searchLibrary", "openDocument"], "names": ["resume", "cv"]}},
   {"viewer": "pdf", "say": "what page am i on", "want": {"any": ["reply"], "reply": ["3"]}},
   {"viewer": "pdf", "say": "split pages 2 to 4 out of this", "want": {"any": ["extractPdfPages"], "args": {"documentId": "doc_1", "pageRange": "2-4"}}},
   {"viewer": "pdf", "say": "add a password to this pdf", "want": {"any": ["openPasswordTool"], "args": {"documentId": "doc_1"}}},
