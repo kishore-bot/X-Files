@@ -1,5 +1,6 @@
 package com.xfiles.documents.library
 
+import com.xfiles.documents.MarkdownExtensions
 import com.xfiles.documents.code.SourceCodeExtensions
 import com.xfiles.documents.code.SourceCodeFileNames
 
@@ -36,10 +37,11 @@ fun libraryCategories(name: String): Set<LibraryCategory> {
         "json", "geojson", "jsonl", "ndjson" -> setOf(LibraryCategory.Data)
         "xml", "svg", "plist" -> setOf(LibraryCategory.Data, LibraryCategory.Code)
         "zip", "tar", "tgz", "gz", "7z" -> setOf(LibraryCategory.Archives)
-        "html", "htm", "xhtml", "md", "markdown", "log", "txt", "text" -> setOf(LibraryCategory.Text)
+        "html", "htm", "xhtml", "log", "txt", "text" -> setOf(LibraryCategory.Text)
         "mp4", "m4v", "mov", "3gp", "3g2", "webm", "mkv",
         "mp3", "m4a", "aac", "wav", "ogg", "oga", "opus", "flac", "amr", "mid", "midi" -> setOf(LibraryCategory.Media)
         else -> when {
+            extension in MarkdownExtensions -> setOf(LibraryCategory.Text)
             extension in SourceCodeExtensions -> setOf(LibraryCategory.Code)
             name.lowercase() in SourceCodeFileNames -> setOf(LibraryCategory.Code)
             else -> emptySet()

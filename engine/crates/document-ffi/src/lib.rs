@@ -32,6 +32,21 @@ mod tidy;
 
 uniffi::setup_scaffolding!();
 
+const TEXT_PREVIEW_LIMIT: usize = 1024 * 1024;
+
+#[uniffi::export]
+pub fn markdown_preview(text: String) -> Result<String, ReadError> {
+    check_text_preview_size(&text)?;
+    Ok(document_parsers::render_markdown_preview(&text))
+}
+
+fn check_text_preview_size(text: &str) -> Result<(), ReadError> {
+    if text.len() > TEXT_PREVIEW_LIMIT {
+        return Err(ReadError::LimitExceeded { detail: "This text is too large to render as a preview.".into() });
+    }
+    Ok(())
+}
+
 mod pdf_tools_ext;
 mod search;
 mod pdf_text_layer;

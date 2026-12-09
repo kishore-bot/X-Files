@@ -520,6 +520,16 @@ fn dispatch(request: &Value, job: &IosJob) -> Result<Value, ReadError> {
     let path = || required(request, "path");
     match operation {
         "document" => read_document(path()?.into(), request["password"].as_str().map(str::to_owned), job),
+        "markdownPreview" => {
+            let text = required(request, "text")?;
+            super::check_text_preview_size(text)?;
+            Ok(json!(document_parsers::render_markdown_preview(text)))
+        }
+        "sourcePreview" => {
+            let text = required(request, "text")?;
+            super::check_text_preview_size(text)?;
+            Ok(json!(document_parsers::render_source_preview(text, required(request, "resource")?)))
+        }
         "resource" => {
             let session = open_path(
                 path()?.into(),

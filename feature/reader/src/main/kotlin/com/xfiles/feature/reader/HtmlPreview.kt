@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.xfiles.design.rememberHaptics
@@ -51,12 +52,15 @@ internal fun HtmlPreview(
     html: String,
     baseUri: Uri? = null,
     onOpenSibling: (Uri) -> Unit = {},
+    markdown: Boolean = false,
+    truncated: Boolean = false,
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val style = LocalPageStyle.current
     // Web documents retain authored styling in Original and Standard. Fixed reading styles tint the page.
-    val palette = LocalReaderColors.current.takeIf { style == PageStyle.Dark || style == PageStyle.Sepia }
+    val palette = LocalReaderColors.current.takeIf { markdown || style == PageStyle.Dark || style == PageStyle.Sepia }
+    val textZoom = if (markdown) (LocalDensity.current.fontScale * LocalTextScale.current * 100).toInt() else null
     // The page keeps an about:blank base, so relative hrefs reach the link handler as written.
     val pageUrl = "about:blank"
     var pendingLink by rememberSaveable(html) { mutableStateOf<String?>(null) }
@@ -79,7 +83,13 @@ internal fun HtmlPreview(
     val background = palette?.page ?: Color.White
     val page = Modifier.fillMaxSize().background(background, RoundedCornerShape(16.dp))
     // The reading colours go in as a stylesheet ahead of the page; the page itself is unchanged.
-    val pageHtml = if (palette == null) html else readingHtml(html, palette)
+    val pageHtml = remember(html, palette, markdown, truncated) {
+        when {
+            markdown && palette != null -> markdownReadingHtml(html, palette, truncated)
+            palette != null -> readingHtml(html, palette)
+            else -> html
+        }
+    }
     Box(page.clip(RoundedCornerShape(16.dp))) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -159,6 +169,7 @@ internal fun HtmlPreview(
             },
             update = { view ->
                 view.setBackgroundColor(background.toArgb())
+                if (textZoom != null && view.settings.textZoom != textZoom) view.settings.textZoom = textZoom
                 if (view.tag != pageHtml.hashCode()) {
                     view.tag = pageHtml.hashCode()
                     restoring = true
@@ -217,3 +228,17 @@ internal fun readingHtml(html: String, palette: ReaderColors): String {
 }
 
 private fun Color.hex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
+
+private fun markdownReadingHtml(html: String, palette: ReaderColors, truncated: Boolean): String {
+    val theme = if (palette.dark) "dark" else "light"
+    // Override the generated palette while keeping the renderer's syntax token colours.
+    val border = palette.grid.hex()
+    val surface = palette.header.hex()
+    val css = "<style>:root[data-theme]{--bg:${palette.page.hex()};--fg:${palette.text.hex()};" +
+        "--fg-muted:${palette.secondary.hex()};--border:$border;--border-light:${border}55;" +
+        "--link:${palette.link.hex()};--blockquote-border:${palette.link.hex()};" +
+        "--code-bg:$surface;--code-border:${border}77;" +
+        "--table-header-bg:$surface;--table-stripe:${surface}66}</style>"
+    val themed = html.replaceFirst("<html>", "<html data-theme=\"$theme\">").replaceFirst("</head>", "$css</head>")
+    return if (truncated) themed.replaceFirst("</article>", "<p><em>Showing the beginning of this file.</em></p></article>") else themed
+}

@@ -2,13 +2,18 @@
 //! strikethrough, footnotes, heading ids) in a polished VS-Code-inspired style
 //! with light and dark mode, professional typography, and refined code blocks.
 //!
-//! Raw HTML in the file is kept; the viewer that shows the page runs no scripts
-//! and loads nothing from the network, and relative pictures load from the
-//! file's folder where the app may read it.
+//! The preview renders Markdown and keeps fenced source literal. Both mobile
+//! viewers can display the resulting self-contained page with scripting off.
 
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd, html};
+use pulldown_latex::config::DisplayMode;
+use pulldown_latex::{RenderConfig, Storage};
+
+use crate::markdown_extensions::{legacy_math, simple_tables};
 
 /// The resource name the viewer asks for.
 pub(crate) const PREVIEW_RESOURCE: &str = "ezfiles:preview.html";
@@ -19,19 +24,23 @@ const CSS: &str = "\
 --code-bg:#f6f8fa;--code-border:#e1e4e8;\
 --link:#0969da;--blockquote-border:#3b82f6;\
 --table-header-bg:#f0f3f6;--table-stripe:#f6f8fa;\
---hl-kw:#0033b3;--hl-st:#067d17;--hl-cm:#6a737d;--hl-nu:#1750eb;--hl-an:#9e880d;--hl-ty:#005cc5;--hl-fn:#6f42c1;--hl-op:#d73a49}\
-@media(prefers-color-scheme:dark){:root{\
+--hl-kw:#17488a;--hl-st:#236b46;--hl-cm:#606e7f;--hl-nu:#86463b;--hl-an:#795914;--hl-ty:#0d6275;--hl-fn:#68469f}\
+";
+
+const DARK_COLORS: &str = "\
 --bg:#1e1e1e;--fg:#d4d4d4;--fg-muted:#9da5b4;--fg-subtle:#6b737c;\
 --border:#3d4450;--border-light:#3d445080;\
 --code-bg:#2d2d2d;--code-border:#404040;\
 --link:#6cb6ff;--blockquote-border:#6cb6ff;\
 --table-header-bg:#272c33;--table-stripe:#242930;\
---hl-kw:#c586c0;--hl-st:#ce9178;--hl-cm:#6a9955;--hl-nu:#b5cea8;--hl-an:#dcdcaa;--hl-ty:#4ec9b0;--hl-fn:#dcdcaa;--hl-op:#d4d4d4}}\
+--hl-kw:#e9ad91;--hl-st:#a4d1ad;--hl-cm:#a6aebb;--hl-nu:#efc680;--hl-an:#e0ce80;--hl-ty:#8cd4d7;--hl-fn:#cbb7fa";
+
+const PAGE_CSS: &str = "\
 html{-webkit-text-size-adjust:100%}\
 body{margin:0;background:var(--bg);color:var(--fg);\
 font:16px/1.6 -apple-system,'Segoe UI',Roboto,'Noto Sans',Helvetica,Arial,sans-serif;\
 word-wrap:break-word;-webkit-font-smoothing:antialiased}\
-.markdown-body{box-sizing:border-box;max-width:820px;margin:0 auto;padding:24px 20px 56px}\
+.markdown-body{box-sizing:border-box;max-width:820px;margin:0 auto;padding:clamp(20px,5vw,42px) clamp(18px,5vw,42px) 56px}\
 .markdown-body>*:first-child{margin-top:0!important}\
 h1,h2,h3,h4,h5,h6{margin:28px 0 16px;font-weight:600;line-height:1.25;letter-spacing:-.01em}\
 h1{font-size:2em;padding-bottom:.3em;border-bottom:1px solid var(--border-light)}\
@@ -65,20 +74,36 @@ del{color:var(--fg-muted);text-decoration:line-through}\
 sup{font-size:75%;line-height:0;vertical-align:super}\
 .footnote-definition{font-size:85%;color:var(--fg-muted);padding:8px 0;border-top:1px solid var(--border-light)}\
 .footnote-definition-label{vertical-align:super;font-size:75%;margin-right:6px;color:var(--link);font-weight:600}\
+math{font-family:math,'STIX Two Math','Cambria Math',serif}\
+.math-display{display:block;max-width:100%;overflow-x:auto;text-align:center;padding:.45em 0;margin:.25em 0}\
+.math-display math{width:max-content;margin:auto}\
+.math-box{display:inline-block;border:1px solid var(--border);border-radius:4px;padding:.15em .35em}\
+.math-fallback{white-space:pre-wrap;overflow-wrap:anywhere}\
 .kw{color:var(--hl-kw)}.st{color:var(--hl-st)}.cm{color:var(--hl-cm);font-style:italic}\
 .nu{color:var(--hl-nu)}.an{color:var(--hl-an)}.ty{color:var(--hl-ty)}.fn{color:var(--hl-fn)}";
 
-/// The page for `text`.
-pub(crate) fn render(text: &str) -> Vec<u8> {
+const SOURCE_CSS: &str = "\
+.source{display:grid;grid-template-columns:max-content minmax(max-content,1fr);width:max-content;min-width:100%;min-height:100vh}\
+.source pre{margin:0;border:0;border-radius:0;box-sizing:border-box;overflow:visible;\
+font:13px/1.55 ui-monospace,'SFMono-Regular',Menlo,monospace;tab-size:4}\
+.source .numbers{position:sticky;left:0;align-self:stretch;user-select:none;-webkit-user-select:none;\
+padding:14px 12px;text-align:right;color:var(--fg-muted);border-right:1px solid var(--border);background:var(--code-bg)}\
+.source .code{padding:14px 20px 40px 14px;background:var(--bg);color:var(--fg);white-space:pre}";
+
+/// A self-contained, read-only Markdown preview.
+pub fn render(text: &str) -> String {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_FOOTNOTES
-        | Options::ENABLE_HEADING_ATTRIBUTES;
+        | Options::ENABLE_HEADING_ATTRIBUTES
+        | Options::ENABLE_MATH;
+    let text = simple_tables(text, options);
+    let (text, mut formulas) = legacy_math(&text, options);
     // Fenced code gets coloured spans; everything else is pulldown-cmark's own HTML.
     let mut events = Vec::new();
     let mut code: Option<(String, String)> = None;
-    for event in Parser::new_ext(text, options) {
+    for (event, range) in Parser::new_ext(&text, options).into_offset_iter() {
         match (&mut code, event) {
             (None, Event::Start(Tag::CodeBlock(kind))) => {
                 let lang = match kind {
@@ -100,17 +125,131 @@ pub(crate) fn render(text: &str) -> Vec<u8> {
                 events.push(Event::Html(html.into()));
             }
             (Some(_), _) => {}
+            (None, Event::Code(_)) if formulas.contains_key(&range.start) => {
+                if let Some(formula) = formulas.remove(&range.start) {
+                    events.push(Event::Html(render_math(&formula.latex, formula.block).into()));
+                }
+            }
+            (None, Event::InlineMath(latex)) => events.push(Event::Html(render_math(&latex, false).into())),
+            (None, Event::DisplayMath(latex)) => events.push(Event::Html(render_math(&latex, true).into())),
+            (None, Event::Html(_) | Event::InlineHtml(_)) => {}
             (None, event) => events.push(event),
         }
     }
+    add_heading_ids(&mut events);
     let mut body = String::with_capacity(text.len() * 3 / 2);
     html::push_html(&mut body, events.into_iter());
-    let mut out = String::with_capacity(body.len() + CSS.len() + 256);
-    let _ = write!(
-        out,
-        "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>{CSS}</style></head><body><article class=\"markdown-body\">{body}</article></body></html>"
-    );
-    out.into_bytes()
+    page(&format!("<article class=\"markdown-body\">{body}</article>"), "")
+}
+
+fn render_math(latex: &str, block: bool) -> String {
+    const MAX_FORMULA_BYTES: usize = 16 * 1024;
+    let latex = latex.trim();
+    let boxed = boxed_body(latex);
+    let mut math = String::new();
+    let failed = Cell::new(false);
+    if !latex.is_empty() && latex.len() <= MAX_FORMULA_BYTES {
+        let storage = Storage::new();
+        let parsed = pulldown_latex::Parser::new(boxed.unwrap_or(latex), &storage).inspect(|event| {
+            if event.is_err() {
+                failed.set(true);
+            }
+        });
+        let config = RenderConfig {
+            display_mode: if block { DisplayMode::Block } else { DisplayMode::Inline },
+            ..RenderConfig::default()
+        };
+        if pulldown_latex::push_mathml(&mut math, parsed, config).is_err() || failed.get() {
+            math.clear();
+        }
+    }
+    if math.is_empty() {
+        math = format!("<code class=\"math-fallback\">{}</code>", escape(latex));
+    } else if boxed.is_some() {
+        math = format!("<span class=\"math-box\">{math}</span>");
+    }
+    if block { format!("<span class=\"math-display\">{math}</span>") } else { math }
+}
+
+/// Display a box around an entire formula without relying on MathML enclosure support.
+fn boxed_body(latex: &str) -> Option<&str> {
+    let body = latex.strip_prefix(r"\boxed")?.trim_start().strip_prefix('{')?.strip_suffix('}')?;
+    let mut depth = 0;
+    let mut chars = body.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => { chars.next(); }
+            '{' => depth += 1,
+            '}' if depth == 0 => return None,
+            '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    (depth == 0).then_some(body)
+}
+
+fn add_heading_ids(events: &mut [Event<'_>]) {
+    let mut used = HashSet::new();
+    let mut suffixes = HashMap::new();
+    for index in 0..events.len() {
+        let Event::Start(Tag::Heading { id, .. }) = &events[index] else { continue };
+        let base = id.as_ref().map(|id| id.to_string()).unwrap_or_else(|| {
+            events[index + 1..]
+                .iter()
+                .take_while(|event| !matches!(event, Event::End(TagEnd::Heading(_))))
+                .filter_map(|event| match event {
+                    Event::Text(text) | Event::Code(text) => Some(text.as_ref()),
+                    _ => None,
+                })
+                .collect::<String>()
+                .trim()
+                .chars()
+                .flat_map(char::to_lowercase)
+                .filter_map(|c| match c {
+                    c if c.is_whitespace() => Some('-'),
+                    '-' | '_' => Some(c),
+                    c if c.is_alphanumeric() => Some(c),
+                    _ => None,
+                })
+                .collect()
+        });
+        let mut anchor = base.clone();
+        while !used.insert(anchor.clone()) {
+            let suffix = suffixes.entry(base.clone()).or_insert(0);
+            *suffix += 1;
+            anchor = format!("{base}-{suffix}");
+        }
+        if let Event::Start(Tag::Heading { id, attrs, .. }) = &mut events[index] {
+            *id = Some(anchor.into());
+            attrs.clear();
+        }
+    }
+}
+
+/// Source with a separate line-number gutter, so copied code contains only source.
+pub fn render_source(text: &str, language: &str) -> String {
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut numbers = String::new();
+    for line in 1..=text.bytes().filter(|&byte| byte == b'\n').count() + 1 {
+        let _ = writeln!(numbers, "{line}");
+    }
+    let mut code = String::new();
+    highlight(language, &text, &mut code);
+    page(
+        &format!("<div class=\"source\"><pre class=\"numbers\" aria-hidden=\"true\">{numbers}</pre><pre class=\"code\"><span>{code}</span></pre></div>"),
+        SOURCE_CSS,
+    )
+}
+
+fn page(body: &str, extra_css: &str) -> String {
+    format!(
+        "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+         <meta name=\"color-scheme\" content=\"light dark\">\
+         <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">\
+         <style>{CSS}:root[data-theme=dark]{{{DARK_COLORS}}}\
+         @media(prefers-color-scheme:dark){{:root:not([data-theme]){{{DARK_COLORS}}}}}\
+         {PAGE_CSS}{extra_css}</style></head><body>{body}</body></html>"
+    )
 }
 
 fn escape(text: &str) -> String {
@@ -283,7 +422,10 @@ fn highlight(lang: &str, code: &str, out: &mut String) {
             | "makefile"
     );
     let dash_comments = matches!(lang, "sql" | "lua" | "haskell" | "hs");
-    let plain = matches!(lang, "" | "text" | "txt" | "plain" | "markdown" | "md" | "diff" | "csv");
+    if matches!(lang, "" | "text" | "txt" | "plain" | "markdown" | "md" | "diff" | "csv") {
+        out.push_str(&escape(code));
+        return;
+    }
     let chars: Vec<char> = code.chars().collect();
     let mut i = 0;
     let span = |out: &mut String, class: &str, s: &str| {
@@ -292,23 +434,18 @@ fn highlight(lang: &str, code: &str, out: &mut String) {
     while i < chars.len() {
         let c = chars[i];
         let rest_starts = |p: &str| p.chars().enumerate().all(|(k, pc)| chars.get(i + k) == Some(&pc));
-        if plain {
-            out.push_str(&escape(&c.to_string()));
-            i += 1;
-            continue;
-        }
         let line_comment = rest_starts("//") || (hash_comments && c == '#') || (dash_comments && rest_starts("--"));
         if line_comment {
             let end = chars[i..].iter().position(|&x| x == '\n').map_or(chars.len(), |p| i + p);
             span(out, "cm", &chars[i..end].iter().collect::<String>());
             i = end;
         } else if rest_starts("/*") || rest_starts("<!--") {
-            let close = if c == '/' { "*/" } else { "-->" };
-            let text: String = chars[i..].iter().collect();
-            let end = text[2..].find(close).map_or(text.len(), |p| p + 2 + close.len());
-            let piece: String = text[..end].to_owned();
-            i += piece.chars().count();
-            span(out, "cm", &piece);
+            let close: &[char] = if c == '/' { &['*', '/'] } else { &['-', '-', '>'] };
+            let start = i + if c == '/' { 2 } else { 4 };
+            let end = chars[start..].windows(close.len()).position(|part| part == close)
+                .map_or(chars.len(), |offset| start + offset + close.len());
+            span(out, "cm", &chars[i..end].iter().collect::<String>());
+            i = end;
         } else if c == '"' || c == '\'' || c == '`' {
             let mut j = i + 1;
             while j < chars.len() && chars[j] != c && !(c != '`' && chars[j] == '\n') {
@@ -365,7 +502,7 @@ mod tests {
     use super::render;
 
     fn page(md: &str) -> String {
-        String::from_utf8(render(md)).unwrap()
+        render(md)
     }
 
     #[test]
@@ -373,7 +510,7 @@ mod tests {
         let html = page(
             "# Title\n\n- [x] done\n- [ ] todo\n\n| a | b |\n|---|--:|\n| 1 | 2 |\n\n~~old~~ text[^1]\n\n[^1]: note\n",
         );
-        assert!(html.contains("<h1>Title</h1>"));
+        assert!(html.contains("<h1 id=\"title\">Title</h1>"));
         assert!(html.contains("type=\"checkbox\"") && html.contains("checked"));
         assert!(html.contains("<table>") && html.contains("style=\"text-align: right\""));
         assert!(html.contains("<del>old</del>"));
@@ -404,5 +541,35 @@ mod tests {
         assert!(html.contains("<span class=\"kw\">let</span>"));
         assert!(html.contains("prefers-color-scheme:dark"), "dark mode CSS must be present");
         assert!(html.contains("--hl-kw"), "CSS custom properties must be present");
+    }
+
+    #[test]
+    fn academic_markdown_renders_inline_display_and_pandoc_math() {
+        let html = page(concat!(
+            "The slope is $f_x$ and the direction is ",
+            "`\\hat `{=tex}i.\n\n",
+            "\\[ `\\boxed{\\frac{1}{2}+x^2}`{=tex} \\]\n\n",
+            "\\[\n```{=tex}\n\\begin{aligned}\n",
+            "a&=1\\\\\nb&=2\n",
+            "\\end{aligned}\n```\n\\]\n\n",
+            "```text\n\\[ literal \\]\n```\n",
+        ));
+        assert_eq!(html.matches("class=\"math-display\"").count(), 2);
+        assert!(html.contains("<msub"));
+        assert!(html.contains("<mover"));
+        assert!(html.contains("<mfrac"));
+        assert!(html.contains("class=\"math-box\""));
+        assert!(html.contains("<msup"));
+        assert!(html.contains("<mtable"));
+        assert!(html.contains("\\[ literal \\]"));
+        assert!(!html.contains("{=tex}"));
+    }
+
+    #[test]
+    fn pandoc_simple_table_uses_the_columns_of_the_divider() {
+        let html = page("Summary:\n\n  Term       Meaning\n  ---------- -------------\n  Slope      Rate of change\n  Gradient   Vector\n");
+        assert!(html.contains("<th>Term</th>"));
+        assert!(html.contains("<td>Rate of change</td>"));
+        assert!(html.contains("<td>Gradient</td>"));
     }
 }

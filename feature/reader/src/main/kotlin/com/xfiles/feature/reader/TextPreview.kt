@@ -1,13 +1,13 @@
 package com.xfiles.feature.reader
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.xfiles.core.documents.FilePreview
 import com.xfiles.design.EzIcons
 
@@ -38,10 +39,14 @@ internal fun TextPreview(
     showSearch: Boolean,
     onSearchClose: () -> Unit,
 ) {
-    val content = preview.content
+    val content = remember(preview.content) { preview.content.replace("\r\n", "\n").replace('\r', '\n') }
     val palette = LocalReaderColors.current
     val scale = LocalTextScale.current
-    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize * scale)
+    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = 16.sp * scale,
+        lineHeight = 25.sp * scale,
+        letterSpacing = 0.sp,
+    )
     val sections = remember(content) { textSections(content) }
     val search = rememberTextFieldState()
     val query = if (showSearch) search.text.toString() else ""
@@ -84,10 +89,18 @@ internal fun TextPreview(
                 IconButton(onClick = onSearchClose) { Icon(EzIcons.Close, "Close search") }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().pagePanel()) {
-            LazyColumn(state = list, contentPadding = PaddingValues(16.dp)) {
-                if (preview.truncated) item { Text("Showing the beginning of this file.", Modifier.padding(bottom = 12.dp), color = palette.secondary) }
-                if (sections.isEmpty()) item { Text("This file has no readable text.", color = palette.secondary) }
+        SelectionContainer(Modifier.weight(1f).fillMaxWidth().pagePanel()) {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
+            ) {
+                val measure = Modifier.widthIn(max = 688.dp).fillMaxWidth()
+                if (preview.truncated) item {
+                    Text("Showing the beginning of this file.", measure.padding(bottom = 12.dp), color = palette.secondary)
+                }
+                if (sections.isEmpty()) item { Text("This file has no readable text.", measure, color = palette.secondary) }
                 itemsIndexed(sections, key = { _, section -> section.first }) { _, section ->
                     val styled = remember(content, section, matches, selected, palette) {
                         buildAnnotatedString {
@@ -110,9 +123,7 @@ internal fun TextPreview(
                             }
                         }
                     }
-                    SelectionContainer {
-                        Text(styled, style = bodyStyle, color = palette.text)
-                    }
+                    Text(styled, modifier = measure, style = bodyStyle, color = palette.text)
                 }
             }
         }
