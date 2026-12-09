@@ -299,9 +299,16 @@ class Builder:
             start = rng.randrange(1, 6)
             many = [f"doc_{start + i}" for i in range(rng.choice([2, 3, 4]))]
             one = [f"doc_{start}"]
-            choice = rng.randrange(6)
-            if choice == 0:
-                self.add("selected_share", rng.choice(["share these files", "send the selected files", "share all of these", "share the ones I selected"]),
+            # Sharing several selected files is the common case and must take every selected id,
+            # so it gets three of the eight draws.
+            choice = rng.randrange(8)
+            if choice in (0, 6, 7):
+                phrases = ["share these files", "send the selected files", "share all of these", "share the ones I selected",
+                           "share these", "send these", "share them", "send them", "share the selected ones", "send all of them",
+                           "share these with priya", "send these to my email", "share these documents", "send the files I picked"]
+                if len(many) == 2:
+                    phrases += ["share both", "share both of these", "send both files"]
+                self.add("selected_share", rng.choice(phrases),
                          tool("prepareShareDocuments", documentIds=many), selected=many)
             elif choice == 1:
                 self.add("selected_merge", rng.choice(["merge these", "combine the selected pdfs", "merge these into one pdf", "join the selected files"]),

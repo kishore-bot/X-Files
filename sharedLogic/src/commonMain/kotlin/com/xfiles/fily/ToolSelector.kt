@@ -33,7 +33,7 @@ internal object ToolSelector {
         """\b(recent|recently|last opened|opened)\b""" to listOf("listRecentDocuments"),
         """\b(find|search|where|look for|latest|newest|oldest|biggest|largest|which|any)\b""" to listOf("searchLibrary"),
         """\b(word|phrase|mention|mentions|occurrences?|appear)\b""" to listOf("findTextInDocument"),
-        """\b(say|says|said|about|summar\w*|amount|total|due|deadline|date|who|what|how much|read)\b""" to listOf("getDocumentExcerpt"),
+        """\b(say|says|said|about|summar\w*|describe|explain|amount|total|due|deadline|date|who|what|how much|read)\b""" to listOf("getDocumentExcerpt"),
         """\b(how big|size|when (was|did)|modified|details|info)\b""" to listOf("getDocumentInfo"),
     ).map { (pattern, tools) -> Regex(pattern) to tools }
 
@@ -52,7 +52,9 @@ internal object ToolSelector {
         if (screen.selectedDocumentId == null) return false
         val text = request.lowercase().trim()
         if (elsewhere.containsMatchIn(text)) return false
-        val matched = rules.filter { (regex, _) -> regex.containsMatchIn(text) }.flatMap { it.second }.toSet()
+        // As in select: with a file open and no word pointing elsewhere, "which city" or "where is the
+        // signature" is about that file, so the search words "which" and "where" do not count.
+        val matched = rules.filter { (regex, _) -> regex.containsMatchIn(text) }.flatMap { it.second }.toSet() - libraryTools
         return if (matched.isEmpty()) question.containsMatchIn(text) else matched == setOf("getDocumentExcerpt")
     }
 

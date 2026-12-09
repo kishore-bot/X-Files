@@ -50,6 +50,13 @@ private fun parseRaw(trimmed: String): ModelResponse {
 
 fun spokenTextFor(response: ModelResponse): String = when (response.kind) {
     "tool" -> "Let me check."
-    "clarify" -> response.text ?: "Could you say more?"
-    else -> response.text ?: "I'm not sure what to say."
+    "clarify" -> response.text?.let(::withoutAliases) ?: "Could you say more?"
+    else -> response.text?.let(::withoutAliases) ?: "I'm not sure what to say."
 }
+
+private val citedAliases = Regex("""\s*\(\s*doc_\d+(?:\s*,\s*doc_\d+)*\s*\)""")
+private val bareAlias = Regex("""\bdoc_\d+\b""")
+
+/** The model's file IDs ("doc_1") are for citations, not for the user: "(doc_1)" is dropped, a bare one says "this file". */
+internal fun withoutAliases(text: String): String =
+    text.replace(citedAliases, "").replace(bareAlias, "this file").trim().ifEmpty { text }

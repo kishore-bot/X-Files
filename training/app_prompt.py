@@ -99,26 +99,43 @@ def reads_open_file(request, open_id=None):
     if ELSEWHERE.search(text):
         return False
     matched = {t for regex, tools in RULES if regex.search(text) for t in tools}
+    if "toSet() - libraryTools" in _selector:
+        matched -= LIBRARY_TOOLS
     return bool(QUESTION.search(text)) if not matched else matched == {"getDocumentExcerpt"}
 
 
+STATE_KEYS = ["enabled", "contentAllowed", "today", "capabilityFacts", "authorizedIds", "selectedDocumentId", "openFileName",
+              "screen", "section", "page", "sheet", "cell", "selectedFileIds", "listed", "lastAction", "pdfSaveStatus",
+              "pageCount", "readerCapabilities"]
+_app_state_source = re.search(r"fun appState\(.*?return \"APP_STATE=", _prompt, re.S).group(0)
+_kotlin_keys = [k for k in re.findall(r'put\("(\w+)"', _app_state_source)
+                if k not in CAPABILITY_FACTS and k not in ("action", "status", "id", "name")]
+assert _kotlin_keys == STATE_KEYS, f"FilyPrompt.appState key order changed: {_kotlin_keys}"
+
+
 def app_state(today, route, open_id=None, page=None, page_count=None, capabilities=(), sheet=None,
-              selected=(), last_action=None, enabled=True, content=True):
-    """FilyPrompt.appState, keys in the app's order."""
+              selected=(), last_action=None, enabled=True, content=True, open_name=None, section=None, listed=()):
+    """FilyPrompt.appState, keys in the app's order. listed: [(id, name)] of the files on screen, top first."""
     state = {"enabled": enabled, "contentAllowed": content, "today": today, "capabilityFacts": CAPABILITY_FACTS}
-    ids = list(dict.fromkeys(([open_id] if open_id else []) + list(selected)))
+    ids = list(dict.fromkeys(([open_id] if open_id else []) + list(selected) + [i for i, _ in listed]))
     if ids:
         state["authorizedIds"] = ids
     if open_id:
         state["selectedDocumentId"] = open_id
+    if open_name:
+        state["openFileName"] = open_name
     if route:
         state["screen"] = route
+    if section:
+        state["section"] = section
     if page is not None:
         state["page"] = page
     if sheet is not None:
         state["sheet"] = sheet
     if selected:
         state["selectedFileIds"] = list(selected)
+    if listed:
+        state["listed"] = [{"id": i, "name": n} for i, n in listed]
     if last_action:
         state["lastAction"] = {"action": last_action[0], "status": last_action[1]}
     if page_count is not None:

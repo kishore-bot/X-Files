@@ -41,6 +41,17 @@ class FilyAnswersTest {
     }
 
     @Test
+    fun readsTheLabelledTotalNotAnHoursColumn() {
+        // A service invoice as the phone read it: "1 Hrs 457.00" is a labour line, not "Rs 457.00".
+        val invoice = listOf(FilyPassage("998729 0 Paid 457.00 1 Hrs 457.00 100.00 457.00 0.00 Total 4825.09 Remarks for Sublet Job", 2))
+        assertEquals("4825.09", FilyAnswers.fact(AnswerKind.HowMuch, "okay the total amount in this PDF", invoice)?.value)
+        val bill = listOf(FilyPassage("Subtotal 900 Tax 162 Total 1062", 1))
+        assertEquals("1062", FilyAnswers.fact(AnswerKind.HowMuch, "what is the total", bill)?.value)
+        val due = listOf(FilyPassage("The total due is INR 38,300, by 10 September 2026.", 1))
+        assertEquals("INR 38,300", FilyAnswers.fact(AnswerKind.HowMuch, "what is the total", due)?.value)
+    }
+
+    @Test
     fun findsEmailOrPhone() {
         assertEquals("lena.k@example.com", FilyAnswers.fact(AnswerKind.Contact, "what is Lena's email", notes)?.value)
         assertEquals("+91 98765 43210", FilyAnswers.fact(AnswerKind.Contact, "Lena's phone number", notes)?.value)

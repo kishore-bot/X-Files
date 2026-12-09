@@ -9,7 +9,15 @@ data class QuickCommand(val operation: String, val value: String? = null)
  * supports are matched; anything else goes to the model.
  */
 object QuickCommands {
-    private val filler = Regex("""^(i mean |no |hey |ok |okay )*(fily,? )?(please |can you |could you |would you |now |just )*|( please| now| for me)+$""")
+    private val filler = Regex("""^(i mean |no |hey |ok |okay |and |so |um |uh |hmm |alright |right )*(fily,? )?(please |can you |could you |would you |now |just )*|( please| now| for me)+$""")
+
+    private val noiseWords = setOf(
+        "so", "an", "and", "a", "the", "uh", "um", "umm", "hmm", "hm", "mm", "mmm", "ah", "oh", "er", "erm", "eh", "huh",
+        "ok", "okay", "alright", "well", "like",
+    )
+
+    /** Only filler ("so", "an", "um, okay"): a word the recognizer caught between requests, not a request. */
+    fun isNoise(request: String): Boolean = request.lowercase().split(Regex("[^a-z]+")).filter(String::isNotEmpty).all { it in noiseWords }
 
     fun parse(request: String, operations: Collection<String>, pageCount: Int? = null): QuickCommand? {
         if (operations.isEmpty()) return null
@@ -104,6 +112,8 @@ object QuickCommands {
      */
     fun listPosition(request: String): Int? {
         val text = request.lowercase().replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex(" +"), " ").trim().replace(filler, "").trim()
+            // The recognizer often hears "file" as "five" or "fine": "open the first five".
+            .replace(Regex("""\b(first|second|third|fourth|fifth|last|top) (five|fine|fight|pile|vile|while|style)$"""), "$1 file")
         val match = ordinalRequest.find(text) ?: return null
         val (_, _, _, stray, which, number, rest) = match.destructured
         if (stray.isNotEmpty() && stray != "very" && stray != "my") return null
@@ -114,6 +124,27 @@ object QuickCommands {
             which == "last" -> -1
             which == "top" -> 0
             number.isNotEmpty() -> spokenNumber(number)?.minus(1)
+            which[0].isDigit() -> which.takeWhile(Char::isDigit).toIntOrNull()?.minus(1)
+            else -> ordinals.indexOf(which)
+        }?.takeIf { it >= -1 }
+    }
+
+    private val listQuestionRequest = Regex(
+        """^(describe|summari[sz]e|sum up|explain|what is in|what s in|whats in|tell me about|what is|what s|whats)( me)? (the )?(first|second|third|fourth|fifth|last|top|\d+(?:st|nd|rd|th)|number (\w+))( one| file| document| doc| slide| slides| deck| presentation| sheet| spreadsheet| pdf| item| book| note)?( about)?$""",
+    )
+
+    /**
+     * "describe the first slide", "what's in the second file", "summarise the last one" on a list: which
+     * listed file to summarise (0-based; -1 for the last), or null.
+     */
+    fun listQuestion(request: String): Int? {
+        val text = request.lowercase().replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex(" +"), " ").trim().replace(filler, "").trim()
+        val m = listQuestionRequest.matchEntire(text) ?: return null
+        val which = m.groupValues[4]
+        return when {
+            which == "last" -> -1
+            which == "top" -> 0
+            m.groupValues[5].isNotEmpty() -> spokenNumber(m.groupValues[5])?.minus(1)
             which[0].isDigit() -> which.takeWhile(Char::isDigit).toIntOrNull()?.minus(1)
             else -> ordinals.indexOf(which)
         }?.takeIf { it >= -1 }
@@ -132,7 +163,7 @@ object QuickCommands {
         "recent" to "recent|recents|recent files|history",
         "pdf" to "pdf|pdfs",
         "docs" to "doc|docs|document|documents|word|word files",
-        "slides" to "slide|slides|presentation|presentations|powerpoint|ppt|deck|decks",
+        "slides" to "slide|slides|sliders|presentation|presentations|powerpoint|ppt|deck|decks",
         "sheets" to "sheet|sheets|spreadsheet|spreadsheets|excel",
         "books" to "book|books|ebook|ebooks|epub",
         "images" to "image|images|photo|photos|picture|pictures|gallery",
@@ -142,6 +173,10 @@ object QuickCommands {
         "data" to "data|csv|json",
         "archives" to "archive|archives|zip|zips|zip files",
     )
+    private val bareSection = Regex("""^(the |my |all )?(.+?)( section| tab| category| filter)?$""")
+    /** Section names that alone mean the section; "notes" or "music" alone may name a file instead. */
+    private val bareNames = setOf("pdfs", "slides", "sliders", "presentations", "sheets", "spreadsheets", "docs", "documents",
+        "books", "ebooks", "images", "photos", "pictures", "videos", "recent", "recents", "archives", "all files")
     private val sectionRequest = Regex(
         """^(go to|open|show me|show|switch to|take me to)( all my| the| my| all)? (.+?)( section| tab| category| filter| files| folder)?( of the app| in the app)?$""",
     )
@@ -152,6 +187,12 @@ object QuickCommands {
      */
     fun librarySection(request: String): String? {
         val text = request.lowercase().replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex(" +"), " ").trim().replace(filler, "").trim()
+        // "sheets", "the slides tab", "next slide section": a section named on its own.
+        bareSection.matchEntire(text)?.let { bare ->
+            val words = bare.groupValues[2].removePrefix("next ")
+            val named = sections.entries.firstOrNull { (_, names) -> words in names.split('|') }?.key
+            if (named != null && (bare.groupValues[3].isNotEmpty() || words in bareNames)) return named
+        }
         val match = sectionRequest.matchEntire(text) ?: return null
         if (match.groupValues[1] == "open" && match.groupValues[4].isEmpty()) return null
         // "show all files": "all" may be the section itself, not a word before it.
