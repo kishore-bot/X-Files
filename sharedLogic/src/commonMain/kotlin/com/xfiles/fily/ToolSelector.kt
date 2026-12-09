@@ -23,12 +23,12 @@ internal object ToolSelector {
         """\bzip\b""" to listOf("preparePdfToZip"),
         """\bpassword\b""" to listOf("openPasswordTool"),
         """\bpdf tools?\b""" to listOf("openPdfTools"),
-        """\b(images?|photos?|pictures?) (to|into) (a )?pdf\b""" to listOf("openImagesToPdf", "createPdfFromImages"),
+        """\b(images?|photos?|pictures?) (to|into) (a )?pdf\b|\bpdf (from|of|with|out of) (my |these |the |some |all )?(images?|photos?|pictures?)\b""" to listOf("openImagesToPdf", "createPdfFromImages"),
         """\btext (to|into) (a )?pdf\b|\b(make|create|write) (a )?pdf\b""" to listOf("openTextToPdf", "createPdfFromText"),
-        """\b(note|text file|draft|write down|jot)\b""" to listOf("openTextEditor", "createTextDocument"),
+        """\b(note|text file|text editor|draft|write down|jot)\b""" to listOf("openTextEditor", "createTextDocument"),
         """\b(tidy|clean ?up|duplicates?|copies|declutter)\b""" to listOf("openTidyUp", "startTidyScan", "getTidyReport"),
         """\b(similar|look-?alikes?)\b""" to listOf("openSimilarDocuments"),
-        """\b(page|zoom|scroll|play|pause|resume|seek|subtitles?|audio track|rotate|next|previous|back|contents|source|preview|cell|sheet)\b""" to listOf("controlReader"),
+        """\b(page|zoom|scroll|scrolling|play|pause|resume|seek|subtitles?|audio track|rotate|next|previous|back|contents|source|preview|cell|sheet)\b""" to listOf("controlReader"),
         """\b(open|show me|launch|view)\b""" to listOf("openDocument"),
         """\b(recent|recently|last opened|opened)\b""" to listOf("listRecentDocuments"),
         """\b(find|search|where|look for|latest|newest|oldest|biggest|largest|which|any)\b""" to listOf("searchLibrary"),
@@ -68,10 +68,13 @@ internal object ToolSelector {
             listOf("searchLibrary", "openDocument", "listRecentDocuments")
         }
         val readerOnly = setOf("controlReader")
-        return (matched + base)
+        val picked = (matched + base)
             .filter { it in available }
             .filter { it !in readerOnly || screen.readerCapabilities.isNotEmpty() }
             .distinct()
-            .take(MAX_TOOLS)
+        val offered = picked.take(MAX_TOOLS)
+        // A named file is found by searching first. "Open my resume" with a PDF open also matches the
+        // reader's "resume", and the cut must not drop the search the request needs.
+        return if ("searchLibrary" in picked && "searchLibrary" !in offered) offered.dropLast(1) + "searchLibrary" else offered
     }
 }
