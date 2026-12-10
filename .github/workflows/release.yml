@@ -127,10 +127,11 @@ jobs:
             -Pxfiles.version=${{ steps.version.outputs.name }} -Pxfiles.splitAbis
           # AGP refuses to bundle while ABI splits are on (issuetracker.google.com/402800800), so build the
           # .aab in its own run without them. Drop the per-split shrunk resources so the bundle sees only its own.
-          # The .aab carries every ABI anyway; Play splits it per device.
+          # The .aab carries every ABI anyway; Play splits it per device. xfiles.playStore points
+          # "Check for updates" at Google Play: an app on Play may not update itself from GitHub.
           rm -rf androidApp/build/intermediates/shrunk_resources_proto_format
           ./gradlew --no-configuration-cache :androidApp:bundleProdRelease \
-            -Pxfiles.version=${{ steps.version.outputs.name }}
+            -Pxfiles.version=${{ steps.version.outputs.name }} -Pxfiles.playStore
 
       - name: Name and checksum the APKs
         run: |
