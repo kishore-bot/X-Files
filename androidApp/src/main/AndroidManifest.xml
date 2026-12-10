@@ -267,7 +267,7 @@
                 <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>
         </service>
-        <!-- The agent-facing description of the AppFunctions (app_metadata.xml, strings appfunctions_app_instructions). -->
+        <!-- The agent-facing description of the AppFunctions (app_metadata.xml). -->
         <property
             android:name="android.app.appfunctions.app_metadata"
             android:resource="@xml/app_metadata" />
