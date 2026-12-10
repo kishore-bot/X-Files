@@ -10,19 +10,22 @@ import android.view.MotionEvent
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import androidx.compose.runtime.mutableIntStateOf
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -54,6 +57,8 @@ internal fun HtmlPreview(
     onOpenSibling: (Uri) -> Unit = {},
     markdown: Boolean = false,
     truncated: Boolean = false,
+    searching: Boolean = false,
+    onSearchClose: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -75,13 +80,23 @@ internal fun HtmlPreview(
     SaveViewerProgress("html-y") { readingOffset.toString().takeUnless { restoring } }
     // The assistant pages this web view through the handle while it is on screen.
     val webHandle = remember { WebViewHandle() }
+    val search = rememberTextFieldState()
+    val query = if (searching) search.text.toString().trim().take(256) else ""
+    var matched by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableIntStateOf(0) }
+    LaunchedEffect(query, restoring, searching) {
+        matched = 0
+        selected = 0
+        val view = webHandle.view ?: return@LaunchedEffect
+        if (query.isBlank() || restoring) view.clearMatches() else view.findAllAsync(query)
+    }
     val registerScroll = LocalViewerScroll.current
     DisposableEffect(registerScroll) {
         val unregister = registerScroll(WebViewScroll(webHandle))
         onDispose { unregister() }
     }
     val background = palette?.page ?: Color.White
-    val page = Modifier.fillMaxSize().background(background, RoundedCornerShape(16.dp))
+    val shape = RoundedCornerShape(if (markdown) 4.dp else 16.dp)
     // The reading colours go in as a stylesheet ahead of the page; the page itself is unchanged.
     val pageHtml = remember(html, palette, markdown, truncated) {
         when {
@@ -90,9 +105,24 @@ internal fun HtmlPreview(
             else -> html
         }
     }
-    Box(page.clip(RoundedCornerShape(16.dp))) {
+    Column(Modifier.fillMaxSize()) {
+        if (searching) {
+            TextFindBar(
+                search = search,
+                result = when {
+                    query.isBlank() -> null
+                    matched == 0 -> "0 / 0"
+                    else -> "${selected + 1} / $matched"
+                },
+                hasPrevious = matched > 1,
+                hasNext = matched > 1,
+                onPrevious = { webHandle.view?.findNext(false) },
+                onNext = { webHandle.view?.findNext(true) },
+                onClose = onSearchClose,
+            )
+        }
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth().clip(shape).background(background),
             factory = { viewContext ->
                 WebView(viewContext).apply {
                     setBackgroundColor(Color.White.toArgb())
@@ -127,6 +157,12 @@ internal fun HtmlPreview(
                         if (!restoring) {
                             readingX = x
                             readingOffset = y
+                        }
+                    }
+                    setFindListener { active, count, done ->
+                        if (done) {
+                            selected = active
+                            matched = count
                         }
                     }
                     webViewClient = object : WebViewClient() {
@@ -179,6 +215,7 @@ internal fun HtmlPreview(
             },
             onRelease = {
                 if (webHandle.view === it) webHandle.view = null
+                it.setFindListener(null)
                 it.destroy()
             },
         )

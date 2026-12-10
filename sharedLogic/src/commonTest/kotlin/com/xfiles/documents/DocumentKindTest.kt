@@ -36,4 +36,15 @@ class DocumentKindTest {
         assertEquals(DocumentKind.Text, documentKind("download", "text/plain; charset=utf-8"))
         assertEquals(DocumentKind.Image, documentKind("photo.png", "application/octet-stream"))
     }
+
+    @Test
+    fun recognizesMarkdownReportedAsPlainText() {
+        assertEquals(true, isMarkdownDocument("Notes.MD "))
+        assertEquals(true, isMarkdownDocument("download.txt", "text/markdown; charset=utf-8"))
+        assertEquals(DocumentKind.Text, documentKind("download", "application/markdown"))
+        assertEquals(true, looksLikeMarkdown("# Gradient\n\n## Formula\n\n\\[ x^2 \\]"))
+        assertEquals(false, looksLikeMarkdown("Meeting notes\n\nReview the budget on Thursday."))
+        assertEquals(false, looksLikeMarkdown("# First shell comment\n# Second shell comment\necho ready"))
+        assertEquals(false, looksLikeMarkdown("```python\n# First comment\n## Second comment\n```"))
+    }
 }

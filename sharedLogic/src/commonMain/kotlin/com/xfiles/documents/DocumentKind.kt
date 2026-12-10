@@ -21,7 +21,40 @@ fun isArchiveName(name: String): Boolean = when (name.substringAfterLast('.', ""
 
 val MarkdownExtensions = setOf("md", "markdown", "mdown", "mkd", "mdx")
 
-fun documentKindFromName(name: String): DocumentKind = when (val extension = name.substringAfterLast('.', "").lowercase()) {
+fun isMarkdownDocument(name: String, mimeType: String? = null): Boolean =
+    name.trimEnd().substringAfterLast('.', "").lowercase() in MarkdownExtensions ||
+        mimeType?.substringBefore(';')?.trim()?.lowercase() in MARKDOWN_MIMES
+
+private val MARKDOWN_MIMES = setOf("text/markdown", "text/x-markdown", "application/markdown", "application/x-markdown")
+
+private val markdownHeading = Regex("""^ {0,3}(#{1,6})[ \t]+\S""")
+
+/** Some providers save or share a Markdown document as plain text. Inspect a bounded prefix. */
+fun looksLikeMarkdown(text: String): Boolean {
+    var headings = 0
+    var hasSubheading = false
+    var hasMarkup = false
+    var fence: Char? = null
+    for (line in text.take(24_000).lineSequence().take(120)) {
+        val body = line.trimStart()
+        val marker = body.firstOrNull()?.takeIf { body.startsWith("```") || body.startsWith("~~~") }
+        if (fence != null) {
+            if (marker == fence) fence = null
+            continue
+        }
+        markdownHeading.find(line)?.let { heading ->
+            headings++
+            hasSubheading = hasSubheading || heading.groupValues[1].length > 1
+        }
+        fence = marker
+        hasMarkup = hasMarkup || "\\[" in line || "{=tex}" in line || "**" in line ||
+            "](" in line || marker != null || body.startsWith("| ")
+        if (headings > 0 && (hasMarkup || (headings > 1 && hasSubheading))) return true
+    }
+    return false
+}
+
+fun documentKindFromName(name: String): DocumentKind = when (val extension = name.trimEnd().substringAfterLast('.', "").lowercase()) {
     "txt", "text", "csv", "tsv", "log", "json" -> DocumentKind.Text
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "heif", "heic", "avif", "ico" -> DocumentKind.Image
     "pdf" -> DocumentKind.Pdf
@@ -40,7 +73,7 @@ fun documentKindFromName(name: String): DocumentKind = when (val extension = nam
 private val TEXT_MIMES = setOf(
     "application/json", "application/xml", "application/yaml", "application/x-yaml", "application/toml",
     "application/sql", "application/javascript", "application/x-javascript", "application/x-sh",
-)
+) + MARKDOWN_MIMES
 
 /** Legacy binary Office (OLE/CFB compound files), macro-enabled and template types, and other packaged documents. */
 private val DOCUMENT_MIMES = setOf(

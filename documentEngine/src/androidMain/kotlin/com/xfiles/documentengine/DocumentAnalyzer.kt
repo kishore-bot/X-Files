@@ -3,6 +3,7 @@ package com.xfiles.documentengine
 import android.content.ContentResolver
 import android.net.Uri
 import android.os.Trace
+import android.util.Log
 import com.xfiles.documents.DocumentAnalysis
 import com.xfiles.documents.GlanceItem
 import com.xfiles.documents.GlanceKind
@@ -24,9 +25,11 @@ class DocumentAnalyzer(private val resolver: ContentResolver) {
     suspend fun markdownPreview(text: String): String? = withContext(Dispatchers.Default) {
         try {
             nativeMarkdownPreview(text)
-        } catch (_: ReadException) {
+        } catch (error: ReadException) {
+            Log.w("XfilesReader", "Markdown preview failed: ${error.javaClass.simpleName}")
             null
-        } catch (_: LinkageError) {
+        } catch (error: LinkageError) {
+            Log.w("XfilesReader", "Markdown engine unavailable: ${error.javaClass.simpleName}")
             null
         }
     }

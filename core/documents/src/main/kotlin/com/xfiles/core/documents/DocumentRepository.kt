@@ -14,8 +14,9 @@ import com.xfiles.documentengine.DocumentAnalyzer
 import com.xfiles.documentengine.StructuredDocumentReader
 import com.xfiles.documents.isArchiveName
 import com.xfiles.documents.DocumentKind
-import com.xfiles.documents.MarkdownExtensions
 import com.xfiles.documents.documentKind
+import com.xfiles.documents.isMarkdownDocument
+import com.xfiles.documents.looksLikeMarkdown
 import com.xfiles.documents.structure.StructuredDocument
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ data class FileEntry(
     val kind: DocumentKind,
     val sizeBytes: Long? = null,
     val modifiedAt: Long? = null,
+    val mimeType: String? = null,
 )
 
 /**
@@ -56,7 +58,9 @@ private fun JSONObject.visitTimes(): List<Long> {
 
 sealed interface FilePreview {
     data object Archive : FilePreview
-    data class Text(val content: String, val truncated: Boolean, val markdownHtml: String? = null) : FilePreview
+    data class Text(val content: String, val truncated: Boolean, val markdown: Markdown? = null) : FilePreview {
+        data class Markdown(val html: String?)
+    }
     data class Structured(val document: StructuredDocument, val source: Text? = null) : FilePreview
     /** A local web page: [html] for the sandboxed viewer, [text] for search, glance and Fily. */
     data class Html(val html: String, val text: Text) : FilePreview
@@ -92,7 +96,8 @@ class DocumentRepository @Inject constructor(
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
         } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Document"
-        FileEntry(uri, name, documentKind(name, resolver.getType(uri)))
+        val mime = resolver.getType(uri)
+        FileEntry(uri, name, documentKind(name, mime), mimeType = mime)
     }
 
     suspend fun remember(file: FileEntry) = withContext(io) {
@@ -187,9 +192,15 @@ class DocumentRepository @Inject constructor(
             DocumentKind.Pdf -> pdfs.render(file.uri, initialPage, password)
             DocumentKind.Text -> {
                 val source = readText(file.uri)
-                when (file.name.substringAfterLast('.', "").lowercase()) {
-                    in MarkdownExtensions -> source.copy(markdownHtml = analyzer.markdownPreview(source.content))
-                    "csv", "tsv" -> FilePreview.Structured(structured.read(file.uri, file.name, password), source)
+                val extension = file.name.trimEnd().substringAfterLast('.', "").lowercase()
+                when {
+                    isMarkdownDocument(file.name, file.mimeType) ||
+                        (extension in PLAIN_TEXT_EXTENSIONS && looksLikeMarkdown(source.content)) -> {
+                        source.copy(markdown = FilePreview.Text.Markdown(analyzer.markdownPreview(source.content)))
+                    }
+                    extension == "csv" || extension == "tsv" -> {
+                        FilePreview.Structured(structured.read(file.uri, file.name, password), source)
+                    }
                     else -> source
                 }
             }
@@ -422,6 +433,7 @@ class DocumentRepository @Inject constructor(
 
     private companion object {
         val HTML_EXTENSIONS = setOf("html", "htm", "xhtml")
+        val PLAIN_TEXT_EXTENSIONS = setOf("", "text", "txt")
         const val MAX_RECENTS = 40
         const val MAX_BOOKMARKS = 100
         const val MAX_TEXT_CHARACTERS = 256_000
