@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The old name of the AppFunctions "instructions" attribute. The library no longer declares it, but
+         Play Console still looks for it in xml/app_metadata.xml. -->
+    <attr name="description" format="string" />
+</resources>
