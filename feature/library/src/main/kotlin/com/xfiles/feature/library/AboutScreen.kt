@@ -51,6 +51,7 @@ import com.xfiles.design.EzTopBar
 import com.xfiles.design.glassCard
 
 private const val SOURCE = "https://github.com/kishore-bot/X-Files"
+private const val PLAY_PAGE = "https://play.google.com/store/apps/details?id="
 private enum class AboutPanel { Feedback, Licenses, Privacy, Formats }
 
 /** The state of a user-initiated "Check for updates", shown as a line under the version. */
@@ -99,10 +100,15 @@ fun AboutScreen(onBack: () -> Unit) {
                                 Text("Version $version", Modifier.align(Alignment.CenterVertically), color = EzColors.TextSecondary)
                                 Text("Build $build", Modifier.align(Alignment.CenterVertically), color = EzColors.TextSecondary)
                             }
-                            TextButton(onClick = { open("$SOURCE/releases") }) { Text("Release notes") }
+                            // The releases page offers APKs, so the Play build leaves it out.
+                            if (!BuildConfig.PLAY_STORE) {
+                                TextButton(onClick = { open("$SOURCE/releases") }) { Text("Release notes") }
+                            }
                             TextButton(
                                 onClick = {
-                                    if (update !is UpdateStatus.Checking) {
+                                    if (BuildConfig.PLAY_STORE) {
+                                        open(PLAY_PAGE + context.packageName)
+                                    } else if (update !is UpdateStatus.Checking) {
                                         update = UpdateStatus.Checking
                                         scope.launch {
                                             update = UpdateCheck.latest().fold(

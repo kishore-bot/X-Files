@@ -12,6 +12,7 @@ internal data class LatestRelease(val version: String, val url: String)
 /**
  * Asks GitHub for the latest Xfiles release, only when the user taps "Check for updates" — the app never
  * contacts the network on its own. The request carries a generic User-Agent and no personal information.
+ * The Google Play build never calls this; it opens its Play page instead (BuildConfig.PLAY_STORE).
  */
 internal object UpdateCheck {
     private const val LATEST = "https://api.github.com/repos/kishore-bot/X-Files/releases/latest"
