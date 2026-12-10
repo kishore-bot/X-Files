@@ -155,7 +155,7 @@ fun GetFilyDialog(
                 FilyMascot(size = 120.dp)
                 Text(
                     "Fily runs entirely on your phone. Its AI model is a one-time ${megabytes(bytes)} download; " +
-                        "after that, nothing you ask leaves the phone. Wi-Fi is best.",
+                        "after that, it answers without the internet. Wi-Fi is best.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 FilyModelRow(install, bytes, onDownload, onImport, onCancel, showHint = false)

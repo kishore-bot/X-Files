@@ -8,13 +8,21 @@ import com.xfiles.design.EzIcons
  * Keep the supported formats in step with sharedLogic DocumentKind.kt and the engine's DocumentFormat.
  */
 
-/** The privacy promises, in the words that are true for Xfiles. */
+/** What Xfiles does with data. Keep it in step with the published privacy policy. */
 val PrivacyPromises: List<String> = listOf(
-    "Documents are opened, searched and processed on this phone, without the internet. Documents never leave the phone.",
-    "No ads, no accounts and no usage analytics.",
-    "The internet is used only for the Fily model download you start, feedback you choose to send, and crash diagnostics you allow. " +
+    "Xfiles opens, searches and edits your documents on this phone. It does not upload them to us. " +
         "Sharing and printing send a file only where you choose.",
-    "Feedback and crash reports go to Xfiles via Firestore. You can send a crash report yourself or opt in to automatic uploads.",
+    "No ads and no accounts, and Xfiles collects no usage analytics of its own.",
+    "Fily answers on this phone. We receive a reply only if you report it and choose to include your request and the reply, " +
+        "which can contain text from your files.",
+    "We receive feedback and crash reports only when you send them, or when you turn on automatic crash reports. " +
+        "These, and reports about Fily’s replies, are stored in Google Firebase.",
+    "Xfiles also goes online to download the Fily model from GitHub when you ask for it. In versions installed from GitHub, " +
+        "“Check for updates” contacts GitHub too. Your phone’s speech service may download a language pack when you ask for one.",
+    "Google ML Kit reads text in images on this phone. It sends Google technical data such as the phone model, app version, " +
+        "performance and errors, but not the images or their text.",
+    "On Android 16 and later, an assistant app your phone allows can find and open files through Xfiles while Fily is on. " +
+        "It can also get their text if Fily may read file contents. You can turn off either in Fily settings.",
 )
 
 /** One group of supported files: its icon, extensions and, in plain words, what Xfiles does with them. */
