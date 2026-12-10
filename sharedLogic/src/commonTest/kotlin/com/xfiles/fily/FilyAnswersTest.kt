@@ -23,6 +23,10 @@ class FilyAnswersTest {
         assertEquals(AnswerKind.Summary, FilyAnswers.kind("Summarise this"))
         assertEquals(AnswerKind.Summary, FilyAnswers.kind("explain the refund policy"))
         assertEquals(AnswerKind.Summary, FilyAnswers.kind("what is this about"))
+        // "this file" once slipped past to the model, which can invent the figures it summarises.
+        assertEquals(AnswerKind.Summary, FilyAnswers.kind("Right, what is this file about"))
+        assertEquals(AnswerKind.Summary, FilyAnswers.kind("what does this document say"))
+        assertEquals(AnswerKind.Summary, FilyAnswers.kind("what's that pdf about"))
         assertEquals(AnswerKind.Other, FilyAnswers.kind("who is sending the budget"))
     }
 

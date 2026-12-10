@@ -19,7 +19,7 @@ internal data class KeyPoint(val text: String, val page: Int?)
  */
 internal object FilyAnswers {
     private val summary = Regex(
-        """\b(summar\w*|sum (it |this )?up|key points|main points|overview|gist|tl;?dr|explain|what('s| is) (this|it|the (file|document|pdf)) about|what does (this|it|the (file|document|pdf)) (say|cover|talk about))\b""",
+        """\b(summar\w*|sum (it |this )?up|key points|main points|overview|gist|tl;?dr|explain|what('s| is) (it|(this|that|the)( (file|document|doc|pdf))?) about|what does (it|(this|that|the)( (file|document|doc|pdf))?) (say|cover|talk about))\b""",
     )
     private val whenAsked = Regex("""^(when|what time|what date|which date|by when|until when|till when)\b|\b(what|which) (is the )?(date|deadline|due date|time)\b|\b(deadline|due date|expiry|expires?|expiration|start date|end date)\b""")
     private val howMuch = Regex("""\bhow much\b|\b(cost|costs|price|amount|total|fees?|salary|ctc|balance|bill|charges?|rent|paid|pay)\b""")
