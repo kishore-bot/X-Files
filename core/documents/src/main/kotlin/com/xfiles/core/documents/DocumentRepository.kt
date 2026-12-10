@@ -14,6 +14,7 @@ import com.xfiles.documentengine.DocumentAnalyzer
 import com.xfiles.documentengine.StructuredDocumentReader
 import com.xfiles.documents.isArchiveName
 import com.xfiles.documents.DocumentKind
+import com.xfiles.documents.MarkdownExtensions
 import com.xfiles.documents.documentKind
 import com.xfiles.documents.structure.StructuredDocument
 import java.io.IOException
@@ -55,7 +56,7 @@ private fun JSONObject.visitTimes(): List<Long> {
 
 sealed interface FilePreview {
     data object Archive : FilePreview
-    data class Text(val content: String, val truncated: Boolean) : FilePreview
+    data class Text(val content: String, val truncated: Boolean, val markdownHtml: String? = null) : FilePreview
     data class Structured(val document: StructuredDocument, val source: Text? = null) : FilePreview
     /** A local web page: [html] for the sandboxed viewer, [text] for search, glance and Fily. */
     data class Html(val html: String, val text: Text) : FilePreview
@@ -186,10 +187,10 @@ class DocumentRepository @Inject constructor(
             DocumentKind.Pdf -> pdfs.render(file.uri, initialPage, password)
             DocumentKind.Text -> {
                 val source = readText(file.uri)
-                if (file.name.substringAfterLast('.', "").lowercase() in FORMATTED_TEXT_EXTENSIONS) {
-                    FilePreview.Structured(structured.read(file.uri, file.name, password), source)
-                } else {
-                    source
+                when (file.name.substringAfterLast('.', "").lowercase()) {
+                    in MarkdownExtensions -> source.copy(markdownHtml = analyzer.markdownPreview(source.content))
+                    "csv", "tsv" -> FilePreview.Structured(structured.read(file.uri, file.name, password), source)
+                    else -> source
                 }
             }
             DocumentKind.Document -> {
@@ -385,8 +386,14 @@ class DocumentRepository @Inject constructor(
     }
 
     private suspend fun readText(uri: Uri): FilePreview.Text {
-        val stream = resolver.openInputStream(uri) ?: throw IOException("Document could not be opened")
-        val text = stream.bufferedReader().use { reader ->
+        val stream = resolver.openInputStream(uri)?.buffered() ?: throw IOException("Document could not be opened")
+        val text = stream.use {
+            it.mark(2)
+            val first = it.read()
+            val second = it.read()
+            it.reset()
+            val utf16 = (first == 0xFF && second == 0xFE) || (first == 0xFE && second == 0xFF)
+            val reader = it.bufferedReader(if (utf16) Charsets.UTF_16 else Charsets.UTF_8)
             val buffer = CharArray(8192)
             val result = StringBuilder()
             while (result.length <= MAX_TEXT_CHARACTERS) {
@@ -397,7 +404,12 @@ class DocumentRepository @Inject constructor(
             }
             result.toString().removePrefix("\uFEFF")
         }
-        return FilePreview.Text(text.take(MAX_TEXT_CHARACTERS), text.length > MAX_TEXT_CHARACTERS)
+        val limit = if (text.length > MAX_TEXT_CHARACTERS && text[MAX_TEXT_CHARACTERS - 1].isHighSurrogate()) {
+            MAX_TEXT_CHARACTERS - 1
+        } else {
+            MAX_TEXT_CHARACTERS
+        }
+        return FilePreview.Text(text.take(limit), text.length > limit)
     }
 
     private fun loadImage(uri: Uri): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
@@ -409,7 +421,6 @@ class DocumentRepository @Inject constructor(
     }
 
     private companion object {
-        val FORMATTED_TEXT_EXTENSIONS = setOf("md", "markdown", "csv", "tsv")
         val HTML_EXTENSIONS = setOf("html", "htm", "xhtml")
         const val MAX_RECENTS = 40
         const val MAX_BOOKMARKS = 100

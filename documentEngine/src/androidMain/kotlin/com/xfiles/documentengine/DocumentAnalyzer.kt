@@ -8,7 +8,9 @@ import com.xfiles.documents.GlanceItem
 import com.xfiles.documents.GlanceKind
 import com.xfiles.engine.ffi.NativeGlanceItem
 import com.xfiles.engine.ffi.NativeLimits
+import com.xfiles.engine.ffi.ReadException
 import com.xfiles.engine.ffi.glanceText
+import com.xfiles.engine.ffi.markdownPreview as nativeMarkdownPreview
 import com.xfiles.engine.ffi.textReaderOpenBorrowedFd
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,16 @@ import kotlinx.coroutines.withContext
 
 class DocumentAnalyzer(private val resolver: ContentResolver) {
     private val readerDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+    suspend fun markdownPreview(text: String): String? = withContext(Dispatchers.Default) {
+        try {
+            nativeMarkdownPreview(text)
+        } catch (_: ReadException) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
+    }
 
     suspend fun extractText(uri: Uri, name: String, maxCharacters: UInt): String = withContext(readerDispatcher) {
         val descriptor = resolver.openFileDescriptor(uri, "r")

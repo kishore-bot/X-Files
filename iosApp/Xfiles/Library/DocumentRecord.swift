@@ -15,7 +15,10 @@ enum DocumentKind: String, CaseIterable, Codable, Sendable {
     }
 
     static func classify(_ name: String, type: UTType? = nil) -> DocumentKind {
-        switch (name as NSString).pathExtension.lowercased() {
+        let ext = (name as NSString).pathExtension.lowercased()
+        if isMarkdown(ext) || sourceLanguage(name) != nil { return .text }
+        switch ext {
+        case "txt", "text", "log", "json": return .text
         case "epub": return .book
         case "doc", "docx", "odt", "rtf": return .office
         case "xls", "xlsx", "ods", "csv", "tsv": return .sheet
@@ -26,6 +29,28 @@ enum DocumentKind: String, CaseIterable, Codable, Sendable {
         default:
             let declared = DocumentKind(type: type)
             return declared == .other ? DocumentKind(type: UTType(filenameExtension: (name as NSString).pathExtension)) : declared
+        }
+    }
+
+    static func isMarkdown(_ ext: String) -> Bool {
+        ["md", "markdown", "mdown", "mkd", "mdx"].contains(ext)
+    }
+
+    static func sourceLanguage(_ name: String) -> String? {
+        let lower = name.lowercased()
+        if ["dockerfile", "makefile", "jenkinsfile", "gemfile", "rakefile"].contains(lower) { return lower }
+        let ext = (lower as NSString).pathExtension
+        switch ext {
+        case "kt", "kts", "java", "swift", "rs", "py", "js", "mjs", "cjs", "ts", "tsx", "jsx",
+             "go", "c", "h", "cpp", "cc", "cxx", "hpp", "cs", "m", "mm", "rb", "php",
+             "sh", "bash", "zsh", "fish", "ps1", "bat", "cmd", "sql", "yaml", "yml", "toml",
+             "ini", "cfg", "conf", "gradle", "xml", "xsd", "plist", "css", "scss", "sass",
+             "less", "dart", "lua", "r", "scala", "pl", "vue", "svelte", "properties", "env",
+             "proto", "graphql", "gql", "tf", "hs", "ex", "exs", "erl", "clj", "jl", "zig",
+             "nim", "v", "asm", "s", "diff", "patch", "tex", "jsonl", "ndjson":
+            return ext
+        default:
+            return nil
         }
     }
 

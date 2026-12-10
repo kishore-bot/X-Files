@@ -52,7 +52,7 @@ impl BlockSource for MarkdownSource {
     /// The file rendered as a page, as Android Studio's preview shows it.
     fn resource(&mut self, name: &str) -> Result<Vec<u8>> {
         if name == crate::markdown_html::PREVIEW_RESOURCE {
-            return Ok(crate::markdown_html::render(&self.text));
+            return Ok(crate::markdown_html::render(&self.text).into_bytes());
         }
         Err(document_core::EngineError::unsupported("this document has no embedded resources"))
     }
