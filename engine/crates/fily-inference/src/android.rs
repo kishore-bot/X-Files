@@ -41,6 +41,13 @@ pub struct FilyEngine {
 
 impl FilyEngine {
     pub fn load(path: String, prefer_gpu: bool, prefix: String) -> Result<Self, String> {
+        // llama.cpp's CPU kernels are built for Armv8.2 dot-product instructions (GGML_CPU_ARM_ARCH in
+        // .cargo/config.toml), about 4x faster than plain Armv8 on prompt reading. A processor
+        // without them would stop on an illegal instruction, so it is refused before any llama.cpp code runs.
+        #[cfg(target_arch = "aarch64")]
+        if !std::arch::is_aarch64_feature_detected!("dotprod") {
+            return Err("Fily needs a phone processor with Arm dot-product instructions (2018 or later).".into());
+        }
         let (commands, incoming) = mpsc::sync_channel(1);
         let (started, status) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));

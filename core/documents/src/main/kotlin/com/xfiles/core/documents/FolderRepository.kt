@@ -206,7 +206,7 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
                         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
                         val size = if (cursor.isNull(4)) null else cursor.getLong(4)
                         val modified = if (cursor.isNull(5)) null else cursor.getLong(5)
-                        found.add("${tree.authority}:$id" to FileEntry(uri, name, documentKind(name, mime), size, modified))
+                        found.add("${tree.authority}:$id" to FileEntry(uri, name, documentKind(name, mime), size, modified, mime))
                     }
                 }
             }

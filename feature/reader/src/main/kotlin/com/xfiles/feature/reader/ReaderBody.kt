@@ -18,8 +18,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -75,7 +78,11 @@ internal fun ReaderBody(
     val ready = state as? ReaderState.Ready
     val gridPdf = ready?.preview as? FilePreview.Pdf
     val darkApp = LocalEzDarkTheme.current
-    val colors = pageStyle.readerColors(darkApp)
+    val text = ready?.preview as? FilePreview.Text
+    val name = ready?.file?.name.orEmpty()
+    val article = text != null && (text.markdown != null ||
+        (!isSourceCode(name) && !name.endsWith(".json", ignoreCase = true)))
+    val colors = if (article) pageStyle.articleColors(darkApp) else pageStyle.readerColors(darkApp)
     Box(modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
         if (ui.showGrid && gridPdf != null) {
             PdfPageGrid(
@@ -174,14 +181,12 @@ private fun ReaderPreview(
                 if (state.file.name.endsWith(".json", ignoreCase = true)) parseJsonOrNull(preview.content) else null
             }
             when {
-                preview.markdownHtml != null && !ui.showSearch -> MarkdownPreview(
-                    html = preview.markdownHtml.orEmpty(),
-                    truncated = preview.truncated,
-                    text = preview.content,
+                preview.markdown != null -> MarkdownPreview(
+                    preview = preview,
                     fileName = state.file.name,
                     uri = state.file.uri,
-                    source = ui.showSource,
-                    onSource = { onEvent(ReaderUiEvent.SetSource(it)) },
+                    searching = ui.showSearch,
+                    onSearchClose = { onEvent(ReaderUiEvent.SetSearch(false)) },
                     onOpenSibling = onOpenArchiveEntry,
                 )
                 // SVG: the drawn picture by default, its highlighted markup under "Source".
@@ -267,23 +272,35 @@ private fun ReaderPreview(
 
 @Composable
 private fun MarkdownPreview(
-    html: String,
-    truncated: Boolean,
-    text: String,
+    preview: FilePreview.Text,
     fileName: String,
     uri: Uri,
-    source: Boolean,
-    onSource: (Boolean) -> Unit,
+    searching: Boolean,
+    onSearchClose: () -> Unit,
     onOpenSibling: (Uri) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !source, onClick = { onSource(false) }, label = { Text("Preview") })
-            FilterChip(selected = source, onClick = { onSource(true) }, label = { Text("Source") })
+    var source by rememberSaveable { mutableStateOf(false) }
+    val html = preview.markdown?.html
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (LocalViewerChrome.current.visible || source || html == null) {
+            Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = !source, onClick = { source = false }, label = { Text("Preview") })
+                FilterChip(selected = source, onClick = { source = true }, label = { Text("Source") })
+            }
         }
         Box(Modifier.weight(1f)) {
-            if (source) CodePreview(text, fileName, truncated, language = "markdown")
-            else HtmlPreview(html, baseUri = uri, onOpenSibling = onOpenSibling, markdown = true, truncated = truncated)
+            when {
+                source && searching -> TextPreview(preview, showSearch = true, onSearchClose = onSearchClose)
+                source -> CodePreview(preview.content, fileName, preview.truncated, language = "markdown")
+                html != null -> HtmlPreview(
+                    html, baseUri = uri, onOpenSibling = onOpenSibling, markdown = true,
+                    truncated = preview.truncated, searching = searching, onSearchClose = onSearchClose,
+                )
+                else -> Text(
+                    "The Markdown preview is unavailable. Open Source to read the file.",
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                )
+            }
         }
     }
 }

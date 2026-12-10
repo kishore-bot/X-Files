@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
@@ -44,7 +45,7 @@ internal fun TextPreview(
     val scale = LocalTextScale.current
     val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
         fontSize = 16.sp * scale,
-        lineHeight = 25.sp * scale,
+        lineHeight = 24.sp * scale,
         letterSpacing = 0.sp,
     )
     val sections = remember(content) { textSections(content) }
@@ -65,38 +66,28 @@ internal fun TextPreview(
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showSearch) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    state = search,
-                    modifier = Modifier.weight(1f),
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    label = { Text("Find in file") },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            Text(
-                                if (matches.isEmpty()) "0 / 0" else "${current + 1} / ${matches.size}${if (matches.size == MAX_HITS) "+" else ""}",
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            )
-                        }
-                    },
-                )
-                IconButton(onClick = { current-- }, enabled = current > 0) {
-                    Icon(EzIcons.ChevronUp, "Previous result")
-                }
-                IconButton(onClick = { current++ }, enabled = current + 1 < matches.size) {
-                    Icon(EzIcons.ChevronDown, "Next result")
-                }
-                IconButton(onClick = onSearchClose) { Icon(EzIcons.Close, "Close search") }
-            }
+            TextFindBar(
+                search = search,
+                result = when {
+                    query.isEmpty() -> null
+                    matches.isEmpty() -> "0 / 0"
+                    else -> "${current + 1} / ${matches.size}${if (matches.size == MAX_HITS) "+" else ""}"
+                },
+                hasPrevious = current > 0,
+                hasNext = current + 1 < matches.size,
+                onPrevious = { current-- },
+                onNext = { current++ },
+                onClose = onSearchClose,
+            )
         }
-        SelectionContainer(Modifier.weight(1f).fillMaxWidth().pagePanel()) {
+        SelectionContainer(Modifier.weight(1f).fillMaxWidth().pagePanel(corner = 4.dp)) {
             LazyColumn(
                 state = list,
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 40.dp),
             ) {
-                val measure = Modifier.widthIn(max = 688.dp).fillMaxWidth()
+                val measure = Modifier.widthIn(max = 752.dp).fillMaxWidth()
                 if (preview.truncated) item {
                     Text("Showing the beginning of this file.", measure.padding(bottom = 12.dp), color = palette.secondary)
                 }
@@ -127,6 +118,30 @@ internal fun TextPreview(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun TextFindBar(
+    search: TextFieldState,
+    result: String?,
+    hasPrevious: Boolean,
+    hasNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            state = search,
+            modifier = Modifier.weight(1f),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            label = { Text("Find in file") },
+            trailingIcon = { if (result != null) Text(result, Modifier.padding(horizontal = 8.dp)) },
+        )
+        IconButton(onClick = onPrevious, enabled = hasPrevious) { Icon(EzIcons.ChevronUp, "Previous result") }
+        IconButton(onClick = onNext, enabled = hasNext) { Icon(EzIcons.ChevronDown, "Next result") }
+        IconButton(onClick = onClose) { Icon(EzIcons.Close, "Close search") }
     }
 }
 

@@ -54,6 +54,21 @@ internal fun PageStyle.readerColors(darkApp: Boolean): ReaderColors = when (this
     PageStyle.Sepia -> SepiaReader
 }
 
+internal fun PageStyle.articleColors(darkApp: Boolean): ReaderColors {
+    val base = readerColors(darkApp)
+    return when {
+        this == PageStyle.Sepia -> base
+        base.dark -> base.copy(
+            page = Color(0xFF17191D), text = Color(0xFFE4E7ED), secondary = Color(0xFFB0B8C5),
+            link = Color(0xFF8ACAF3), grid = Color(0xFF4A5463), header = Color(0xFF232831),
+        )
+        else -> base.copy(
+            page = Color(0xFFFCFDFE), text = Color(0xFF202732), secondary = Color(0xFF525E6E),
+            link = Color(0xFF175A89), grid = Color(0xFFADB8C5), header = Color(0xFFEDF2F7),
+        )
+    }
+}
+
 /** Keep authored ink when it is readable. Otherwise move its tone toward a readable tone. */
 internal fun readableInk(ink: Color, background: Color, minimum: Float = 4.5f): Color {
     val base = background.luminance()

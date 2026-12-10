@@ -1,0 +1,6 @@
+[env]
+# llama.cpp's CPU backend for Android arm64 (llama-cpp-sys-2 reads this only for arm64-v8a; it would
+# otherwise build for plain Armv8). With dot-product instructions, Fily reads its prompt about 4x faster
+# on the phone. FP16 arithmetic is left off: with it the same phone read prompts 4x slower again.
+# fily-inference refuses to load a model on a processor without dot-product instructions.
+GGML_CPU_ARM_ARCH = "armv8.2-a+dotprod"

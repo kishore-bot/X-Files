@@ -15,39 +15,41 @@ use pulldown_latex::{RenderConfig, Storage};
 
 use crate::markdown_extensions::{legacy_math, simple_tables};
 
+mod flowchart;
+
 /// The resource name the viewer asks for.
 pub(crate) const PREVIEW_RESOURCE: &str = "ezfiles:preview.html";
 
 const CSS: &str = "\
-:root{--bg:#fff;--fg:#1f2328;--fg-muted:#59636e;--fg-subtle:#818b98;\
---border:#d1d9e0;--border-light:#d1d9e0b3;\
---code-bg:#f6f8fa;--code-border:#e1e4e8;\
---link:#0969da;--blockquote-border:#3b82f6;\
---table-header-bg:#f0f3f6;--table-stripe:#f6f8fa;\
+:root{--bg:#fcfdfe;--fg:#202732;--fg-muted:#525e6e;\
+--border:#adb8c5;--border-light:#dce3ea;\
+--code-bg:#edf2f7;--code-border:#dce3ea;\
+--link:#175a89;--blockquote-border:#347eaa;\
+--table-header-bg:#edf2f7;--table-stripe:#f4f7fa;\
 --hl-kw:#17488a;--hl-st:#236b46;--hl-cm:#606e7f;--hl-nu:#86463b;--hl-an:#795914;--hl-ty:#0d6275;--hl-fn:#68469f}\
 ";
 
 const DARK_COLORS: &str = "\
---bg:#1e1e1e;--fg:#d4d4d4;--fg-muted:#9da5b4;--fg-subtle:#6b737c;\
---border:#3d4450;--border-light:#3d445080;\
---code-bg:#2d2d2d;--code-border:#404040;\
---link:#6cb6ff;--blockquote-border:#6cb6ff;\
---table-header-bg:#272c33;--table-stripe:#242930;\
+--bg:#17191d;--fg:#e4e7ed;--fg-muted:#b0b8c5;\
+--border:#4a5463;--border-light:#343c47;\
+--code-bg:#232831;--code-border:#353d48;\
+--link:#8acaf3;--blockquote-border:#509ac7;\
+--table-header-bg:#232831;--table-stripe:#1d2229;\
 --hl-kw:#e9ad91;--hl-st:#a4d1ad;--hl-cm:#a6aebb;--hl-nu:#efc680;--hl-an:#e0ce80;--hl-ty:#8cd4d7;--hl-fn:#cbb7fa";
 
 const PAGE_CSS: &str = "\
 html{-webkit-text-size-adjust:100%}\
 body{margin:0;background:var(--bg);color:var(--fg);\
-font:16px/1.6 -apple-system,'Segoe UI',Roboto,'Noto Sans',Helvetica,Arial,sans-serif;\
-word-wrap:break-word;-webkit-font-smoothing:antialiased}\
-.markdown-body{box-sizing:border-box;max-width:820px;margin:0 auto;padding:clamp(20px,5vw,42px) clamp(18px,5vw,42px) 56px}\
+font:16px/1.55 -apple-system,Roboto,'Noto Sans',system-ui,sans-serif;\
+overflow-wrap:break-word;-webkit-font-smoothing:antialiased}\
+.markdown-body{box-sizing:border-box;max-width:944px;margin:0 auto;padding:clamp(22px,4vw,36px) clamp(16px,4.4vw,36px) 48px}\
 .markdown-body>*:first-child{margin-top:0!important}\
-h1,h2,h3,h4,h5,h6{margin:28px 0 16px;font-weight:600;line-height:1.25;letter-spacing:-.01em}\
-h1{font-size:2em;padding-bottom:.3em;border-bottom:1px solid var(--border-light)}\
-h2{font-size:1.5em;padding-bottom:.3em;border-bottom:1px solid var(--border-light)}\
+h1,h2,h3,h4,h5,h6{margin:1.35em 0 .55em;font-weight:650;line-height:1.23;letter-spacing:-.018em}\
+h1{font-size:1.9em;padding-bottom:.4em;border-bottom:1px solid var(--border-light)}\
+h2{font-size:1.45em;padding-bottom:.35em;border-bottom:1px solid var(--border-light)}\
 h3{font-size:1.25em}h4{font-size:1em}h5{font-size:.875em}h6{font-size:.85em;color:var(--fg-muted)}\
 p,blockquote,ul,ol,dl,table,pre,details{margin:0 0 16px}\
-a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}\
+a{color:var(--link);text-underline-offset:2px;text-decoration-thickness:1px}\
 strong{font-weight:600}em{font-style:italic}\
 blockquote{margin-left:0;padding:.5em 1em;color:var(--fg-muted);\
 border-left:3px solid var(--blockquote-border);background:var(--code-bg);border-radius:0 6px 6px 0}\
@@ -63,22 +65,27 @@ font-family:ui-monospace,'JetBrains Mono','Roboto Mono','Cascadia Code',Menlo,Co
 pre{padding:16px;overflow:auto;font-size:13px;line-height:1.5;\
 background:var(--code-bg);border-radius:8px;border:1px solid var(--code-border)}\
 pre code{padding:0;background:transparent;border:none;font-size:100%;white-space:pre}\
-table{border-spacing:0;border-collapse:collapse;display:block;width:max-content;max-width:100%;\
-overflow:auto;border-radius:8px;border:1px solid var(--border)}\
-th{font-weight:600;background:var(--table-header-bg)}\
-th,td{padding:8px 14px;border:1px solid var(--border)}\
-tr{background:var(--bg);border-top:1px solid var(--border-light)}\
-tr:nth-child(2n){background:var(--table-stripe)}\
+table{display:block;max-width:100%;overflow-x:auto;border-spacing:0;border-collapse:collapse}\
+th{font-weight:650;text-align:start;background:var(--table-header-bg);border-bottom:1px solid var(--border)}\
+th,td{padding:.48em .7em;vertical-align:top}\
+tbody tr+tr{border-top:1px solid var(--border-light)}\
+tbody tr:nth-child(2n){background:var(--table-stripe)}\
 img{max-width:100%;box-sizing:content-box;display:block;margin:0 auto;border-radius:6px}\
 del{color:var(--fg-muted);text-decoration:line-through}\
 sup{font-size:75%;line-height:0;vertical-align:super}\
 .footnote-definition{font-size:85%;color:var(--fg-muted);padding:8px 0;border-top:1px solid var(--border-light)}\
 .footnote-definition-label{vertical-align:super;font-size:75%;margin-right:6px;color:var(--link);font-weight:600}\
 math{font-family:math,'STIX Two Math','Cambria Math',serif}\
-.math-display{display:block;max-width:100%;overflow-x:auto;text-align:center;padding:.45em 0;margin:.25em 0}\
-.math-display math{width:max-content;margin:auto}\
-.math-box{display:inline-block;border:1px solid var(--border);border-radius:4px;padding:.15em .35em}\
+.math-display{display:flex;max-width:100%;overflow-x:auto;padding:.5em .2em;margin:.15em 0}\
+.math-display>math,.math-display>.math-box{flex:none;width:max-content;margin-inline:auto}\
+.math-box{display:inline-block;border:1px solid var(--border);border-radius:4px;padding:.25em .55em}\
 .math-fallback{white-space:pre-wrap;overflow-wrap:anywhere}\
+.flowchart{overflow:auto;max-width:100%;margin:0 0 16px;padding:8px 0;overscroll-behavior-x:contain}\
+.flowchart svg{display:block;max-width:none;margin-inline:auto}\
+.flow-node{fill:var(--code-bg);stroke:var(--border);stroke-width:1.4}\
+.flow-edge{fill:none;stroke:var(--link);stroke-width:1.5}\
+.flow-arrow{fill:var(--link)}\
+.flow-label{fill:var(--fg);font:13px system-ui,sans-serif;text-anchor:middle}\
 .kw{color:var(--hl-kw)}.st{color:var(--hl-st)}.cm{color:var(--hl-cm);font-style:italic}\
 .nu{color:var(--hl-nu)}.an{color:var(--hl-an)}.ty{color:var(--hl-ty)}.fn{color:var(--hl-fn)}";
 
@@ -115,6 +122,10 @@ pub fn render(text: &str) -> String {
             (Some((_, body)), Event::Text(t)) => body.push_str(&t),
             (Some(_), Event::End(TagEnd::CodeBlock)) => {
                 let (lang, body) = code.take().unwrap_or_default();
+                if lang == "mermaid" && let Some(diagram) = flowchart::render(&body) {
+                    events.push(Event::Html(diagram.into()));
+                    continue;
+                }
                 let mut html = String::from("<pre><code");
                 if !lang.is_empty() {
                     let _ = write!(html, " class=\"language-{}\"", escape(&lang));
@@ -146,29 +157,35 @@ fn render_math(latex: &str, block: bool) -> String {
     const MAX_FORMULA_BYTES: usize = 16 * 1024;
     let latex = latex.trim();
     let boxed = boxed_body(latex);
-    let mut math = String::new();
-    let failed = Cell::new(false);
-    if !latex.is_empty() && latex.len() <= MAX_FORMULA_BYTES {
-        let storage = Storage::new();
-        let parsed = pulldown_latex::Parser::new(boxed.unwrap_or(latex), &storage).inspect(|event| {
-            if event.is_err() {
-                failed.set(true);
-            }
-        });
-        let config = RenderConfig {
-            display_mode: if block { DisplayMode::Block } else { DisplayMode::Inline },
-            ..RenderConfig::default()
-        };
-        if pulldown_latex::push_mathml(&mut math, parsed, config).is_err() || failed.get() {
-            math.clear();
-        }
-    }
-    if math.is_empty() {
-        math = format!("<code class=\"math-fallback\">{}</code>", escape(latex));
-    } else if boxed.is_some() {
-        math = format!("<span class=\"math-box\">{math}</span>");
-    }
+    let math = if latex.is_empty() || latex.len() > MAX_FORMULA_BYTES {
+        None
+    } else {
+        // Keep the rest of the article visible if a formula trips the TeX renderer.
+        std::panic::catch_unwind(|| formula_mathml(boxed.unwrap_or(latex), block)).unwrap_or(None)
+    };
+    let math = match math {
+        Some(math) if boxed.is_some() => format!("<span class=\"math-box\">{math}</span>"),
+        Some(math) => math,
+        None => format!("<code class=\"math-fallback\">{}</code>", escape(latex)),
+    };
     if block { format!("<span class=\"math-display\">{math}</span>") } else { math }
+}
+
+fn formula_mathml(latex: &str, block: bool) -> Option<String> {
+    let storage = Storage::new();
+    let failed = Cell::new(false);
+    let parsed = pulldown_latex::Parser::new(latex, &storage).inspect(|event| {
+        if event.is_err() {
+            failed.set(true);
+        }
+    });
+    let config = RenderConfig {
+        display_mode: if block { DisplayMode::Block } else { DisplayMode::Inline },
+        ..RenderConfig::default()
+    };
+    let mut math = String::new();
+    pulldown_latex::push_mathml(&mut math, parsed, config).ok()?;
+    (!failed.get()).then_some(math)
 }
 
 /// Display a box around an entire formula without relying on MathML enclosure support.
@@ -571,5 +588,19 @@ mod tests {
         assert!(html.contains("<th>Term</th>"));
         assert!(html.contains("<td>Rate of change</td>"));
         assert!(html.contains("<td>Gradient</td>"));
+    }
+
+    #[test]
+    fn renders_offline_flowcharts_and_preserves_unsupported_diagrams() {
+        let html = page(
+            "```mermaid\nflowchart LR\nA[A & B] --> C[Reader]\nA --> D[Search]\n```\n",
+        );
+        assert!(html.contains("<div class=\"flowchart\"><svg"));
+        assert!(html.contains(">A &amp; B</text>"));
+        assert_eq!(html.matches("class=\"flow-arrow\"").count(), 2);
+
+        let unsupported = page("```mermaid\nflowchart LR\nA --> B --> A\n```\n");
+        assert!(unsupported.contains("<code class=\"language-mermaid\">"));
+        assert!(!unsupported.contains("<svg"));
     }
 }
