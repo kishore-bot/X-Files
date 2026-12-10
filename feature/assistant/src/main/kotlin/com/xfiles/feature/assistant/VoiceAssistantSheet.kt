@@ -72,6 +72,7 @@ import com.xfiles.design.EzOptionMenu
 import com.xfiles.design.EzTextButton
 import com.xfiles.design.FilyMascot
 import com.xfiles.design.FilyMascotState
+import com.xfiles.feedback.FeedbackResult
 import com.xfiles.fily.FilySession
 import com.xfiles.fily.SpeechLanguageSupport
 import kotlinx.coroutines.delay
@@ -93,6 +94,8 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
     // Between a reply arriving and the voice starting, so the mic doesn't open and hear Fily itself.
     var replyPending by remember { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    // The report about the reply on screen; a new reply closes it.
+    var reporting by remember(ui.reply) { mutableStateOf(false) }
     var micDenied by rememberSaveable { mutableStateOf(false) }
     var permissionPending by rememberSaveable { mutableStateOf(false) }
     var hasMic by remember {
@@ -165,8 +168,8 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
 
     // Continuous listening: the recognizer ends on silence or a timeout; Fily opens the mic again by
     // itself after each turn, and pauses after MAX_QUIET_RESTARTS silent sessions.
-    LaunchedEffect(recognition, ui.working, speaking, replyPending, wantsToListen, enabled, packBusy, hasMic, settingsOpen) {
-        if (!enabled || !hasMic || settingsOpen || !wantsToListen || packBusy) return@LaunchedEffect
+    LaunchedEffect(recognition, ui.working, speaking, replyPending, wantsToListen, enabled, packBusy, hasMic, settingsOpen, reporting) {
+        if (!enabled || !hasMic || settingsOpen || reporting || !wantsToListen || packBusy) return@LaunchedEffect
         if (ui.working || replyPending || speaking == TtsState.Speaking) return@LaunchedEffect
         if (recognition == SpeechState.Listening || recognition == SpeechState.NeedsLanguage) return@LaunchedEffect
         delay(RESTART_DELAY_MS)
@@ -236,7 +239,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
         speaking == TtsState.Error -> "Offline speech playback unavailable" to Color(0xFFE5484D)
         speaking == TtsState.Speaking -> "Speaking" to Color(0xFF8E4EC6)
         recognition == SpeechState.Listening -> "Listening · speak now" to Color(0xFF30A46C)
-        wantsToListen -> "Starting…" to Color(0xFFF5A524)
+        wantsToListen && !reporting -> "Starting…" to Color(0xFFF5A524)
         else -> "Listening paused" to EzColors.TextSecondary
     }
 
@@ -247,7 +250,13 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
     )
 
     Dialog(
-        onDismissRequest = { if (settingsOpen) settingsOpen = false else close() },
+        onDismissRequest = {
+            when {
+                settingsOpen -> settingsOpen = false
+                reporting -> reporting = false
+                else -> close()
+            }
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
         // A dock, not a modal: nothing is dimmed and touches above it reach the reader or the list,
@@ -309,6 +318,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
                 )
                 IconButton(onClick = {
                     if (!settingsOpen) recognizer.cancel()
+                    reporting = false
                     settingsOpen = !settingsOpen
                 }) {
                     Icon(
@@ -380,6 +390,26 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
                             )
                         }
                     }
+                    if (ui.reply != null && !ui.working && notice == null && viewModel.canReportReplies) {
+                        val reported = ui.reportResult == FeedbackResult.Sent || ui.reportResult == FeedbackResult.Queued
+                        if (reporting) {
+                            ReportReply(
+                                sending = ui.reportSending,
+                                result = ui.reportResult,
+                                onSend = viewModel::reportReply,
+                                onClose = { reporting = false },
+                            )
+                        } else if (!reported) {
+                            EzTextButton("Report this reply", {
+                                // Quiet while the report is open, so a new request can't replace the reply.
+                                recognizer.cancel()
+                                speaker.stop()
+                                replyPending = false
+                                partial = ""
+                                reporting = true
+                            }, color = EzColors.TextSecondary)
+                        }
+                    }
                     val downloading = pack as? SpeechPack.Downloading
                     when {
                         downloading != null -> {
@@ -400,7 +430,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
                 }
             }
             // Fily itself, at the bottom: tap to talk, pause or interrupt.
-            if (enabled && !settingsOpen) {
+            if (enabled && !settingsOpen && !reporting) {
                 Column(
                     Modifier.fillMaxWidth().padding(end = 12.dp, top = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

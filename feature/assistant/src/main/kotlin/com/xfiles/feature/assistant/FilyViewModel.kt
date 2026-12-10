@@ -9,6 +9,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.xfiles.documentengine.FilyGeneration
 import com.xfiles.documentengine.FilyInference
+import com.xfiles.feedback.FeedbackResult
+import com.xfiles.feedback.FeedbackSender
+import com.xfiles.feedback.ReplyProblem
+import com.xfiles.feedback.ReplyWords
+import com.xfiles.feedback.replyReport
 import com.xfiles.fily.AssistantAccess
 import com.xfiles.fily.AssistantModel
 import com.xfiles.fily.FilyDocuments
@@ -43,6 +48,7 @@ class FilyViewModel @Inject internal constructor(
     /** The process-wide policy, shared with the About switches and the Android AppFunctions. */
     val access: AssistantAccess,
     private val preferences: FilyPreferences,
+    private val feedback: FeedbackSender,
 ) : AndroidViewModel(application) {
     val install = downloads.state(AssistantModel.Fily)
     private val mutableUi = MutableStateFlow(FilyUiState())
@@ -162,6 +168,24 @@ class FilyViewModel @Inject internal constructor(
         }
     }
 
+    /** False in builds without the reporting service. */
+    val canReportReplies: Boolean get() = feedback.available
+
+    /** Reports the reply on screen. [includeWords] adds the request and the reply, which can quote a document. */
+    fun reportReply(problem: ReplyProblem, includeWords: Boolean) {
+        val current = mutableUi.value
+        val reply = current.reply ?: return
+        if (current.reportSending) return
+        val words = if (includeWords) ReplyWords(current.request.orEmpty(), reply) else null
+        val sending = current.copy(reportSending = true, reportResult = null)
+        mutableUi.value = sending
+        viewModelScope.launch {
+            val result = feedback.send(replyReport(problem, AssistantModel.Fily.files.single().name, words))
+            // Skipped when Fily was closed meanwhile: the report still goes out, with nothing left to show it on.
+            mutableUi.compareAndSet(sending, sending.copy(reportSending = false, reportResult = result))
+        }
+    }
+
     fun stop() {
         request?.cancel()
         inference.cancel()
@@ -218,4 +242,7 @@ data class FilyUiState(
     /** What Fily is doing while [working] ("Reading Falcon meeting notes…"); null before the first step. */
     val progress: String? = null,
     val error: String? = null,
+    /** The report about [reply]: being sent, then how it went. */
+    val reportSending: Boolean = false,
+    val reportResult: FeedbackResult? = null,
 )
