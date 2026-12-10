@@ -28,6 +28,10 @@ object CodeFolding {
     private val tripleQuotes = setOf("py", "pyw", "pyi", "kt", "kts", "scala", "swift", "java", "dart", "gradle", "groovy", "jl", "toml")
     private val backtickStrings = setOf("js", "mjs", "cjs", "ts", "tsx", "jsx", "go", "vue", "svelte")
     private val importLine = Regex("""^(import\s|from\s+\S+\s+import\s|#include\s*[<"]|#import\s|using\s+[\w.]+\s*;|use\s+[\w:{}, *]+;?|package\s+[\w.]+;?$|require(_once)?\b|const\s+\w+\s*=\s*require\()""")
+    private val shellLanguages = setOf("sh", "bash", "zsh")
+    private val shellLoop = Regex("""^(?:for|while|until|select)[ \t]+""")
+    private val inlineShellLoop = Regex(""";\s*do\b.*;\s*done\b""")
+    private val shellLoopEnd = Regex("""^done\s*;?\s*(?:#.*)?$""")
 
     fun regions(lines: List<String>, extension: String?): List<CodeFold> {
         val ext = extension?.lowercase().orEmpty()
@@ -35,6 +39,7 @@ object CodeFolding {
         val indent = ext in indentLanguages
         scan(lines, ext, folds, braces = !indent)
         if (indent) indentBlocks(lines, ext, folds)
+        if (ext in shellLanguages) shellLoops(lines, folds)
         importGroups(lines, folds)
         // One fold per start line: the outermost.
         return folds.groupBy { it.start }.map { (_, same) -> same.maxBy { it.end } }.sortedBy { it.start }
@@ -144,6 +149,21 @@ object CodeFolding {
             }
             // A closing bracket at the header's own level ends a multi-line literal: keep it visible.
             if (end > i) folds += CodeFold(i, end, end, FoldKind.Block)
+        }
+    }
+
+    /** Shell loops with their closing `done` on its own line. */
+    private fun shellLoops(lines: List<String>, folds: MutableList<CodeFold>) {
+        val starts = mutableListOf<Int>()
+        lines.forEachIndexed { line, source ->
+            val header = source.trimStart()
+            when {
+                shellLoopEnd.matches(header) -> starts.removeLastOrNull()?.let { start ->
+                    folds += CodeFold(start, line, line, FoldKind.Block)
+                }
+                shellLoop.containsMatchIn(header) && !inlineShellLoop.containsMatchIn(header) -> starts.add(line)
+                else -> Unit
+            }
         }
     }
 
