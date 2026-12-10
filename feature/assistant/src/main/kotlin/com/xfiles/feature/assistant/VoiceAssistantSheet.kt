@@ -252,11 +252,13 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
     ) {
         // A dock, not a modal: nothing is dimmed and touches above it reach the reader or the list,
         // so the page stays usable while Fily listens, thinks or speaks. Back and the close button dismiss it.
+        // The screen stays on while the dock is open: a reply can take several seconds, and the phone
+        // locking would cut off the microphone and the voice. Closing the dock gives the timeout back.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             window?.run {
                 clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+                addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 setGravity(Gravity.BOTTOM)
                 setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
