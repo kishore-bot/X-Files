@@ -490,7 +490,8 @@ class MainActivity : ComponentActivity() {
                 tidy = actions,
             ).apply {
                 listedFiles = {
-                    if (navigator.top == Route.Library) listed().map { ListedFile(it.uri.toString(), it.name) }
+                    // The reader keeps the library's list behind it: "open the next file".
+                    if (navigator.top == Route.Library || navigator.top == Route.Reader) listed().map { ListedFile(it.uri.toString(), it.name) }
                     else emptyList()
                 }
                 appState = {

@@ -58,4 +58,21 @@ class VoiceCommandsTest {
         )
         assertEquals("I opened this file.", withoutAliases("I opened doc_3."))
     }
+
+    @Test
+    fun nextAndPreviousFile() {
+        assertEquals(1, QuickCommands.neighborFile("open next file"))
+        assertEquals(1, QuickCommands.neighborFile("Open the next one, please"))
+        assertEquals(1, QuickCommands.neighborFile("open next 5")) // heard on the phone for "open next file"
+        assertEquals(-1, QuickCommands.neighborFile("go to the previous document"))
+        assertEquals(-1, QuickCommands.neighborFile("previous file"))
+        assertNull(QuickCommands.neighborFile("next page"))
+        assertNull(QuickCommands.neighborFile("open the last file"))
+        assertNull(QuickCommands.neighborFile("open the next invoice from Priya"))
+        // Not a scroll in the reader, so it reaches neighborFile.
+        val scrolling = listOf("scroll_down", "scroll_up", "scroll_top", "scroll_bottom")
+        assertNull(QuickCommands.parse("go to the next file", scrolling))
+        assertNull(QuickCommands.parse("take me to the previous document", scrolling))
+        assertEquals(1, QuickCommands.neighborFile("go to the next file"))
+    }
 }
