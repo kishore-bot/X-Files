@@ -12,7 +12,7 @@ internal data class FilyFact(val value: String, val sentence: String, val page: 
 internal data class KeyPoint(val text: String, val page: Int?)
 
 /**
- * The answer engine around the small model. A 350M model is good at wording and weak at finding a date in
+ * The answer engine around the small model. A small model is good at wording and weak at finding a date in
  * a page of text, so the finding is done here, deterministically: the question's kind is classified, the
  * passages' sentences are ranked against it, and dates, amounts or contacts are pulled out with patterns.
  * Summaries are extractive (TextRank-style centrality over sentences), so they only say what the file says.

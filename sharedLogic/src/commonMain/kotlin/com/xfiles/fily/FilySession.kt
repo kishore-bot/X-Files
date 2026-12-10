@@ -149,7 +149,7 @@ class FilySession(
         var requestedEvidence = false
         val open = screen.selectedDocumentId
         // Fixed recipes first: the app finds dates, amounts, contacts and key points itself, which a
-        // 350M model does unreliably, and answers at once. Anything else goes to the model below.
+        // small model does unreliably, and answers at once. Anything else goes to the model below.
         val kind = FilyAnswers.kind(request)
         if (access.contentAccess.value) {
             if (open != null && ToolSelector.readsOpenFile(request, screen)) {
