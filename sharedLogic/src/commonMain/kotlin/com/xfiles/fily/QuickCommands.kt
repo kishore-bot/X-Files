@@ -77,6 +77,8 @@ object QuickCommands {
         val words = text.split(' ').filter(String::isNotEmpty)
         if (words.isEmpty() || words.size > 9 || !scrollVerb.containsMatchIn(text)) return null
         if (Regex("""\b(why|how|what|can't|cannot|not|don't|dont)\b""").containsMatchIn(text)) return null
+        // "go to the next file" is another file (neighborFile), not a scroll.
+        if (Regex("""\b(next|previous|prev|preceding) (file|document|doc|pdf|five|fine)\b""").containsMatchIn(text)) return null
         val toEnd = Regex("""\b(bottom|end|last line|all the way down)\b""").containsMatchIn(text)
         val toStart = Regex("""\b(top|start|beginning|all the way up)\b""").containsMatchIn(text)
         val up = Regex("""\b(up|upward|upwards|back up|higher|previous)\b""").containsMatchIn(text)
@@ -104,6 +106,20 @@ object QuickCommands {
         """^(open|show|show me|play|read) (up )?(the )?(?:(\w+) )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|top|\d+(?:st|nd|rd|th)|number (\w+))\b(.*)$""",
     )
     private val listWords = Regex("""\b(file|files|one|document|doc|item|screen|list|result|pdf)\b""")
+    private val neighborRequest = Regex(
+        """^(?:(?:open|show|show me|go to|switch to|move to|take me to) )?(?:the )?(next|previous|prev|preceding) (?:file|document|doc|one|pdf|item|five|fine|5)$""",
+    )
+
+    /**
+     * "open the next file", "previous document", "next one" while a file is open: +1 or -1 to step
+     * through the library list it was opened from, or null. The recognizer often hears "file" as
+     * "five" or "fine". "next page" and "last file" are not neighbors.
+     */
+    fun neighborFile(request: String): Int? {
+        val text = request.lowercase().replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex(" +"), " ").trim().replace(filler, "").trim()
+        val which = neighborRequest.find(text)?.groupValues?.get(1) ?: return null
+        return if (which == "next") 1 else -1
+    }
 
     /**
      * "open the first file on screen", "open the second one", "open number 3", "open the last

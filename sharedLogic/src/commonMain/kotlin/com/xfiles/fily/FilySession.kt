@@ -53,7 +53,10 @@ class FilySession(
     var appState: (() -> FilyAppState)? = null
     private var lastAction: FilyActionReceipt? = null
 
-    /** The files listed on the library screen, top first, set by the UI: for "open the second file". */
+    /**
+     * The files listed on the library screen, top first, set by the UI: for "open the second file". It is
+     * still the library's list while a file is open from it, for "open the next file".
+     */
     var listedFiles: () -> List<ListedFile> = { emptyList() }
 
     /** Leaves the open file as the back button does (unsaved-changes prompt included); set by the UI. */
@@ -126,6 +129,17 @@ class FilySession(
         offered = emptyList()
         if (justOffered.isNotEmpty()) {
             (QuickCommands.listPosition(request) ?: QuickCommands.choicePosition(request))?.let { return openListed(request, justOffered, it) }
+        }
+        // "open the next file" in the reader: the neighbor in the library list the file was opened from.
+        val current = screen.selectedDocumentId
+        if (current != null) QuickCommands.neighborFile(request)?.let { step ->
+            val listed = listedFiles()
+            val here = listed.indexOfFirst { tools.alias(it.documentId) == current }
+            if (here == -1) return "I can't tell which list this file came from. Go back and pick the next one."
+            val target = here + step
+            if (target !in listed.indices) return if (step > 0) "This is the last file in the list." else "This is the first file in the list."
+            log("Built-in: neighbor $step")
+            return openListed(request, listed, target)
         }
         if (screen.selectedDocumentId == null) QuickCommands.listPosition(request)?.let { position ->
             val listed = listedFiles()
