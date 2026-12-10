@@ -21,14 +21,25 @@ ROOT = Path(__file__).resolve().parent
 TODAY = "2026-12-09"
 
 
+OPEN_NAMES = {"pdf": "Rental_Agreement_2026.pdf", "text": "notes.txt", "sheet": "Budget.xlsx", "sheets": "Budget.xlsx",
+              "photo": "IMG_20261203_101522.jpg", "media": "birthday_video.mp4"}
+# What the library lists when a case doesn't say: files no probe request names.
+LISTED = [["doc_6", "Lab_Report_Dec.pdf"], ["doc_7", "Expenses_2026.xlsx"], ["doc_8", "Team_Offsite.pptx"], ["doc_9", "beach.png"]]
+
+
 def case_prompt(case):
     viewer = case.get("viewer")
     open_id = "doc_1" if viewer else None
     capabilities = app.VIEWERS[viewer] if viewer else []
+    if app.STATE_KEYS and "openFileName" in app.STATE_KEYS:
+        context = {"open_name": case.get("open_name", OPEN_NAMES[viewer])} if viewer else \
+            {"section": case.get("section", "all"), "listed": [tuple(x) for x in case.get("listed", LISTED)]}
+    else:
+        context = {}
     state = app.app_state(TODAY, "Reader" if viewer else "Library", open_id=open_id,
                           page=3 if viewer == "pdf" else None, page_count=12 if viewer == "pdf" else None,
                           capabilities=capabilities, sheet="Sheet1" if viewer in ("sheet", "sheets") else None,
-                          selected=case.get("selected", ()))
+                          selected=case.get("selected", ()), **context)
     tools = app.select(case["say"], open_id, capabilities)
     turns = [("user", "APP_STATE=" + app.dumps(state)), ("user", case["say"])] + [tuple(t) for t in case.get("then", [])]
     return tools, app.render(app.system(tools), turns), app.grammar(tools)

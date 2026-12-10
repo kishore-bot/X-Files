@@ -8,10 +8,10 @@ Fily finds authorized files, answers questions with citations when text is avail
 
 | Platform | Inference and speech |
 | --- | --- |
-| Android | The app uses an LFM2.5-350M fine-tune through llama.cpp, hosted in a Rust worker. Install the approved GGUF from Fily settings by download or local import. The one-time download is optional. Voice input requires an on-device recognizer on Android 12 or later, and spoken replies require an installed offline TTS voice. |
+| Android | The app uses an LFM2-700M fine-tune through llama.cpp, hosted in a Rust worker. Install the approved GGUF from Fily settings by download or local import. The one-time download is optional. Voice input requires an on-device recognizer on Android 12 or later, and spoken replies require an installed offline TTS voice. |
 | iOS and iPadOS | Local generation uses Apple Foundation Models on eligible devices with iOS 26 or later and the model available. When generation is unavailable, matching excerpts and deterministic actions remain available. Dictation requires on-device speech recognition and microphone permission. |
 
-Android checks the installed model against the approved file metadata. The model asset is `Fily-EzFiles-350M-Q8_0.gguf`. The asset name uses the original project name. The [model manifest](sharedLogic/src/commonMain/kotlin/com/xfiles/fily/ModelDownloads.kt) defines its size and SHA-256. [Model release](https://github.com/kishore-bot/X-Files/releases/tag/models-v3)
+Android checks the installed model against the approved file metadata. The model asset is `Fily-EzFiles-700M-Q8_0.gguf`. The asset name uses the original project name. The [model manifest](sharedLogic/src/commonMain/kotlin/com/xfiles/fily/ModelDownloads.kt) defines its size and SHA-256. [Model release](https://github.com/kishore-bot/X-Files/releases/tag/models-v4)
 
 ## Retrieval and app state
 

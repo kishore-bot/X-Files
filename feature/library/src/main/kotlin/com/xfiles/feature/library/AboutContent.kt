@@ -69,6 +69,6 @@ val Licences: List<Licence> = listOf(
     Licence("flate2, miniz_oxide and crc32fast", "MIT or Apache License 2.0"),
     Licence("RustCrypto aes, cbc, sha1, sha2, md-5 and rc4; getrandom, zeroize, serde_json and libc", "MIT or Apache License 2.0"),
     Licence("llama.cpp and ggml, through the llama-cpp-2 crate (on-device Fily engine)", "MIT License; llama-cpp-2 is MIT or Apache License 2.0"),
-    Licence("Fily model, fine-tuned from Liquid AI LFM2.5-350M", "LFM Open License 1.0"),
+    Licence("Fily model, fine-tuned from Liquid AI LFM2-700M", "LFM Open License 1.0"),
     Licence("Cloud Firestore (configured Android builds)", "Apache License 2.0; Firebase service terms apply"),
 )

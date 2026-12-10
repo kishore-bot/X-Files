@@ -13,6 +13,9 @@ class ReadsOpenFileTest {
         assertTrue(ToolSelector.readsOpenFile("Summarise this", open))
         assertTrue(ToolSelector.readsOpenFile("When is the meeting?", open))
         assertTrue(ToolSelector.readsOpenFile("is Lena coming", open))
+        // "which" and "where" are search words, but not with a file open and nothing pointing elsewhere.
+        assertTrue(ToolSelector.readsOpenFile("which city", open))
+        assertTrue(ToolSelector.readsOpenFile("where is the signature", open))
     }
 
     @Test

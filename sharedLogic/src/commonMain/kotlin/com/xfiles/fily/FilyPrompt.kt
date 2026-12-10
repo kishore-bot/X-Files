@@ -24,6 +24,10 @@ data class FilyScreen(
     val selectedFileIds: List<String> = emptyList(),
     val lastAction: FilyActionReceipt? = null,
     val pdfSaveStatus: PdfSaveStatus? = null,
+    val openFileName: String? = null,
+    val section: String? = null,
+    /** Files listed on screen, top first, by assistant ID. */
+    val listed: List<ListedFile> = emptyList(),
 )
 
 data class FilyActionReceipt(val action: String, val status: String)
@@ -82,14 +86,24 @@ object FilyPrompt {
                 put("spreadsheet", "Read sheet values. Save XLSX edits as a new copy. Formulas use cached values.")
                 put("actions", "Use the offered tools and current reader operations. PDF preparation opens a review screen. A save requires app confirmation.")
             })
-            val ids = (listOfNotNull(screen.selectedDocumentId) + screen.selectedFileIds).distinct()
+            val ids = (listOfNotNull(screen.selectedDocumentId) + screen.selectedFileIds + screen.listed.map { it.documentId }).distinct()
             if (ids.isNotEmpty()) put("authorizedIds", JsonArray(ids.map(::JsonPrimitive)))
             screen.selectedDocumentId?.let { put("selectedDocumentId", it) }
+            screen.openFileName?.let { put("openFileName", it) }
             screen.route?.let { put("screen", it) }
+            screen.section?.let { put("section", it) }
             screen.page?.let { put("page", it) }
             screen.sheet?.let { put("sheet", it) }
             screen.cell?.let { put("cell", it) }
             if (screen.selectedFileIds.isNotEmpty()) put("selectedFileIds", JsonArray(screen.selectedFileIds.map(::JsonPrimitive)))
+            if (screen.listed.isNotEmpty()) {
+                put("listed", JsonArray(screen.listed.map { file ->
+                    buildJsonObject {
+                        put("id", file.documentId)
+                        put("name", file.name)
+                    }
+                }))
+            }
             screen.lastAction?.let { receipt ->
                 put("lastAction", buildJsonObject {
                     put("action", receipt.action)

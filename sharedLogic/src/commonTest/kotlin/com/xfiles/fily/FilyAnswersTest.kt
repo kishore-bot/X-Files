@@ -23,6 +23,10 @@ class FilyAnswersTest {
         assertEquals(AnswerKind.Summary, FilyAnswers.kind("Summarise this"))
         assertEquals(AnswerKind.Summary, FilyAnswers.kind("explain the refund policy"))
         assertEquals(AnswerKind.Summary, FilyAnswers.kind("what is this about"))
+        // "this file" once slipped past to the model, which can invent the figures it summarises.
+        assertEquals(AnswerKind.Summary, FilyAnswers.kind("Right, what is this file about"))
+        assertEquals(AnswerKind.Summary, FilyAnswers.kind("what does this document say"))
+        assertEquals(AnswerKind.Summary, FilyAnswers.kind("what's that pdf about"))
         assertEquals(AnswerKind.Other, FilyAnswers.kind("who is sending the budget"))
     }
 
@@ -38,6 +42,17 @@ class FilyAnswersTest {
         val fact = assertNotNull(FilyAnswers.fact(AnswerKind.HowMuch, "how much is the total cost", notes))
         assertEquals("₹45,000", fact.value)
         assertEquals(2, fact.page)
+    }
+
+    @Test
+    fun readsTheLabelledTotalNotAnHoursColumn() {
+        // A service invoice as the phone read it: "1 Hrs 457.00" is a labour line, not "Rs 457.00".
+        val invoice = listOf(FilyPassage("998729 0 Paid 457.00 1 Hrs 457.00 100.00 457.00 0.00 Total 4825.09 Remarks for Sublet Job", 2))
+        assertEquals("4825.09", FilyAnswers.fact(AnswerKind.HowMuch, "okay the total amount in this PDF", invoice)?.value)
+        val bill = listOf(FilyPassage("Subtotal 900 Tax 162 Total 1062", 1))
+        assertEquals("1062", FilyAnswers.fact(AnswerKind.HowMuch, "what is the total", bill)?.value)
+        val due = listOf(FilyPassage("The total due is INR 38,300, by 10 September 2026.", 1))
+        assertEquals("INR 38,300", FilyAnswers.fact(AnswerKind.HowMuch, "what is the total", due)?.value)
     }
 
     @Test

@@ -501,6 +501,8 @@ class MainActivity : ComponentActivity() {
                         openDocumentId = file?.uri?.toString(),
                         selectedFileIds = if (route == Route.Library) selected().map { it.uri.toString() } else emptyList(),
                         pdfSaveStatus = filyPdfSaveStatus(route),
+                        openFileName = file?.name,
+                        section = if (route == Route.Library) library.category.value.name.lowercase() else null,
                     )
                 }
                 closeDocument = {

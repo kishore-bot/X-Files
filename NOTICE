@@ -11,9 +11,9 @@ It includes or downloads the following third-party components, each under its ow
   Public License v2.1 or later. Only the LGPL configuration is used; see https://ffmpeg.org/legal.html.
 - Caladea font (feature/reader/src/main/res/font), licensed under the SIL Open Font License 1.1;
   see feature/reader/src/main/assets/doc-fonts/Caladea-OFL.txt.
-- The Fily assistant model is a fine-tune of LiquidAI LFM2.5-350M. It is not in this repository:
+- The Fily assistant model is a fine-tune of LiquidAI LFM2-700M. It is not in this repository:
   the app downloads it on request from a release asset. The model is governed by Liquid AI's model
-  licence (https://huggingface.co/LiquidAI/LFM2.5-350M), not by the Apache License.
+  licence (https://huggingface.co/LiquidAI/LFM2-700M), not by the Apache License.
 - Other libraries are fetched by Gradle and Cargo under their own licences (mostly Apache-2.0 and MIT).
 
 iOS compatibility playback uses MPVKit v0.1.0
