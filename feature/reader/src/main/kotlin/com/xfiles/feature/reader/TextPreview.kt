@@ -27,6 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
@@ -96,22 +99,7 @@ internal fun TextPreview(
                     val styled = remember(content, section, matches, selected, palette) {
                         buildAnnotatedString {
                             append(content.substring(section.first, section.last + 1))
-                            val start = matches.binarySearch { it.last.compareTo(section.first) }
-                            val first = if (start >= 0) start else -start - 1
-                            for (index in first until matches.size) {
-                                val match = matches[index]
-                                if (match.first > section.last) break
-                                val from = maxOf(section.first, match.first) - section.first
-                                val to = minOf(section.last, match.last) - section.first + 1
-                                val active = match == selected
-                                addStyle(
-                                    SpanStyle(
-                                        background = if (active) palette.currentMatch else palette.match,
-                                        color = if (active || !palette.dark) palette.matchText else palette.text,
-                                    ),
-                                    from, to,
-                                )
-                            }
+                            highlightTextMatches(section, matches, selected, palette)
                         }
                     }
                     Text(styled, modifier = measure, style = bodyStyle, color = palette.text)
@@ -130,11 +118,16 @@ internal fun TextFindBar(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onClose: () -> Unit,
+    autoFocus: Boolean = false,
 ) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) focus.requestFocus()
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             state = search,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).focusRequester(focus),
             lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text("Find in file") },
             trailingIcon = { if (result != null) Text(result, Modifier.padding(horizontal = 8.dp)) },
@@ -145,9 +138,9 @@ internal fun TextFindBar(
     }
 }
 
-private const val MAX_HITS = 5_000
+internal const val MAX_HITS = 5_000
 
-private fun textMatches(content: String, query: String): List<IntRange> {
+internal fun textMatches(content: String, query: String): List<IntRange> {
     if (query.isBlank()) return emptyList()
     return buildList {
         var start = 0
@@ -157,6 +150,30 @@ private fun textMatches(content: String, query: String): List<IntRange> {
             start = offset + query.length
             add(offset until start)
         }
+    }
+}
+
+internal fun AnnotatedString.Builder.highlightTextMatches(
+    section: IntRange,
+    matches: List<IntRange>,
+    selected: IntRange?,
+    palette: ReaderColors,
+) {
+    if (section.isEmpty()) return
+    val start = matches.binarySearch { it.last.compareTo(section.first) }
+    val first = if (start >= 0) start else -start - 1
+    for (index in first until matches.size) {
+        val match = matches[index]
+        if (match.first > section.last) break
+        val active = match == selected
+        addStyle(
+            SpanStyle(
+                background = if (active) palette.currentMatch else palette.match,
+                color = if (active || !palette.dark) palette.matchText else palette.text,
+            ),
+            maxOf(section.first, match.first) - section.first,
+            minOf(section.last, match.last) - section.first + 1,
+        )
     }
 }
 

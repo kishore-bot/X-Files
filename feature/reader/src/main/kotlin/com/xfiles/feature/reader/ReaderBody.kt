@@ -177,6 +177,10 @@ private fun ReaderPreview(
     when (val preview = state.preview) {
         is FilePreview.Text -> {
             val plain = ui.showSearch || ui.showSource
+            val svg = isSvgName(state.file.name)
+            val code = if (svg) ui.showSource else !ui.showSource && isSourceCode(state.file.name)
+            val openSearch = { onEvent(ReaderUiEvent.SetSearch(true)) }
+            val closeSearch = { onEvent(ReaderUiEvent.SetSearch(false)) }
             val json = remember(preview) {
                 if (state.file.name.endsWith(".json", ignoreCase = true)) parseJsonOrNull(preview.content) else null
             }
@@ -186,15 +190,22 @@ private fun ReaderPreview(
                     fileName = state.file.name,
                     uri = state.file.uri,
                     searching = ui.showSearch,
-                    onSearchClose = { onEvent(ReaderUiEvent.SetSearch(false)) },
+                    onSearchOpen = openSearch,
+                    onSearchClose = closeSearch,
                     onOpenSibling = onOpenArchiveEntry,
                 )
                 // SVG: the drawn picture by default, its highlighted markup under "Source".
-                isSvgName(state.file.name) && !ui.showSearch && !ui.showSource -> HtmlPreview(svgAsHtml(preview.content))
-                isSvgName(state.file.name) && !ui.showSearch -> CodePreview(preview.content, state.file.name)
+                svg && !plain -> HtmlPreview(svgAsHtml(preview.content))
                 !plain && json != null -> JsonTreePreview(json, preview.content)
-                !plain && isSourceCode(state.file.name) -> CodePreview(preview.content, state.file.name, preview.truncated)
-                else -> TextPreview(preview, ui.showSearch, onSearchClose = { onEvent(ReaderUiEvent.SetSearch(false)) })
+                code -> CodePreview(
+                    text = preview.content,
+                    fileName = state.file.name,
+                    truncated = preview.truncated,
+                    searching = ui.showSearch,
+                    onSearchOpen = openSearch,
+                    onSearchClose = closeSearch,
+                )
+                else -> TextPreview(preview, ui.showSearch, onSearchClose = closeSearch)
             }
         }
         is FilePreview.Html ->
@@ -276,6 +287,7 @@ private fun MarkdownPreview(
     fileName: String,
     uri: Uri,
     searching: Boolean,
+    onSearchOpen: () -> Unit,
     onSearchClose: () -> Unit,
     onOpenSibling: (Uri) -> Unit,
 ) {
@@ -290,8 +302,15 @@ private fun MarkdownPreview(
         }
         Box(Modifier.weight(1f)) {
             when {
-                source && searching -> TextPreview(preview, showSearch = true, onSearchClose = onSearchClose)
-                source -> CodePreview(preview.content, fileName, preview.truncated, language = "markdown")
+                source -> CodePreview(
+                    text = preview.content,
+                    fileName = fileName,
+                    truncated = preview.truncated,
+                    language = "markdown",
+                    searching = searching,
+                    onSearchOpen = onSearchOpen,
+                    onSearchClose = onSearchClose,
+                )
                 html != null -> HtmlPreview(
                     html, baseUri = uri, onOpenSibling = onOpenSibling, markdown = true,
                     truncated = preview.truncated, searching = searching, onSearchClose = onSearchClose,
