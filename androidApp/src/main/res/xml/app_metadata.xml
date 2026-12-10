@@ -2,8 +2,13 @@
 <!--
   App-level description for AppFunctions agents (the "Android MCP server" entry). Lead with the domain and the
   tasks; agents may read only the start. Referenced from the manifest as android.app.appfunctions.app_metadata.
-  The attribute form follows the AppFunctions guidance (appfn:instructions); the text is in strings.xml.
+
+  displayDescription is shown to people. Play Console rejects a bundle without it.
+  instructions is for the agent. It must be plain text: the library does not resolve a @string reference here.
+  description is the old name of instructions, which Play Console still checks. Keep the two the same.
 -->
-<app-metadata
+<AppFunctionAppMetadata
     xmlns:appfn="http://schemas.android.com/apk/res-auto"
-    appfn:instructions="@string/appfunctions_app_instructions" />
+    appfn:displayDescription="Find, open and summarize your documents, create text notes and scan pages to PDF."
+    appfn:instructions="Xfiles is a document reader and file manager that works on this phone. Find files by name or kind, list recent files, open a file for reading, summarize the start of a document when the user allows reading inside files, create a text note for review, or scan pages to PDF. Nothing is saved, shared or printed without the user's confirmation on screen."
+    appfn:description="Xfiles is a document reader and file manager that works on this phone. Find files by name or kind, list recent files, open a file for reading, summarize the start of a document when the user allows reading inside files, create a text note for review, or scan pages to PDF. Nothing is saved, shared or printed without the user's confirmation on screen." />
