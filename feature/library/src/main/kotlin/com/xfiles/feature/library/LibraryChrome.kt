@@ -99,6 +99,7 @@ import com.xfiles.design.FileTypeTile
 import com.xfiles.design.FilyButton
 import com.xfiles.design.GlassIconButton
 import com.xfiles.design.PrimaryActionButton
+import com.xfiles.design.XfilesWordmark
 import com.xfiles.design.glass
 import com.xfiles.design.glassCard
 import com.xfiles.design.rememberHaptics
@@ -123,13 +124,9 @@ internal fun Header(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            "Xfiles",
+        XfilesWordmark(
             style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
-            color = EzColors.Text,
             modifier = Modifier.weight(1f).semantics { heading() },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         if (onFolders != null) GlassIconButton(EzIcons.Folder, "Manage folders", onFolders)
         if (onVoice != null) FilyButton(onVoice)
