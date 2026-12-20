@@ -22,5 +22,6 @@ using namespace metal;
     result = mix(result, iris, smoothstep(0.81, 1.13, ridge));
     result = mix(result, blue, 0.62 * smoothstep(-0.006, 0.0, tail) * (1.0 - smoothstep(0.0, 0.09, tail)));
     float glint = 1.0 - smoothstep(0.0, 0.0025, min(abs(crest), min(abs(fold), abs(tail))));
-    return half4(mix(base, mix(result, float3(1.0), 0.62 * glint), intensity), 1.0) * color.a;
+    float3 rgb = mix(base, mix(result, float3(1.0), 0.62 * glint), intensity);
+    return half4(half3(rgb), 1.0h) * color.a;
 }
