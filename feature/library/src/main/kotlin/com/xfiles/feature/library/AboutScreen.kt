@@ -48,6 +48,7 @@ import com.xfiles.design.EzIcons
 import com.xfiles.design.EzListItem
 import com.xfiles.design.EzSectionHeader
 import com.xfiles.design.EzTopBar
+import com.xfiles.design.XfilesWordmark
 import com.xfiles.design.glassCard
 
 private const val SOURCE = "https://github.com/kishore-bot/X-Files"
@@ -91,7 +92,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 item("identity") {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Image(painterResource(com.xfiles.design.R.drawable.ic_xfiles_mark), null, Modifier.size(108.dp))
-                        Text("Xfiles", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = EzColors.Text)
+                        XfilesWordmark(MaterialTheme.typography.headlineMedium, Modifier.semantics { heading() })
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                             verticalArrangement = Arrangement.Center,

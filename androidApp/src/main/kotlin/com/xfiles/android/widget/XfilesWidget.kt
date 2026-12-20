@@ -42,6 +42,7 @@ import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import com.xfiles.android.R
 import com.xfiles.core.documents.FileEntry
 import com.xfiles.documents.DocumentKind
@@ -102,10 +103,9 @@ private fun WidgetBody(recents: List<FileEntry>) {
             .padding(12.dp),
     ) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Text(
-                text = context.getString(R.string.app_name),
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
-            )
+            // The wordmark: a blue X, then "files". Glance has no styled spans, so it is two texts.
+            Text(text = "X", style = TextStyle(color = ColorProvider(R.color.widget_wordmark_x), fontSize = 18.sp, fontWeight = FontWeight.Bold))
+            Text(text = "files", style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold))
             Spacer(GlanceModifier.defaultWeight())
             ActionButton(R.drawable.ic_widget_scan, context.getString(R.string.widget_scan), WidgetActions.button(context, WidgetActions.SCAN))
             Spacer(GlanceModifier.width(6.dp))
