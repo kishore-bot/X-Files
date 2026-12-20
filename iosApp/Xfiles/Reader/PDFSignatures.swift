@@ -40,6 +40,7 @@ struct PDFSignatures: View {
                     ProgressView("Reading signatures")
                 }
             }
+            .glassList()
             .navigationTitle("Digital signatures")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }

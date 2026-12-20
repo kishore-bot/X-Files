@@ -42,6 +42,10 @@ firebase-bom = "35.2.0"
 appfunctions = "1.0.0"
 
 [libraries]
+coroutines-tasks = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
+mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version = "17.3.0" }
+mlkit-translate = { module = "com.google.mlkit:translate", version = "17.0.3" }
+media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }

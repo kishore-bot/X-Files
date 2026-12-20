@@ -2,7 +2,8 @@ package com.xfiles.feature.reader
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.background
+import com.xfiles.design.mediaGlass
+import com.xfiles.design.EzShapes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -18,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,8 +41,9 @@ internal fun MediaTopBar(
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Row(
                 modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent)))
                     .windowInsetsPadding(insets)
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .mediaGlass(EzShapes.Pill)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

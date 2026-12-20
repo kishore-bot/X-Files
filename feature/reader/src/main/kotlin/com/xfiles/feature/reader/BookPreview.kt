@@ -77,7 +77,7 @@ internal fun BookPreview(document: StructuredDocument, onClose: () -> Unit = {},
     val nav = remember(key) { BookPageNav() }
     val onBlock: (Int) -> Unit = { block ->
         current = block
-        vm.savePosition(block)
+        vm.savePosition(key, block)
     }
     val jump: (Int) -> Unit = { block ->
         vm.dismissSheet()

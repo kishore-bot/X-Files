@@ -32,7 +32,7 @@ class EzPalette(
     val backgroundSecondary: Color,
     val text: Color,
     val textSecondary: Color,
-    /** Text actions and warnings: AA contrast on this theme's glass. */
+    /** Text actions on this theme's glass. */
     val accent: Color,
     /** The glass fill, top to bottom, at full strength; [glassAlpha] scales it. */
     val glassTop: Color,
@@ -71,64 +71,64 @@ internal fun EzPalette.glassAlpha(strength: Float): Float =
 
 val LightPalette = EzPalette(
     dark = false,
-    background = Color(0xFFFFF4F8),
-    backgroundSecondary = Color(0xFFF8E8F0),
-    text = Color(0xFF17121A),
-    textSecondary = Color(0xFF625B66),
-    accent = Color(0xFFB90020),
+    background = Color(0xFFEAF5FF),
+    backgroundSecondary = Color(0xFFDDEBFC),
+    text = Color(0xFF08152A),
+    textSecondary = Color(0xFF30435C),
+    accent = Color(0xFF004DBB),
     glassTop = Color(0xFFFFFFFF),
-    glassBottom = Color(0xFFFFEFF5),
-    glassAlphaMin = 0.12f,
+    glassBottom = Color(0xFFB9DCFF),
+    glassAlphaMin = 0.08f,
     glassAlphaMax = 1f,
     glassEdgeTop = Color.White.copy(alpha = 0.95f),
     glassEdgeBottom = Color.White.copy(alpha = 0.4f),
-    glassGlow = Color.White.copy(alpha = 0.5f),
-    glassShadow = Color(0xFFB4284F),
-    dialogSurface = Color(0xFFFFFBFD),
-    sheetSurface = Color(0xFFFFF7FA),
-    hairline = Color(0xFFEBDDE5),
-    selected = Color(0xFFFFD9DE),
-    fieldOutline = Color(0xFF8F7F89),
-    pageOutline = Color(0xFFDED6E0),
-    sliderTrack = Color(0xFFE2D5DD),
-    waveBase = listOf(Color(0xFFFFF8FB), Color(0xFFF9E6EF), Color(0xFFF5DCE9)),
-    waveGlowTop = Color(0x52FF305B),
-    waveGlowBottom = Color(0x6BFFA7C8),
-    ribbonTop = listOf(Color(0x80FF6A86), Color(0x33FFB3C6)),
-    ribbonBottom = listOf(Color(0x40FF8FAA), Color(0x66E60023)),
-    readerBase = listOf(Color(0xFFEEE3EF), Color(0xFFF4E9F3)),
-    readerGlow = Color(0x5CF7A4CA),
+    glassGlow = Color.White.copy(alpha = 0.35f),
+    glassShadow = Color(0xFF264E8E),
+    dialogSurface = Color(0xFFF7FBFF),
+    sheetSurface = Color(0xFFEBF5FF),
+    hairline = Color(0xFFC8DAED),
+    selected = Color(0xFFCCE6FF),
+    fieldOutline = Color(0xFF5E748F),
+    pageOutline = Color(0xFFBDD2EB),
+    sliderTrack = Color(0xFFB5C9E6),
+    waveBase = listOf(Color(0xFFF6FAFF), Color(0xFFCEE8FF), Color(0xFFE6DAFF)),
+    waveGlowTop = Color(0x993BAFFF),
+    waveGlowBottom = Color(0x8C50DAFF),
+    ribbonTop = listOf(Color(0xB565EEFF), Color(0xCF0088FB), Color(0xA64CDFFF)),
+    ribbonBottom = listOf(Color(0x9946DAFF), Color(0xA16285FA), Color(0xADD39AFF)),
+    readerBase = listOf(Color(0xFFE3F1FF), Color(0xFFF1EEFF)),
+    readerGlow = Color(0x5689CAFF),
 )
 
 val DarkPalette = EzPalette(
     dark = true,
-    background = Color(0xFF140A12),
-    backgroundSecondary = Color(0xFF22121D),
-    text = Color(0xFFF7ECF2),
-    textSecondary = Color(0xFFC6B5C0),
-    accent = Color(0xFFFF7088),
-    glassTop = Color(0xFF4A2A3D),
-    glassBottom = Color(0xFF261420),
-    glassAlphaMin = 0.4f,
+    background = Color(0xFF060E20),
+    backgroundSecondary = Color(0xFF101F38),
+    text = Color(0xFFF4F9FF),
+    textSecondary = Color(0xFFBDCEE6),
+    accent = Color(0xFF87C7FF),
+    glassTop = Color(0xFF27456C),
+    glassBottom = Color(0xFF0A1B35),
+    glassAlphaMin = 0.24f,
     glassAlphaMax = 0.98f,
-    glassEdgeTop = Color.White.copy(alpha = 0.26f),
-    glassEdgeBottom = Color.White.copy(alpha = 0.06f),
+    glassEdgeTop = Color.White.copy(alpha = 0.48f),
+    glassEdgeBottom = Color.White.copy(alpha = 0.17f),
     glassGlow = Color.White.copy(alpha = 0.09f),
     glassShadow = Color(0xFF000000),
-    dialogSurface = Color(0xFF2A1823),
-    sheetSurface = Color(0xFF24141E),
-    hairline = Color(0xFF3F2A36),
-    selected = Color(0xFF5C1A2E),
-    fieldOutline = Color(0xFF9C8794),
-    pageOutline = Color(0xFF3D2A36),
-    sliderTrack = Color(0xFF4A3542),
-    waveBase = listOf(Color(0xFF1C0D18), Color(0xFF150A13), Color(0xFF0F070D)),
-    waveGlowTop = Color(0x47E60023),
-    waveGlowBottom = Color(0x38A3144A),
-    ribbonTop = listOf(Color(0x70B3123A), Color(0x1A7A1030)),
-    ribbonBottom = listOf(Color(0x2E8A1838), Color(0x5CB0102E)),
-    readerBase = listOf(Color(0xFF120910), Color(0xFF1A0E17)),
-    readerGlow = Color(0x33A0204A),
+    dialogSurface = Color(0xFF102139),
+    sheetSurface = Color(0xFF0C1B31),
+    hairline = Color(0xFF304665),
+    selected = Color(0xFF164378),
+    fieldOutline = Color(0xFF889FBF),
+    pageOutline = Color(0xFF344969),
+    sliderTrack = Color(0xFF394E70),
+    waveBase = listOf(Color(0xFF0A1935), Color(0xFF050D1F), Color(0xFF101733)),
+    waveGlowTop = Color(0x661057D5),
+    waveGlowBottom = Color(0x44234796),
+    ribbonTop = listOf(Color(0x770453C4), Color(0xB9008BFF), Color(0x551E59C2)),
+    ribbonBottom = listOf(Color(0x790879BD), Color(0xA02454CE), Color(0x664937AF)),
+    readerBase = listOf(Color(0xFF071020), Color(0xFF111B30)),
+    readerGlow = Color(0x333E70C3),
 )
 
 val LocalEzPalette = staticCompositionLocalOf { LightPalette }
@@ -140,13 +140,14 @@ val LocalEzPalette = staticCompositionLocalOf { LightPalette }
  * page uses [EzPaper] instead, which never changes.
  */
 object EzColors {
-    val Primary = Color(0xFFE60023)
-    val PrimaryLight = Color(0xFFFF4564)
-    val PrimaryDark = Color(0xFFB90020)
+    val Primary = Color(0xFF0061E7)
+    val PrimaryLight = Color(0xFF3399FF)
+    val PrimaryDark = Color(0xFF004DBB)
 
-    /** Text and icons on the red gradient. */
+    /** Text and icons on the blue gradient. */
     val OnPrimary = Color.White
 
+    val Danger: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
     val Positive = Color(0xFF1E9E52)
 
     /** Controls drawn over a document or a photo (full-screen exit, slide counter): the same in both themes. */
@@ -160,8 +161,7 @@ object EzColors {
     val TextSecondary: Color @Composable @ReadOnlyComposable get() = LocalEzPalette.current.textSecondary
 
     /**
-     * Text actions and warnings on glass. The brand red is just under 4.5:1 on
-     * the pink backgrounds, so light uses a darker red and dark a lighter one.
+     * Text actions on glass.
      */
     val Accent: Color @Composable @ReadOnlyComposable get() = LocalEzPalette.current.accent
 
@@ -325,19 +325,19 @@ private fun EzPalette.colorScheme(): ColorScheme {
     val base = if (dark) {
         darkColorScheme(
             primaryContainer = selected,
-            onPrimaryContainer = Color(0xFFFFD9DE),
-            secondaryContainer = Color(0xFF3D2432),
+            onPrimaryContainer = Color(0xFFCCE6FF),
+            secondaryContainer = Color(0xFF183656),
         )
     } else {
         lightColorScheme(
             primaryContainer = selected,
             onPrimaryContainer = EzColors.PrimaryDark,
-            secondaryContainer = Color(0xFFF7DCE7),
+            secondaryContainer = Color(0xFFD8ECFF),
         )
     }
     return base.copy(
-        primary = EzColors.Primary,
-        onPrimary = EzColors.OnPrimary,
+        primary = if (dark) accent else EzColors.Primary,
+        onPrimary = if (dark) background else EzColors.OnPrimary,
         onSecondaryContainer = text,
         background = background,
         onBackground = text,
@@ -347,7 +347,7 @@ private fun EzPalette.colorScheme(): ColorScheme {
         onSurfaceVariant = textSecondary,
         outline = fieldOutline,
         outlineVariant = hairline,
-        error = accent,
+        error = if (dark) Color(0xFFFF909A) else Color(0xFFAC1231),
         // Material containers that aren't wrapped (menus, pickers) still match the glass panels.
         surfaceTint = Color.Transparent,
         surfaceContainerLowest = if (dark) background else Color.White,

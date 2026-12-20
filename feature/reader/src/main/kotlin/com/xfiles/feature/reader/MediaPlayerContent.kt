@@ -163,8 +163,9 @@ internal fun MediaPlayerContent(
     val pipBounds = videoBounds?.let {
         if (state.scale == VideoScale.Fit && transform.scale == 1f) it.fittedVideoBounds(state.aspect) else it
     }
-    LaunchedEffect(activity, video, state.playing, state.playbackActive, state.seekable, state.aspect, pipBounds) {
-        if (video && activity != null) {
+    LaunchedEffect(activity, video, state.playing, state.playbackActive, state.seekable, state.aspect, pipBounds, pip.allowed) {
+        if (!pip.allowed && activity != null) pip.clear(activity)
+        else if (video && activity != null) {
             pip.update(activity, playerPipSpec(context, state.aspect, pipBounds, state.playing, state.seekable, state.playbackActive))
         }
     }
@@ -371,7 +372,7 @@ internal fun MediaPlayerContent(
                             transform = VideoTransform()
                             viewModel.onEvent(MediaPlayerEvent.SetVideoScale(VideoScale.Fit))
                         })
-                        if (activity != null && context.packageManager.hasSystemFeature(
+                        if (pip.allowed && activity != null && context.packageManager.hasSystemFeature(
                                 android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE,
                             )
                         ) add(ReaderAction("Picture-in-picture", EzIcons.PictureInPicture) {

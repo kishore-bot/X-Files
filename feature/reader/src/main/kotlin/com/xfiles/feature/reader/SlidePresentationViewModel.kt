@@ -83,6 +83,11 @@ internal class SlidePresentationViewModel @Inject constructor(
     private var pictureJob: Job? = null
 
     fun bind(document: StructuredDocument) {
+        if (parts !== document.parts || preloaded !== document.images) {
+            mediaJob?.cancel()
+            pictureJob?.cancel()
+            mutableState.value = SlideUiState()
+        }
         parts = document.parts
         preloaded = document.images
     }

@@ -646,7 +646,7 @@ private fun AnimatedContentTransitionScope<Position>.slideTransition(slides: Lis
 
 /**
  * Drag-to-reorder grid of slide thumbnails. Dragging a tile (long-press, then move) moves it to the
- * slot nearest the finger; the new order is written as a copy with "Save order". Copy and Delete act on
+ * slot nearest the finger; "Apply order" updates the working copy. Copy and Delete act on
  * the loaded file immediately and close the sorter.
  */
 @Composable
@@ -706,14 +706,14 @@ private fun SlideSorter(slides: List<PreviewSlide>, editor: SlideEditor, onDismi
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                if (busy) Text("Saving copy", color = EzColors.TextSecondary)
+                if (busy) Text("Applying changes", color = EzColors.TextSecondary)
                 Button(
                     onClick = {
                         val keep = order.toList()
                         runEdit(scope, { busy = it }, { error = it }, onEdited) { editor.reorder(keep) }
                     },
                     enabled = changed && !busy,
-                ) { Text("Save order") }
+                ) { Text("Apply order") }
             }
         }
     }

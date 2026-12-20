@@ -6,6 +6,7 @@ from pathlib import Path
 import jsonschema
 from catalog import TOOLS
 from leakage import near_signature
+from targets import is_target
 
 ROOT = Path(__file__).resolve().parent
 
@@ -26,7 +27,9 @@ def validate_row(row):
             for doc in result.get("documents", []):
                 allowed.add(doc["id"])
                 evidence.add(doc["id"])
-        if message["role"] != "assistant":
+        # Earlier app actions may use tools outside the current request's catalog.
+        # Keep their tool results above as evidence for subsequent replies.
+        if not is_target(message):
             continue
         output = json.loads(message["content"])
         kind = output["kind"]
@@ -61,7 +64,7 @@ def main():
             validate_row(row)
             families[row["family"]] += 1
             for m in row["messages"]:
-                if m["role"] == "assistant":
+                if is_target(m):
                     value = json.loads(m["content"])
                     kinds[value["kind"]] += 1
                     if value["kind"] == "tool":

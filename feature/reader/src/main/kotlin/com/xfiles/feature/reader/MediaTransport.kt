@@ -42,11 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import com.xfiles.design.mediaGlass
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -96,8 +95,9 @@ internal fun MediaTransport(
     if (landscapeSettings != null) {
         BoxWithConstraints(
             modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f))))
                 .windowInsetsPadding(insets)
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .mediaGlass(RoundedCornerShape(26.dp))
                 .padding(horizontal = 12.dp),
         ) {
             val showRemaining = maxWidth >= 360.dp
@@ -124,8 +124,7 @@ internal fun MediaTransport(
         modifier.fillMaxWidth()
             .windowInsetsPadding(insets)
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.Black.copy(alpha = 0.78f))
+            .mediaGlass(RoundedCornerShape(28.dp))
             .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         MediaSeekBar(shown, canScrub, onScrub, onScrubFinished, onScrubCancelled, Modifier.fillMaxWidth())

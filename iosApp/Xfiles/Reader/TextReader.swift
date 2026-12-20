@@ -30,6 +30,8 @@ struct TextReader: View {
                             Text("Source").tag(true)
                         }
                         .pickerStyle(.segmented)
+                        .padding(6)
+                        .xfilesGlass(in: Capsule())
                         .padding(.horizontal)
                         .padding(.vertical, 8)
                     }

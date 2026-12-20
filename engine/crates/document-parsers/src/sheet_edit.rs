@@ -760,11 +760,19 @@ fn ods_render(segments: &[OdsSegment]) -> String {
         match segment {
             OdsSegment::Raw(raw) => out.push_str(raw),
             OdsSegment::Row { open, cells, .. } => {
-                out.push_str(open);
-                if !(cells.is_empty() && open.ends_with("/>")) {
-                    out.push_str(cells);
-                    out.push_str("</table:table-row>");
+                if let Some(head) = open.strip_suffix("/>") {
+                    if cells.is_empty() {
+                        out.push_str(open);
+                        continue;
+                    }
+                    // A formerly empty row now has a cell. Keep its style and repeat attributes.
+                    out.push_str(head);
+                    out.push('>');
+                } else {
+                    out.push_str(open);
                 }
+                out.push_str(cells);
+                out.push_str("</table:table-row>");
             }
         }
     }
@@ -1080,6 +1088,17 @@ mod tests {
         assert_eq!(read_cell(&data, "Stock", 0, 3).unwrap(), CellSnapshot { kind: CellKind::Number, raw: "3".into() });
         assert_eq!(read_cell(&data, "Stock", 4, 0).unwrap().kind, CellKind::Formula);
         assert_eq!(read_cell(&data, "Stock", 0, 1).unwrap().kind, CellKind::Empty);
+    }
+
+    #[test]
+    fn ods_populates_one_self_closing_row_in_a_repeat() {
+        let content = r#"<table:table table:name="Stock"><table:table-row table:style-name="blank" table:number-rows-repeated="3"/></table:table>"#;
+        let data = zip(&[("content.xml", content.as_bytes())]);
+        let out = apply_cell_edits(&data, &[ods_edit(1, 0, CellValue::Number(7.0))]).unwrap();
+        let xml = ods_content(&out);
+        assert!(xml.contains(r#"<table:table-row table:style-name="blank"><table:table-cell"#));
+        assert_eq!(xml.matches(r#"<table:table-row table:style-name="blank"/>"#).count(), 2);
+        assert_eq!(read_cell(&out, "Stock", 1, 0).unwrap().raw, "7");
     }
 
     #[test]

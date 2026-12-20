@@ -25,7 +25,7 @@ fun writePdfMarkup(source: File, output: File, marks: List<PdfMarkup>): Int {
             is PdfMarkup.Ink -> NativePdfAnnotation.Ink(
                 page,
                 if (mark.signature) 0xFF273477u else 0xFFB90020u,
-                if (mark.signature) 1.6f else 2.4f,
+                mark.widthFraction,
                 listOf(NativePdfStroke(mark.points.flatMap { point -> listOf(point.x, point.y) })),
                 if (mark.signature) NativePdfInkStyle.SIGNATURE else NativePdfInkStyle.PEN,
             )

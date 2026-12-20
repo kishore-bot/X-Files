@@ -15,8 +15,11 @@ import torch
 from peft import PeftModel
 from transformers import AutoTokenizer
 from train import ROOT,load_model
+from targets import is_target
 
 SEED=20261114
+# Older caches include app-generated history as supervised targets.
+CACHE_VERSION=2
 INDEX_DTYPE=np.dtype([("offset","<u8"),("length","<u4"),("prefix","<u4")])
 
 
@@ -35,7 +38,7 @@ def local_path(relative):
 def prepare_cache(source,tokenizer,max_length):
     with source.open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
     token_hash=hashlib.sha256((tokenizer.chat_template+json.dumps(tokenizer.get_vocab(),sort_keys=True)).encode()).hexdigest()[:10]
-    dest=ROOT/"cache/edge_v5"/f"{source.stem}-{digest[:12]}-{token_hash}-{max_length}"
+    dest=ROOT/"cache/edge_v5"/f"v{CACHE_VERSION}-{source.stem}-{digest[:12]}-{token_hash}-{max_length}"
     dest.mkdir(parents=True,exist_ok=True)
     manifest=dest/"manifest.json"
     if manifest.exists():return Packed(dest)
@@ -45,7 +48,7 @@ def prepare_cache(source,tokenizer,max_length):
         for line in rows:
             row=json.loads(line)
             for end,message in enumerate(row['messages']):
-                if message['role']!='assistant':continue
+                if not is_target(message):continue
                 prompt=tokenizer.apply_chat_template(row['messages'][:end],tokenize=False,add_generation_prompt=True)
                 full=tokenizer.apply_chat_template(row['messages'][:end+1],tokenize=False,add_generation_prompt=False)
                 if not full.startswith(prompt):raise ValueError('Inconsistent chat-template prefix')
@@ -65,6 +68,9 @@ def prepare_cache(source,tokenizer,max_length):
     if rejected:
         atomic_json(dest/'rejected.json',rejected)
         raise ValueError(f'{len(rejected)} targets exceed {max_length}; no truncation allowed. See {dest}/rejected.json')
+    if not count:
+        raise ValueError(f'No supervised targets in {source}')
+    # The resume signature includes target count, so only affected runs become incompatible.
     atomic_json(manifest,{'source':str(source),'sha256':digest,'targets':count,'tokens':offset,'max_length':longest,'tokenizer_template_hash':token_hash})
     return Packed(dest)
 

@@ -38,6 +38,7 @@ struct DuplicateFiles: View {
                     ProgressView("Comparing files on device")
                 }
             }
+            .glassList()
             .navigationTitle("Find duplicates")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }

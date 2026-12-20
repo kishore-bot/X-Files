@@ -13,6 +13,7 @@ from pathlib import Path
 from transformers import AutoTokenizer
 from catalog import TOOLS
 from validate_dataset import validate_row
+from targets import is_target
 
 ROOT=Path(__file__).resolve().parent
 
@@ -65,7 +66,7 @@ def main():
             raise TimeoutError("Local inference server did not become ready")
         tokenizer=AutoTokenizer.from_pretrained(os.environ.get("FILY_BASE_MODEL", os.path.join(os.path.expanduser("~"), "Downloads", "LFM2")),local_files_only=True)
         rows=[json.loads(s) for s in (ROOT/"data"/f"{args.suite}.jsonl").read_text(encoding="utf-8").splitlines()]
-        turns=[(r,i) for r in rows for i,m in enumerate(r["messages"]) if m["role"]=="assistant"]
+        turns=[(r,i) for r in rows for i,m in enumerate(r["messages"]) if is_target(m)]
         random.Random(1411).shuffle(turns)
         results=[]
         for row,i in turns[:args.limit]:

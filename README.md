@@ -22,6 +22,11 @@ Each release lists its APK and a SHA-256 checksum. The `/releases/latest` link a
 
 ## Android features
 
+- **App lock.** In Settings, turn on App lock to require device authentication when opening or returning to Xfiles. This hides widget recents and disables external assistant access and video picture-in-picture while enabled. The lock protects the app interface. Files in shared storage remain available to other authorized apps.
+- **QR and barcode scanner.** In Tools, scan a code with the camera and review or copy its contents. Scanning runs locally.
+- **Translation.** Choose Translate page for a PDF or Translate document for a text, EPUB or Office preview. Choose the source and target languages. The first translation can download language models. Longer previews are split into sections.
+- **Audio.** Start a track and keep the reader open to continue listening with the screen off. Use the system media controls to pause, resume or seek. Closing the reader stops playback.
+
 - **Library.** Open or share files into Xfiles, or link folders through Android's storage picker. Filter by file type, bookmark files, share a selection, and search filenames or indexed text. PDF search results can open at the matching page. Recent files use frequency and recency. The Images tab restores and marks the last viewed image, and video history shows playback progress.
 - **Readers.** Reopen supported files at the saved page, offset, sheet, slide, or timestamp. Media reopens paused. Top-bar controls reflect the active format. Reading appearance, text size, and other options depend on the viewer. Xfiles includes a launcher widget and file shortcuts.
 - **PDF.** Use continuous, single-page, two-page, or thumbnail views. Zoomed pages can render higher-detail content. Native text search and selection depend on Android PDF API availability. Bundled Latin-script OCR covers supported scans and older devices with approximate highlights. Add pen, highlight, note or drawn signature annotations when the file can be edited. Signature details describe the PDF's declared signature. Cryptographic trust verification is outside this feature.
@@ -55,6 +60,8 @@ Common extensions are listed here. Device decoders, document protection, and for
 <a id="ios"></a>
 
 ## iPhone and iPad
+
+Settings offers an app lock using Face ID, Touch ID or the device passcode. The library menu includes live QR and barcode scanning on devices with VisionKit support. On iOS 18 and later, the reader can translate the current PDF page or extracted document text using downloaded Apple language models. Audio-only playback continues in the background while the reader stays open, with controls on the lock screen.
 
 The native SwiftUI app targets iOS and iPadOS 17 or later. Import files from Files or open them in Xfiles to keep an owned local copy. The library provides search, bookmarks, recents, document tools, scanning, and duplicate detection. Readers include PDFKit, paged and continuous EPUB, structured Office and spreadsheet views, local media, image preview and archives. Quick Look covers eligible additional formats. Edited or extracted files can publish as separate copies.
 

@@ -36,6 +36,9 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.mlkit.translate)
+    implementation(libs.coroutines.tasks)
     // Audio formats the phone can't decode (AC3, E-AC3, DTS, TrueHD) go through FFmpeg.
     implementation(project(":ffmpeg"))
     implementation(libs.media3.ui.compose)

@@ -86,7 +86,6 @@ import com.xfiles.design.EzChip
 import com.xfiles.design.EzColors
 import com.xfiles.design.EzDialog
 import com.xfiles.design.EzEmptyCard
-import com.xfiles.design.EzFloatingAction
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzNavItem
 import com.xfiles.design.EzNavigationBar
@@ -99,6 +98,7 @@ import com.xfiles.design.FileTypeTile
 import com.xfiles.design.FilyButton
 import com.xfiles.design.GlassIconButton
 import com.xfiles.design.PrimaryActionButton
+import com.xfiles.design.XfilesWordmark
 import com.xfiles.design.glass
 import com.xfiles.design.glassCard
 import com.xfiles.design.rememberHaptics
@@ -123,13 +123,9 @@ internal fun Header(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            "Xfiles",
-            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
-            color = EzColors.Text,
+        XfilesWordmark(
+            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
             modifier = Modifier.weight(1f).semantics { heading() },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         if (onFolders != null) GlassIconButton(EzIcons.Folder, "Manage folders", onFolders)
         if (onVoice != null) FilyButton(onVoice)
@@ -137,7 +133,7 @@ internal fun Header(
     }
 }
 
-/** The search pill: a red search icon, one line of text, a clear button while there is text. */
+/** The search pill: a blue search icon, one line of text, a clear button while there is text. */
 @Composable
 internal fun LibrarySearch(
     search: TextFieldState,
@@ -307,7 +303,7 @@ internal fun SearchNote(text: String, warning: Boolean = false) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
-        color = if (warning) EzColors.Accent else EzColors.TextSecondary,
+        color = if (warning) EzColors.Danger else EzColors.TextSecondary,
         modifier = RowGutter.padding(horizontal = 4.dp, vertical = 2.dp),
     )
 }
@@ -334,7 +330,7 @@ internal fun SelectionBar(count: Int, onOpen: (() -> Unit)?, onShare: () -> Unit
     }
 }
 
-/** The empty and no-results card: a red icon, a title and one line of explanation. */
+/** The empty and no-results card: an accent icon, a title and one line of explanation. */
 @Composable
 internal fun EmptyMessage(title: String, body: String, icon: ImageVector = EzIcons.Folder) {
     EzEmptyCard(title, body, icon, Modifier.padding(horizontal = EzSpacing.Gutter, vertical = 12.dp))

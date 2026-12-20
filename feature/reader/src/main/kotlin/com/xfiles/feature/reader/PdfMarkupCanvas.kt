@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.xfiles.design.EzColors
 import com.xfiles.design.EzControlBar
@@ -153,14 +154,15 @@ internal fun PdfMarkupCanvas(
         }
     } else {
         Modifier.pointerInput(bitmap, page, mode) {
-            val bounds = fitPdfPage(size.width.toFloat(), size.height.toFloat(), bitmap)
+            var bounds = fitPdfPage(size.width.toFloat(), size.height.toFloat(), bitmap)
             detectDragGestures(
                 onDragStart = { start ->
+                    bounds = fitPdfPage(size.width.toFloat(), size.height.toFloat(), bitmap)
                     pending.clear()
                     bounds.point(start, clamp = false)?.let(pending::add)
                 },
                 onDragEnd = {
-                    val mark = draftMark(page, mode, pending)
+                    val mark = draftMark(page, mode, pending, bounds.width)
                     pending.clear()
                     if (mark != null) add(mark)
                 },
@@ -185,7 +187,7 @@ internal fun PdfMarkupCanvas(
         Canvas(Modifier.fillMaxSize()) {
             val bounds = fitPdfPage(size.width, size.height, bitmap)
             marks.forEach { mark -> drawMarkup(bounds, mark) }
-            draftMark(page, mode, pending)?.let { drawMarkup(bounds, it) }
+            draftMark(page, mode, pending, bounds.width)?.let { drawMarkup(bounds, it) }
         }
     }
     val anchor = noteAnchor
@@ -217,8 +219,8 @@ internal fun PdfMarkupCanvas(
 
 private const val MAX_STROKE_POINTS = 1024
 
-private fun draftMark(page: Int, kind: PdfMarkupKind, points: List<PdfPoint>): PdfMarkup? {
-    if (points.size < 2) return null
+private fun Density.draftMark(page: Int, kind: PdfMarkupKind, points: List<PdfPoint>, pageWidth: Float): PdfMarkup? {
+    if (points.size < 2 || pageWidth <= 0f) return null
     val start = points.first()
     val end = points.last()
     return when (kind) {
@@ -226,7 +228,11 @@ private fun draftMark(page: Int, kind: PdfMarkupKind, points: List<PdfPoint>): P
             if (abs(end.x - start.x) < 0.001f || abs(end.y - start.y) < 0.001f) null
             else PdfMarkup.Highlight(page, listOf(PdfBox(minOf(start.x, end.x), minOf(start.y, end.y), maxOf(start.x, end.x), maxOf(start.y, end.y))))
         }
-        PdfMarkupKind.Pen, PdfMarkupKind.Signature -> PdfMarkup.Ink(page, points.toList(), kind == PdfMarkupKind.Signature)
+        PdfMarkupKind.Pen, PdfMarkupKind.Signature -> {
+            val signature = kind == PdfMarkupKind.Signature
+            val width = if (signature) 1.6.dp else 2.4.dp
+            PdfMarkup.Ink(page, points.toList(), signature, (width.toPx() / pageWidth).coerceAtMost(1f))
+        }
         PdfMarkupKind.Note -> null
     }
 }
@@ -273,7 +279,7 @@ private fun DrawScope.drawMarkup(page: PdfPageBounds, mark: PdfMarkup) {
             drawPath(
                 path,
                 if (mark.signature) Color(0xFF273477) else Color(0xFFB90020),
-                style = Stroke(width = if (mark.signature) 1.6.dp.toPx() else 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = Stroke(width = mark.widthFraction * page.width, cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         }
     }

@@ -220,14 +220,14 @@ internal fun CellEditDialog(target: EditTarget, editor: CellEditor, onDismiss: (
                             enabled = !busy,
                         )
                         FilterChip(selected = asNumber, onClick = { asNumber = !asNumber }, label = { Text("Number") }, enabled = !busy)
-                        Text("Saves a new copy. The original file is not changed.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text("To keep your changes, choose Save edited copy in viewer settings.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            if (!readOnly) TextButton(onClick = { haptics.confirm(); save() }, enabled = !loading && !busy) { Text("Save") }
+            if (!readOnly) TextButton(onClick = { haptics.confirm(); save() }, enabled = !loading && !busy) { Text("Apply") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(if (readOnly) "Close" else "Cancel") } },
     )
