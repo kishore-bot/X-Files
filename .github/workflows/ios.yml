@@ -32,6 +32,13 @@ jobs:
       - name: Xcode version
         run: xcodebuild -version
 
+      - name: Ensure the Metal compiler is available
+        run: |
+          if ! xcrun --sdk iphoneos metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcrun --sdk iphoneos metal --version
+          fi
+
       # rust-toolchain.toml pins the toolchain; the iOS target is added to that same toolchain.
       - name: Rust toolchain
         run: |
