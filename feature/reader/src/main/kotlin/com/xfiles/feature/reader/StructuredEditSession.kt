@@ -22,6 +22,9 @@ data class StructuredEditState(
     val freeze: Map<String, SheetFreeze> = emptyMap(),
     /** True when the working copy holds edits that the original does not. */
     val edited: Boolean = false,
+    /** Changes since the last successful export of this working copy. */
+    val unsaved: Boolean = false,
+    val busy: Boolean = false,
     val message: String? = null,
 )
 
@@ -89,14 +92,18 @@ class StructuredEditSession(
     /** Writes the working copy to [destination]. */
     fun saveCopy(destination: Uri) {
         val staged = copy ?: return
+        if (state.value.busy) return
+        mutable.update { it.copy(busy = true, message = null) }
         scope.launch {
             try {
                 editor.saveCopy(staged, destination)
-                mutable.update { it.copy(message = "Copy saved.") }
+                mutable.update { it.copy(unsaved = false, message = "Copy saved.") }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 mutable.update { it.copy(message = (error as? IncompleteOfficeCopyException)?.message ?: "The copy could not be saved.") }
+            } finally {
+                mutable.update { it.copy(busy = false) }
             }
         }
     }
@@ -104,7 +111,7 @@ class StructuredEditSession(
     fun clearMessage() = mutable.update { it.copy(message = null) }
 
     /** Forgets the open document and deletes its workspace copies. */
-    fun close() {
+    internal fun close() {
         val previous = copy
         bindJob?.cancel()
         bindJob = null
@@ -117,9 +124,20 @@ class StructuredEditSession(
     private fun staged(): OfficeDocumentEditor.WorkingCopy =
         copy ?: throw OfficeEditException("The file is still opening. Try again in a moment.")
 
-    private fun publish(preview: FilePreview.Structured) {
-        show(preview)
-        mutable.update { it.copy(edited = true, message = null) }
+    private suspend fun edit(
+        apply: suspend (OfficeDocumentEditor.WorkingCopy) -> FilePreview.Structured,
+    ): FilePreview.Structured {
+        val staged = staged()
+        if (state.value.busy) throw OfficeEditException("Wait for the current change to finish.")
+        mutable.update { it.copy(busy = true, message = null) }
+        val revision = staged.revision
+        try {
+            return apply(staged).also(show)
+        } finally {
+            // A write can succeed even if reloading the preview fails or is cancelled.
+            val changed = staged.revision != revision
+            mutable.update { it.copy(busy = false, edited = staged.edited, unsaved = it.unsaved || changed) }
+        }
     }
 
     private val cells = object : CellEditor {
@@ -133,26 +151,23 @@ class StructuredEditSession(
                 is CellValue.Text -> EditValue.Text(value.text)
                 is CellValue.Number -> EditValue.Number(value.value)
             }
-            publish(editor.editCell(staged(), sheet, row, column, native))
+            edit { editor.editCell(it, sheet, row, column, native) }
         }
     }
 
     private val slides = object : SlideEditor {
         override suspend fun reorder(keep: List<Int>): Int {
-            val preview = editor.reorderSlides(staged(), keep)
-            publish(preview)
+            val preview = edit { editor.reorderSlides(it, keep) }
             return slideCount(preview)
         }
 
         override suspend fun delete(index: Int): Int {
-            val preview = editor.deleteSlide(staged(), index)
-            publish(preview)
+            val preview = edit { editor.deleteSlide(it, index) }
             return slideCount(preview)
         }
 
         override suspend fun duplicate(index: Int): Int {
-            val preview = editor.duplicateSlide(staged(), index)
-            publish(preview)
+            val preview = edit { editor.duplicateSlide(it, index) }
             return slideCount(preview)
         }
     }

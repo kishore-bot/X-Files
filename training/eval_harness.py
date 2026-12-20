@@ -26,6 +26,7 @@ from pathlib import Path
 from transformers import AutoTokenizer
 
 from evaluate_gguf import schema
+from targets import is_target
 
 ROOT = Path(__file__).resolve().parent
 NEGATIVE = re.compile(r"couldn'?t find|could not find|can'?t find|not (in|mentioned)|no mention|"
@@ -140,7 +141,7 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer, local_files_only=True)
     rows = [json.loads(line) for line in (ROOT / "data" / f"{args.suite}.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    turns = [(r, i) for r in rows for i, m in enumerate(r["messages"]) if m["role"] == "assistant"]
+    turns = [(r, i) for r in rows for i, m in enumerate(r["messages"]) if is_target(m)]
     random.Random(1411).shuffle(turns)
     turns = turns[:args.limit]
 

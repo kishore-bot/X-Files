@@ -95,7 +95,7 @@ struct PDFMarkupEditor: View {
                 .frame(width: width, height: height)
                 .overlay {
                     Canvas { context, size in
-                        for mark in marks + [draft()].compactMap({ $0 }) {
+                        for mark in marks + [draft(pageWidth: size.width)].compactMap({ $0 }) {
                             draw(mark, context: context, size: size)
                         }
                     }
@@ -111,7 +111,7 @@ struct PDFMarkupEditor: View {
                         if mode == .note {
                             note = ""
                             noteAt = normalize(value.location, width: width, height: height)
-                        } else if let mark = draft() {
+                        } else if let mark = draft(pageWidth: width) {
                             add(mark)
                         }
                         current = []
@@ -127,14 +127,15 @@ struct PDFMarkupEditor: View {
         CGPoint(x: min(max(location.x / max(width, 1), 0), 1), y: min(max(location.y / max(height, 1), 0), 1))
     }
 
-    private func draft() -> EngineRequest.Markup? {
+    private func draft(pageWidth: CGFloat) -> EngineRequest.Markup? {
         guard let start = current.first, let end = current.last, current.count > 1 else { return nil }
         if mode == .highlight {
             guard abs(start.x - end.x) > 0.002, abs(start.y - end.y) > 0.002 else { return nil }
             return .init(kind: "highlight", left: min(start.x, end.x), top: min(start.y, end.y),
                          right: max(start.x, end.x), bottom: max(start.y, end.y))
         }
-        return .init(kind: "pen", points: current.flatMap { [Double($0.x), Double($0.y)] })
+        return .init(kind: "pen", points: current.flatMap { [Double($0.x), Double($0.y)] },
+                     widthFraction: 2 / max(2, Double(pageWidth)))
     }
 
     private func add(_ mark: EngineRequest.Markup) {
@@ -149,7 +150,8 @@ struct PDFMarkupEditor: View {
             for index in stride(from: 2, to: points.count - 1, by: 2) {
                 path.addLine(to: CGPoint(x: points[index] * size.width, y: points[index + 1] * size.height))
             }
-            context.stroke(path, with: .color(.red), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            let width = mark.widthFraction.map { CGFloat($0) * size.width } ?? 2
+            context.stroke(path, with: .color(.red), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
         } else if let left = mark.left, let top = mark.top {
             let x = left * size.width
             let y = top * size.height

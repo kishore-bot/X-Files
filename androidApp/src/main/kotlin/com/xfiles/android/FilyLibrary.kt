@@ -29,7 +29,8 @@ internal class FilyLibrary private constructor(
         val file = file(id) ?: return FilyHandoff.Unavailable
         if (reader.markup.value.saving) return FilyHandoff.Busy
         if (reader.markup.value.marks.isNotEmpty()) return FilyHandoff.UnsavedAnnotations
-        reader.open(file.uri, page)
+        if (reader.structuredEdits.state.value.unsaved) return FilyHandoff.UnsavedEdits
+        if (!reader.open(file.uri, page)) return FilyHandoff.Busy
         val opened = reader.state.first { it != ReaderState.Loading } as? ReaderState.Ready
         return if (opened != null && opened.file.uri == file.uri && opened.preview != FilePreview.Unsupported) FilyHandoff.Accepted
         else FilyHandoff.Unavailable

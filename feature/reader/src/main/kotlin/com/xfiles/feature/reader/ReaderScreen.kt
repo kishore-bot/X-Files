@@ -184,6 +184,11 @@ fun ReaderScreen(
         snackScope.launch { snackbar.showSnackbar(text) }
     }
     val structuredUi by (structuredEdits?.state ?: kotlinx.coroutines.flow.emptyFlow<StructuredEditState>()).collectAsState(StructuredEditState())
+    LaunchedEffect(structuredUi.message) {
+        val text = structuredUi.message ?: return@LaunchedEffect
+        structuredEdits?.clearMessage()
+        snackScope.launch { snackbar.showSnackbar(text) }
+    }
     val saveEdited = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(structuredMimeType(fileName))) { uri ->
         if (uri != null) structuredEdits?.saveCopy(uri)
     }
@@ -205,7 +210,7 @@ fun ReaderScreen(
             if (markup.marks.isNotEmpty()) onEvent(ReaderUiEvent.SetConfirmDiscard(true)) else if (!onNestedBack()) onBack()
         }
     }
-    BackHandler(enabled = markup.marks.isNotEmpty() || markup.saving, onBack = closeReader)
+    BackHandler(enabled = markup.marks.isNotEmpty() || markup.saving || structuredUi.unsaved || structuredUi.busy, onBack = closeReader)
     BackHandler(enabled = ui.showGrid, onBack = { onEvent(ReaderUiEvent.SetGrid(false)) })
     // Picture-in-Picture shows only the picture: no bars, hints or panels, and no margins.
     val inPip by LocalMediaPip.current.isInPictureInPicture.collectAsStateWithLifecycle()
@@ -334,7 +339,7 @@ fun ReaderScreen(
             if (!isInDeviceStorage(ready.file.uri)) {
                 add(ReaderAction("Save to Downloads", EzIcons.Download) { saveVm.onEvent(SaveUiEvent.Save(ready.file.uri, ready.file.name)) })
             }
-            if (structuredDocument && structuredUi.edited) add(ReaderAction("Save edited copy", EzIcons.SaveCopy) { saveEdited.launch(fileName) })
+            if (structuredDocument && structuredUi.edited && !structuredUi.busy) add(ReaderAction("Save edited copy", EzIcons.SaveCopy) { saveEdited.launch(fileName) })
         }
     }
 

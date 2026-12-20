@@ -6,6 +6,7 @@ import os
 import random
 import time
 from pathlib import Path
+from targets import is_target
 
 ROOT = Path(__file__).resolve().parent
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -27,8 +28,7 @@ def examples(tokenizer, rows, max_length):
     for row in rows:
         messages = row["messages"]
         for end, m in enumerate(messages):
-            # "train": false marks context the app wrote (earlier steps in history), not a target.
-            if m["role"] != "assistant" or m.get("train") is False:
+            if not is_target(m):
                 continue
             prefix = tokenizer.apply_chat_template(messages[:end], tokenize=False, add_generation_prompt=True)
             full = tokenizer.apply_chat_template(messages[:end+1], tokenize=False, add_generation_prompt=False)

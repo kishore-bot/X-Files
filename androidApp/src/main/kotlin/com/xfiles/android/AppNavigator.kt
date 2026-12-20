@@ -19,7 +19,16 @@ internal class AppNavigator(
     val top: NavKey? get() = stack.lastOrNull()
 
     fun openDocument(uri: Uri, page: Int? = null) {
-        analysis.open(uri, page)
+        if (analysis.open(uri, page)) showOpenedDocument()
+    }
+
+    fun resolveStructuredEdits(discard: Boolean) {
+        if (analysis.resolveStructuredEdits(discard)) showOpenedDocument()
+        else if (!discard && analysis.state.value != null && top != Route.Reader) show(Route.Reader)
+        // A confirmed close removes the reader through sync.
+    }
+
+    private fun showOpenedDocument() {
         // An external open replaces whatever sat above the library; it never stacks readers.
         val keepEditor = editor.hasChanges() || editor.state.value?.saving == true
         for (index in stack.lastIndex downTo 1) {
@@ -71,7 +80,7 @@ internal class AppNavigator(
     /** System back. The reader closes its session; other screens just leave. */
     fun back() {
         when (stack.lastOrNull()) {
-            Route.Reader -> analysis.close()
+            Route.Reader -> if (!analysis.close()) return
             Route.Editor -> {
                 if (editor.hasChanges() || editor.state.value?.saving == true) return
                 editor.close()

@@ -199,6 +199,21 @@ class MainActivity : ComponentActivity() {
                     // The window behind the Compose tree follows the active palette, including any app theme override.
                     val windowColor = LocalEzPalette.current.background.toArgb()
                     SideEffect { window.setBackgroundDrawable(ColorDrawable(windowColor)) }
+                    val confirmDiscardEdits by analysis.confirmDiscardEdits.collectAsStateWithLifecycle(false)
+                    LaunchedEffect(confirmDiscardEdits, showFily) {
+                        if (confirmDiscardEdits && showFily) showFily = false
+                    }
+                    if (confirmDiscardEdits && !showFily) {
+                        com.xfiles.design.EzDialog(
+                            onDismissRequest = { navigator.resolveStructuredEdits(discard = false) },
+                            title = "Discard unsaved changes?",
+                            text = "To keep your changes, return to the document and choose Save edited copy in viewer settings.",
+                            confirmText = "Discard changes",
+                            onConfirm = { navigator.resolveStructuredEdits(discard = true) },
+                            dismissText = "Keep editing",
+                            onDismiss = { navigator.resolveStructuredEdits(discard = false) },
+                        )
+                    }
                     val editorRequestCount = navigator.editorRequestCount
                     val editorSaving = draft?.saving == true
                     val editorDirty = editorRequestCount > 0 && editor.hasChanges()
@@ -508,7 +523,10 @@ class MainActivity : ComponentActivity() {
                 }
                 closeDocument = {
                     val markup = analysis.markup.value
-                    if (markup.marks.isEmpty() && !markup.saving && navigator.top == Route.Reader) navigator.back()
+                    val edits = analysis.structuredEdits.state.value
+                    if (markup.marks.isEmpty() && !markup.saving && !edits.unsaved && !edits.busy && navigator.top == Route.Reader) {
+                        navigator.back()
+                    }
                     navigator.top != Route.Reader
                 }
                 // "Show PDFs", "go to recent": the Library's filter chip or its Recent tab.

@@ -56,6 +56,17 @@ class FilyAnswersTest {
     }
 
     @Test
+    fun skipsCurrencySubtotalsWhenLookingForFinalTotal() {
+        for (label in listOf("Subtotal", "Sub-total", "Sub total")) {
+            val question = "What is the total?"
+            val invoice = listOf(FilyPassage("$label ₹900\nTax ₹162\nTotal ₹1062", 1))
+            assertEquals("₹1062", FilyAnswers.fact(AnswerKind.HowMuch, question, invoice)?.value)
+            val partial = listOf(FilyPassage("$label ₹900", 1))
+            assertNull(FilyAnswers.fact(AnswerKind.HowMuch, question, partial))
+        }
+    }
+
+    @Test
     fun findsEmailOrPhone() {
         assertEquals("lena.k@example.com", FilyAnswers.fact(AnswerKind.Contact, "what is Lena's email", notes)?.value)
         assertEquals("+91 98765 43210", FilyAnswers.fact(AnswerKind.Contact, "Lena's phone number", notes)?.value)

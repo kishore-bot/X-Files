@@ -129,7 +129,12 @@ class BookViewModel @Inject constructor(
      */
     internal val layouts = LruCache<BookLayoutKey, BookLayout>(capacity = LAYOUT_CACHE_SIZE)
 
+    private data class PendingSave(val key: String, val annotations: BookAnnotations)
+
+    private var pendingSave: PendingSave? = null
     private var saveJob: Job? = null
+    private var flushJob: Job? = null
+    private var openJob: Job? = null
     private var settingsJob: Job? = null
     private var searchJob: Job? = null
 
@@ -138,8 +143,14 @@ class BookViewModel @Inject constructor(
 
     /** Loads [key]'s annotations, the global settings and the reading mode. Calling it again for the open book does nothing. */
     fun open(key: String) {
+        openJob?.cancel()
         if (mutableState.value.key == key) return
-        viewModelScope.launch {
+        searchJob?.cancel()
+        flushAnnotations()
+        mutableState.value = BookUiState()
+        openJob = viewModelScope.launch {
+            flushJob?.join()
+            settingsJob?.join()
             val defaults = store.loadSettings()
             val annotations = store.loadAnnotations(key)
             val mode = store.loadReadingMode(key)
@@ -227,10 +238,9 @@ class BookViewModel @Inject constructor(
     }
 
     /** Remembers the block the reader is at. Frequent, so written after a longer pause. */
-    fun savePosition(block: Int) {
+    fun savePosition(key: String, block: Int) {
         val current = mutableState.value
-        val key = current.key ?: return
-        if (current.annotations.position == block) return
+        if (current.key != key || current.annotations.position == block) return
         mutableState.update { it.copy(annotations = it.annotations.withPosition(block)) }
         scheduleSave(key, POSITION_SAVE_DELAY_MS)
     }
@@ -302,21 +312,27 @@ class BookViewModel @Inject constructor(
         scheduleSave(key, EDIT_SAVE_DELAY_MS)
     }
 
-    /** Restarts the quiet period; the write, when it comes, takes the newest state. */
+    /** Capture the key and immutable annotations together before suspending. */
     private fun scheduleSave(key: String, delayMillis: Long) {
         saveJob?.cancel()
+        val snapshot = PendingSave(key, mutableState.value.annotations)
+        pendingSave = snapshot
         saveJob = viewModelScope.launch {
             delay(delayMillis)
-            store.saveAnnotations(key, mutableState.value.annotations)
+            store.saveAnnotations(snapshot.key, snapshot.annotations)
+            if (pendingSave === snapshot) pendingSave = null
         }
     }
 
+    private fun flushAnnotations() {
+        saveJob?.cancel()
+        val snapshot = pendingSave ?: return
+        pendingSave = null
+        flushJob = leftover.launch { store.saveAnnotations(snapshot.key, snapshot.annotations) }
+    }
+
     override fun onCleared() {
-        val key = mutableState.value.key
-        if (key != null && saveJob?.isActive == true) {
-            val snapshot = mutableState.value.annotations
-            leftover.launch { store.saveAnnotations(key, snapshot) }
-        }
+        flushAnnotations()
         super.onCleared()
     }
 

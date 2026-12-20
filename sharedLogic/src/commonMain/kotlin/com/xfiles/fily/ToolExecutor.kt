@@ -67,6 +67,7 @@ enum class FilyHandoff(val failure: String? = null) {
     Busy("busy"),
     AwaitingEditorDecision("editor_confirmation_needed"),
     UnsavedAnnotations("unsaved_annotations"),
+    UnsavedEdits("unsaved_edits"),
     Unavailable("not_available"),
 }
 

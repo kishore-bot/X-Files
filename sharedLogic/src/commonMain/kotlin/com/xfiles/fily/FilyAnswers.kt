@@ -41,8 +41,10 @@ internal object FilyAnswers {
         RegexOption.IGNORE_CASE,
     )
     /** "Total 4,825.09", "Grand total: ₹ 4825", "Total amount due Rs. 38,300": the figure a total labels. */
+    private val subtotalLabel = Regex("""\bsub[\s-]*total\b""", RegexOption.IGNORE_CASE)
+    private val totalLabel = Regex("""\btotal\b""", RegexOption.IGNORE_CASE)
     private val totalFigure = Regex(
-        """\b(?:grand |net |sub)?total\b(?:\s+(?:amount|due|payable|price|cost|value|incl\.?|including|tax|gst|is|was|of))*\s*[:=\-]?\s*((?:₹|(?<![a-z])(?:rs\.?|inr|usd)|\$|€|£)?\s?\d[\d,]*(?:\.\d+)?)""",
+        """\b(?:grand |net |sub[\s-]*)?total\b(?:\s+(?:amount|due|payable|price|cost|value|incl\.?|including|tax|gst|is|was|of))*\s*[:=\-]?\s*((?:₹|(?<![a-z])(?:rs\.?|inr|usd)|\$|€|£)?\s?\d[\d,]*(?:\.\d+)?)""",
         RegexOption.IGNORE_CASE,
     )
     private val email = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""")
@@ -88,26 +90,28 @@ internal object FilyAnswers {
         if (kind !in setOf(AnswerKind.When, AnswerKind.HowMuch, AnswerKind.Contact)) return null
         // Words that only name the file ("Falcon" in "Falcon notes") find the file, not the sentence.
         val wanted = terms(question) - terms(fileName.substringBeforeLast('.'))
-        val wantsTotal = "total" in question.lowercase()
+        val wantsTotal = kind == AnswerKind.HowMuch && totalLabel.containsMatchIn(question) &&
+            !subtotalLabel.containsMatchIn(question)
         val wantsEmail = emailAsked.containsMatchIn(question.lowercase())
-        val candidates = sentences(passages).mapIndexedNotNull { index, (sentence, page) ->
+        val candidates = sentences(passages).asSequence().mapNotNull { (sentence, page) ->
             // The last total that is not a subtotal: "Subtotal 900 Tax 162 Total 1062" totals 1062.
-            val labelled = if (wantsTotal && kind == AnswerKind.HowMuch) {
+            val labelled = if (wantsTotal) {
                 totalFigure.findAll(sentence).lastOrNull { !it.value.trimStart().startsWith("sub", ignoreCase = true) }
                     ?.groupValues?.get(1)?.trim()?.trimEnd(',')
             } else {
                 null
             }
-            val value = labelled ?: valueIn(kind, sentence, wantsEmail) ?: return@mapIndexedNotNull null
+            // A currency-prefixed subtotal must not re-enter through generic amount extraction.
+            if (wantsTotal && labelled == null && subtotalLabel.containsMatchIn(sentence)) return@mapNotNull null
+            val value = labelled ?: valueIn(kind, sentence, wantsEmail) ?: return@mapNotNull null
             val stems = words(sentence).map(::stem).toSet()
             val overlap = wanted.count { it in stems }
-            if (wanted.isNotEmpty() && overlap == 0) return@mapIndexedNotNull null
+            if (wanted.isNotEmpty() && overlap == 0) return@mapNotNull null
             var score = overlap.toDouble()
-            if (wantsTotal && "total" in sentence.lowercase()) score += 1.5
-            Triple(FilyFact(value, sentence.trim(), page), score, index)
+            if (wantsTotal && totalLabel.containsMatchIn(sentence)) score += 1.5
+            FilyFact(value, sentence.trim(), page) to score
         }
-        return candidates.sortedWith(compareByDescending<Triple<FilyFact, Double, Int>> { it.second }.thenBy { it.third })
-            .firstOrNull()?.first
+        return candidates.maxByOrNull { it.second }?.first
     }
 
     private fun valueIn(kind: AnswerKind, sentence: String, wantsEmail: Boolean): String? = when (kind) {
