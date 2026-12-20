@@ -114,6 +114,39 @@ class DocumentAnalysisViewModel @Inject constructor(
     /** Cell and slide editing for the open spreadsheet or presentation; see [StructuredEditSession]. */
     val structuredEdits = StructuredEditSession(structured, viewModelScope, ::showEditedPreview)
 
+    // Keep the requested destination across configuration changes without retaining the Activity.
+    private sealed interface Leave {
+        data class Open(val uri: Uri, val page: Int?, val password: String?) : Leave
+        data object ReturnToArchive : Leave
+        data object Close : Leave
+    }
+
+    private val pendingLeave = MutableStateFlow<Leave?>(null)
+    val confirmDiscardEdits = pendingLeave.map { it != null }
+
+    private fun canLeave(request: Leave): Boolean {
+        val edit = structuredEdits.state.value
+        if (markup.value.saving || edit.busy || pendingLeave.value != null) return false
+        if (!edit.unsaved) return true
+        pendingLeave.value = request
+        return false
+    }
+
+    /** True if the navigator should bring a newly opened document to the front. */
+    fun resolveStructuredEdits(discard: Boolean): Boolean {
+        val request = pendingLeave.value ?: return false
+        if (structuredEdits.state.value.busy) return false
+        pendingLeave.value = null
+        if (!discard) return false
+        structuredEdits.close()
+        when (request) {
+            is Leave.Open -> return open(request.uri, request.page, request.password)
+            Leave.ReturnToArchive -> popNested()
+            Leave.Close -> close()
+        }
+        return false
+    }
+
     /** Kinds of sensitive number in the open document, checked in the background after it settles. */
     val sensitive: StateFlow<SensitiveFindings?> = sensitiveScan(state.map { (it as? ReaderState.Ready)?.file })
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -152,8 +185,9 @@ class DocumentAnalysisViewModel @Inject constructor(
 
     fun visiblePdfPage(file: FileEntry): Int? = visiblePdfPage?.invoke(file.uri.toString())
 
-    fun open(uri: Uri, page: Int? = null, password: String? = null) {
-        if (markup.value.saving) return
+    fun open(uri: Uri, page: Int? = null, password: String? = null): Boolean {
+        if (!canLeave(Leave.Open(uri, page, password))) return false
+        structuredEdits.close()
         summary.cancel()
         discardMarkup()
         clearPdfSearch()
@@ -176,7 +210,7 @@ class DocumentAnalysisViewModel @Inject constructor(
                     progress.write(uri.toString(), "pdf-page", preview.page.toString())
                 }
                 if (preview != FilePreview.Unsupported) progress.markViewed(opened.file)
-                (preview as? FilePreview.Structured)?.let { structuredEdits.bind(opened.file.uri, opened.file.name, it) } ?: structuredEdits.close()
+                if (preview is FilePreview.Structured) structuredEdits.bind(opened.file.uri, opened.file.name, preview)
             }
             mutableState.value = opened
             if (opened is ReaderState.Ready) {
@@ -191,6 +225,7 @@ class DocumentAnalysisViewModel @Inject constructor(
                 }
             }
         }
+        return true
     }
 
     fun unlock(password: String) {
@@ -201,19 +236,18 @@ class DocumentAnalysisViewModel @Inject constructor(
     /** Opens an entry extracted from the archive now on screen; [popNested] goes back to that archive. */
     fun openNested(uri: Uri) {
         val current = saved.get<String>(OPEN_URI) ?: return
-        nestedReturn.addLast(current)
-        open(uri)
+        if (open(uri)) nestedReturn.addLast(current)
     }
 
     /** Returns to the archive that [openNested] left. False when nothing was left behind. */
     fun popNested(): Boolean {
-        val previous = nestedReturn.removeLastOrNull() ?: return false
-        open(Uri.parse(previous))
+        val previous = nestedReturn.lastOrNull() ?: return false
+        if (canLeave(Leave.ReturnToArchive) && open(Uri.parse(previous))) nestedReturn.removeLast()
         return true
     }
 
-    fun close() {
-        if (markup.value.saving) return
+    fun close(): Boolean {
+        if (!canLeave(Leave.Close)) return false
         printController.cancel()
         structuredEdits.close()
         discardMarkup()
@@ -227,6 +261,7 @@ class DocumentAnalysisViewModel @Inject constructor(
         saved.remove<Int>(OPEN_PAGE)
         nestedReturn.clear()
         mutableState.value = null
+        return true
     }
 
     fun changePage(index: Int) = pdfNavigation.select(index, explicit = true, password = pdfPassword)

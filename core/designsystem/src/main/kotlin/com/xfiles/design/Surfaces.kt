@@ -1,5 +1,10 @@
 package com.xfiles.design
 
+import android.annotation.TargetApi
+import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -13,24 +18,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+val LocalReduceTransparency = staticCompositionLocalOf { false }
 
 // Shared tint and edge treatments. Screens that overlap scrolling content can add a
 // FrostedBackdrop beneath selected controls; ordinary rows and cards use these fills alone.
@@ -42,17 +46,19 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Modifier.glass(shape: Shape, strength: Float = 0.45f): Modifier {
     val palette = LocalEzPalette.current
-    return this.then(remember(palette, shape, strength) { glassLayers(palette, shape, strength) })
+    val solid = LocalReduceTransparency.current
+    return this.then(remember(palette, shape, strength, solid) { glassLayers(palette, shape, strength, solid) })
 }
 
 /** The glass of every top and bottom bar, with a soft shadow, so they all read as one family. */
 @Composable
 fun Modifier.glassBar(shape: Shape = EzShapes.Bar, strength: Float = 0.45f): Modifier {
     val palette = LocalEzPalette.current
+    val solid = LocalReduceTransparency.current
     return this.then(
-        remember(palette, shape, strength) {
+        remember(palette, shape, strength, solid) {
             Modifier.chromeShadow(shape, palette.glassShadow, 3.dp)
-                .then(glassLayers(palette, shape, strength))
+                .then(glassLayers(palette, shape, strength, solid))
         },
     )
 }
@@ -61,10 +67,11 @@ fun Modifier.glassBar(shape: Shape = EzShapes.Bar, strength: Float = 0.45f): Mod
 @Composable
 fun Modifier.floatingGlass(shape: Shape = EzShapes.Pill, strength: Float = 0.55f): Modifier {
     val palette = LocalEzPalette.current
+    val solid = LocalReduceTransparency.current
     return this.then(
-        remember(palette, shape, strength) {
+        remember(palette, shape, strength, solid) {
             Modifier.chromeShadow(shape, palette.glassShadow, 4.dp)
-                .then(glassLayers(palette, shape, strength))
+                .then(glassLayers(palette, shape, strength, solid))
         },
     )
 }
@@ -73,10 +80,11 @@ fun Modifier.floatingGlass(shape: Shape = EzShapes.Pill, strength: Float = 0.55f
 @Composable
 fun Modifier.glassCard(shape: Shape = EzShapes.Card, strength: Float = 0.5f): Modifier {
     val palette = LocalEzPalette.current
+    val solid = LocalReduceTransparency.current
     return this.then(
-        remember(palette, shape, strength) {
+        remember(palette, shape, strength, solid) {
             Modifier.chromeShadow(shape, palette.glassShadow, 2.dp)
-                .then(glassLayers(palette, shape, strength))
+                .then(glassLayers(palette, shape, strength, solid))
         },
     )
 }
@@ -89,9 +97,10 @@ fun Modifier.glassCard(shape: Shape = EzShapes.Card, strength: Float = 0.5f): Mo
 @Composable
 fun Modifier.glassPanel(shape: Shape, elevation: Dp = 18.dp): Modifier {
     val palette = LocalEzPalette.current
+    val solid = LocalReduceTransparency.current
     return this.then(
-        remember(palette, shape, elevation) {
-            val fill = Brush.verticalGradient(listOf(palette.dialogSurface, palette.sheetSurface))
+        remember(palette, shape, elevation, solid) {
+            val fill = Brush.verticalGradient(listOf(palette.dialogSurface, palette.sheetSurface.copy(alpha = if (solid) 1f else 0.91f)))
             Modifier
                 .raised(shape, elevation, palette.glassShadow)
                 .background(fill, shape)
@@ -103,63 +112,72 @@ fun Modifier.glassPanel(shape: Shape, elevation: Dp = 18.dp): Modifier {
     )
 }
 
-private fun glassLayers(palette: EzPalette, shape: Shape, strength: Float): Modifier {
-    val alpha = palette.glassAlpha(strength)
-    val fill = Brush.verticalGradient(
-        listOf(
-            palette.glassTop.copy(alpha = alpha),
-            palette.glassBottom.copy(alpha = (alpha * 0.92f).coerceAtMost(1f)),
-        ),
-    )
-    return Modifier
-        .background(fill, shape)
-        .background(glowBrush(palette), shape)
-        .background(reflectionBrush(palette), shape)
-        .border(1.dp, edgeBrush(palette), shape)
-        .clip(shape)
+/** Video is independent of app theme. Keep white controls legible over bright frames. */
+@Composable
+fun Modifier.mediaGlass(shape: Shape): Modifier {
+    val solid = LocalReduceTransparency.current
+    return then(remember(shape, solid) { glassLayers(DarkPalette, shape, 0.72f, solid) })
 }
 
-/** The inner glow: brightest under the top edge, gone by the middle. */
-private fun glowBrush(palette: EzPalette) = Brush.verticalGradient(0f to palette.glassGlow, 0.45f to Color.Transparent)
+private fun glassLayers(palette: EzPalette, shape: Shape, strength: Float, solid: Boolean): Modifier {
+    if (solid) return Modifier.clip(shape).background(palette.dialogSurface).border(1.dp, palette.hairline, shape)
+    val alpha = palette.glassAlpha(strength)
+    val fill = Brush.verticalGradient(
+        0f to palette.glassTop.copy(alpha = alpha),
+        0.53f to palette.glassTop.copy(alpha = alpha * (0.54f + 0.46f * alpha)),
+        1f to palette.glassBottom.copy(alpha = alpha),
+    )
+    return Modifier.clip(shape)
+        .background(fill)
+        .background(glowBrush(palette))
+        .background(reflectionBrush(palette))
+        .border(1.dp, edgeBrush(palette), shape)
+}
 
-/** A stationary diagonal reflection; cached with the surface, without blur or offscreen captures. */
-private fun reflectionBrush(palette: EzPalette) = Brush.linearGradient(
-    0f to Color.White.copy(alpha = if (palette.dark) 0.10f else 0.20f),
-    0.32f to Color.Transparent,
-    0.72f to Color.Transparent,
-    1f to palette.glassGlow.copy(alpha = if (palette.dark) 0.025f else 0.06f),
+private fun glowBrush(palette: EzPalette) = Brush.verticalGradient(
+    0f to palette.glassGlow, 0.16f to Color.Transparent,
+    0.84f to Color.Transparent, 1f to palette.glassGlow,
 )
 
-/** The thin edge, bright along the top. */
-private fun edgeBrush(palette: EzPalette) = Brush.verticalGradient(listOf(palette.glassEdgeTop, palette.glassEdgeBottom))
+private fun reflectionBrush(palette: EzPalette) = Brush.linearGradient(
+    0f to palette.glassGlow,
+    0.28f to Color.Transparent,
+    0.82f to Color.Transparent,
+    1f to palette.glassGlow,
+)
+
+private fun edgeBrush(palette: EzPalette) = Brush.linearGradient(
+    0f to palette.glassEdgeTop, 0.39f to palette.glassEdgeBottom,
+    0.68f to palette.glassEdgeBottom, 1f to palette.glassEdgeTop,
+)
 
 /** A low platform shadow instead of expanded filled outlines that form visible rings on paper. */
 private fun Modifier.chromeShadow(shape: Shape, color: Color, elevation: Dp): Modifier = shadow(
     elevation = elevation,
     shape = shape,
     clip = false,
-    ambientColor = color.copy(alpha = 0.06f),
-    spotColor = color.copy(alpha = 0.10f),
+    ambientColor = color.copy(alpha = 0.14f),
+    spotColor = color.copy(alpha = 0.2f),
 )
 
 /** Solid surface with a soft drop shadow: document pages, the primary button, panels. */
 fun Modifier.raised(shape: Shape, elevation: Dp = 10.dp, tint: Color = ShadowInk): Modifier =
     shadow(elevation, shape, ambientColor = tint.copy(alpha = 0.18f), spotColor = tint.copy(alpha = 0.22f))
 
-private val ShadowInk = Color(0xFF312038)
+private val ShadowInk = Color(0xFF162949)
 
-/** The brand's red gradient (active chip, primary button). */
-val PrimaryGradient = Brush.linearGradient(listOf(Color(0xFFFF5B70), Color(0xFFF10A32), Color(0xFFC90023)))
+/** The brand's blue gradient (active chip, primary button). */
+val PrimaryGradient = Brush.linearGradient(listOf(Color(0xFF1279FF), Color(0xFF005FE8), Color(0xFF004AC7)))
 
-/** The gloss on red: a bright upper half that fades out, like the mockup's buttons. */
+/** The gloss on blue: a bright upper half that fades out, like the mockup's buttons. */
 private val PrimaryGloss = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = 0.38f),
-    0.48f to Color.White.copy(alpha = 0.10f),
+    0f to Color.White.copy(alpha = 0.22f),
+    0.25f to Color.White.copy(alpha = 0.04f),
     0.5f to Color.Transparent,
 )
 private val PrimaryEdge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f)))
 
-/** Glossy red: the primary button, the selected chip, the floating Open file. Same in both themes. */
+/** Glossy blue: the primary button, the selected chip. Same in both themes. */
 fun Modifier.glossyPrimary(shape: Shape, elevation: Dp = 12.dp): Modifier = this
     .raised(shape, elevation, EzColors.Primary)
     .background(PrimaryGradient, shape)
@@ -212,71 +230,90 @@ fun Modifier.selectionPop(selected: Boolean, dip: Float = 0.9f): Modifier {
     }
 }
 
-/**
- * Library background: the theme's gradient with red light and flowing ribbons.
- * Drawn once per size and theme into a bitmap, then blitted on each frame, so
- * scrolling never re-runs the gradients.
- */
 @Composable
-fun Modifier.libraryBackground(): Modifier {
+fun Modifier.libraryBackground(): Modifier = waveBackground(reader = false)
+
+@Composable
+fun Modifier.readerBackground(): Modifier = waveBackground(reader = true)
+
+// Record only the wallpaper. Text, document canvases and video surfaces stay on their own layers.
+@Composable
+private fun Modifier.waveBackground(reader: Boolean): Modifier {
     val palette = LocalEzPalette.current
-    return this.then(
-        remember(palette) {
-            Modifier.drawWithCache {
-                val image = rasterize {
-                    val base = Brush.linearGradient(palette.waveBase, Offset.Zero, Offset(size.width, size.height))
-                    val glowTop = Brush.radialGradient(
-                        listOf(palette.waveGlowTop, Color.Transparent),
-                        Offset(size.width * 0.85f, size.height * 0.08f),
-                        size.width * 0.75f,
-                    )
-                    val glowBottom = Brush.radialGradient(
-                        listOf(palette.waveGlowBottom, Color.Transparent),
-                        Offset(size.width * 0.05f, size.height * 0.75f),
-                        size.width * 0.9f,
-                    )
-                    drawRect(base)
-                    drawRect(glowTop)
-                    drawRect(glowBottom)
-                    drawRibbon(palette, top = true)
-                    drawRibbon(palette, top = false)
-                }
-                onDrawBehind { drawImage(image) }
+    if (LocalReduceTransparency.current) return background(palette.background)
+    if (Build.VERSION.SDK_INT >= 33 && LocalView.current.isHardwareAccelerated) {
+        val shader = remember { compileGlassShader(WaveShader) }
+        if (shader != null) return shaderBackground(shader, palette.dark, reader)
+    }
+    return drawWithCache {
+        val base = Brush.verticalGradient(if (reader) palette.readerBase else palette.waveBase)
+        val glow = Brush.radialGradient(
+            listOf(if (reader) palette.readerGlow else palette.waveGlowTop, Color.Transparent),
+            Offset(size.width * 0.85f, size.height * 0.1f), size.width.coerceAtLeast(1f),
+        )
+        val bottom = Brush.radialGradient(
+            listOf(palette.waveGlowBottom, Color.Transparent),
+            Offset(0f, size.height * 0.75f), size.width.coerceAtLeast(1f),
+        )
+        onDrawBehind {
+            drawRect(base)
+            drawRect(glow)
+            if (!reader) {
+                drawRect(bottom)
+                drawRibbon(palette, top = true)
             }
-        },
-    )
+            drawRibbon(palette, top = false, alpha = if (reader) 0.32f else 1f)
+        }
+    }
 }
 
-/** Reader background: calmer than the library's, so the page stands out. Cached per size and theme. */
-@Composable
-fun Modifier.readerBackground(): Modifier {
-    val palette = LocalEzPalette.current
-    return this.then(
-        remember(palette) {
-            Modifier.drawWithCache {
-                val image = rasterize {
-                    val base = Brush.verticalGradient(palette.readerBase)
-                    val glow = Brush.radialGradient(
-                        listOf(palette.readerGlow, Color.Transparent),
-                        Offset(size.width * 0.85f, size.height * 0.2f),
-                        size.width * 0.8f,
-                    )
-                    drawRect(base)
-                    drawRect(glow)
-                    drawRibbon(palette, top = false, alpha = 0.55f)
-                }
-                onDrawBehind { drawImage(image) }
-            }
-        },
-    )
+@TargetApi(33)
+internal fun compileGlassShader(source: String): RuntimeShader? = try {
+    RuntimeShader(source)
+} catch (failure: IllegalArgumentException) {
+    android.util.Log.w("XfilesGlass", "Shader unavailable, using standard glass", failure)
+    null
 }
 
-/** Draws [block] once into an offscreen bitmap the size of this node. */
-private fun CacheDrawScope.rasterize(block: DrawScope.() -> Unit): ImageBitmap {
-    val bitmap = ImageBitmap(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
-    CanvasDrawScope().draw(this, layoutDirection, Canvas(bitmap), size, block)
-    return bitmap
+@TargetApi(33)
+private fun Modifier.shaderBackground(shader: RuntimeShader, dark: Boolean, reader: Boolean): Modifier {
+    return drawWithCache {
+        shader.setFloatUniform("bounds", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
+        shader.setFloatUniform("dark", if (dark) 1f else 0f)
+        shader.setFloatUniform("intensity", if (reader) 0.22f else 1f)
+        val brush = ShaderBrush(shader)
+        onDrawBehind { drawRect(brush) }
+    }
 }
+
+private const val WaveShader = """
+uniform float2 bounds;
+uniform float dark;
+uniform float intensity;
+half4 main(float2 point) {
+    float2 uv = point / bounds;
+    float x = uv.x;
+    float y = uv.y;
+    float ridge = y + x * 0.65 + 0.045 * sin(6.1 * x);
+    float crest = ridge - 0.66;
+    float fold = ridge - 0.77 - 0.035 * sin(7.2 * x);
+    float tail = y + x * 0.50 - 1.10 + 0.03 * sin(6.0 * x);
+    float3 pearl = mix(float3(0.94, 0.97, 1.0), float3(0.035, 0.085, 0.18), dark);
+    float3 iris = mix(float3(0.82, 0.78, 1.0), float3(0.06, 0.07, 0.19), dark);
+    float3 blue = mix(float3(0.06, 0.58, 1.0), float3(0.01, 0.21, 0.62), dark);
+    float3 cyan = mix(float3(0.29, 0.91, 1.0), float3(0.02, 0.46, 0.88), dark);
+    float3 base = mix(pearl, iris, smoothstep(0.58, 1.43, ridge));
+    float3 result = mix(base, blue, 0.38 * smoothstep(0.20, 0.75, ridge));
+    result = mix(result, cyan, 0.66 * (1.0 - smoothstep(0.0, 0.15, abs(crest))));
+    result = mix(result, blue, smoothstep(-0.003, 0.005, crest) * (1.0 - smoothstep(0.0, 0.16, crest)));
+    result = mix(result, cyan, 0.8 * smoothstep(-0.005, 0.0, fold) * (1.0 - smoothstep(0.0, 0.13, fold)));
+    result = mix(result, iris, smoothstep(0.81, 1.13, ridge));
+    result = mix(result, blue, 0.62 * smoothstep(-0.006, 0.0, tail) * (1.0 - smoothstep(0.0, 0.09, tail)));
+    float glint = 1.0 - smoothstep(0.0, 0.0025, min(abs(crest), min(abs(fold), abs(tail))));
+    float3 rgb = mix(base, mix(result, float3(1.0), 0.62 * glint), intensity);
+    return half4(half3(rgb), 1.0);
+}
+"""
 
 /**
  * A flowing ribbon across the top right or the bottom: a filled wave with a
@@ -285,39 +322,39 @@ private fun CacheDrawScope.rasterize(block: DrawScope.() -> Unit): ImageBitmap {
 private fun DrawScope.drawRibbon(palette: EzPalette, top: Boolean, alpha: Float = 1f) {
     val w = size.width
     val h = size.height
-    val edge = Path()
-    val path = Path().apply {
-        if (top) {
-            moveTo(w * 0.35f, 0f)
-            cubicTo(w * 0.55f, h * 0.10f, w * 0.75f, h * 0.02f, w, h * 0.12f)
-            lineTo(w, 0f)
-            close()
-            edge.moveTo(w * 0.35f, 0f)
-            edge.cubicTo(w * 0.55f, h * 0.10f, w * 0.75f, h * 0.02f, w, h * 0.12f)
-        } else {
-            moveTo(0f, h * 0.70f)
-            cubicTo(w * 0.30f, h * 0.62f, w * 0.55f, h * 0.92f, w, h * 0.80f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-            edge.moveTo(0f, h * 0.70f)
-            edge.cubicTo(w * 0.30f, h * 0.62f, w * 0.55f, h * 0.92f, w, h * 0.80f)
-        }
-    }
+    if (w <= 0f || h <= 0f) return
     val colors = if (top) palette.ribbonTop else palette.ribbonBottom
-    drawPath(path, Brush.linearGradient(colors, Offset(0f, h * 0.6f), Offset(w, h)), alpha = alpha)
-    // The crest: a thin bright line that fades along the ribbon.
-    val crest = Brush.horizontalGradient(
-        listOf(Color.Transparent, palette.glassEdgeTop.copy(alpha = palette.glassEdgeTop.alpha * 0.7f), Color.Transparent),
-    )
-    drawPath(edge, crest, alpha = alpha, style = Stroke(width = 1.5.dp.toPx()))
+    val start = if (top) 0.67f else 1.08f
+    val end = if (top) -0.09f else 0.54f
+    val sheen = Brush.horizontalGradient(listOf(Color.Transparent, palette.glassEdgeTop, Color.Transparent))
+    for (layer in 0..2) {
+        val shift = layer * 0.045f
+        val edge = Path().apply {
+            moveTo(0f, h * (start + shift))
+            cubicTo(w * 0.36f, h * (start - 0.29f + shift),
+                w * 0.68f, h * (end + 0.45f + shift), w, h * (end + shift * 2))
+        }
+        val wave = Path().apply {
+            addPath(edge)
+            lineTo(w, h * (end + shift * 2 + 0.21f))
+            cubicTo(w * 0.59f, h * (end + 0.37f + shift),
+                w * 0.34f, h * (start - 0.04f + shift), 0f, h * (start + shift + 0.09f))
+            close()
+        }
+        val highlight = Brush.linearGradient(
+            listOf(Color.Transparent, colors[layer], colors[layer].copy(alpha = 0.12f)),
+            Offset(w * 0.31f, h * (start - 0.36f + shift)), Offset(w, h * (end + 0.54f + shift)),
+        )
+        drawPath(wave, highlight, alpha = alpha)
+        drawPath(edge, sheen, alpha = alpha * 0.8f, style = Stroke(width = 1.dp.toPx()))
+    }
 }
 
 @Composable
 fun Modifier.glassScreen(): Modifier {
     val palette = LocalEzPalette.current
     return drawWithCache {
-        val tint = palette.glassTop.copy(alpha = if (palette.dark) 0.22f else 0.36f)
+        val tint = palette.glassTop.copy(alpha = if (palette.dark) 0.12f else 0.18f)
         val reflection = Brush.linearGradient(
             0f to tint,
             0.34f to tint.copy(alpha = tint.alpha * 0.36f),

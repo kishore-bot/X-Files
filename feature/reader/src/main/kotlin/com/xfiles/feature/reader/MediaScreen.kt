@@ -38,7 +38,7 @@ import com.xfiles.core.documents.FileEntry
 
 /**
  * Hosts one media file: creates the ExoPlayer while the file is open, keeps its place across rotation and process
- * death, pauses it when the app leaves the screen, and hands the player to [MediaPlayerContent].
+ * death, and shares audio playback with the system while the reader stays open.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -114,8 +114,13 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
             true,
         )
         activePlayer.setHandleAudioBecomingNoisy(true)
+        if (!video) activePlayer.setWakeMode(C.WAKE_MODE_LOCAL)
         recovery?.let { activePlayer.trackSelectionParameters = it.tracks }
-        activePlayer.setMediaItem(recovery?.item ?: MediaItem.fromUri(file.uri), recovery?.position ?: resumeAt)
+        val item = recovery?.item ?: MediaItem.Builder().setUri(file.uri)
+            .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(file.name).build())
+            .build()
+        activePlayer.setMediaItem(item, recovery?.position ?: resumeAt)
+        val audioBinding = if (video) null else AudioBinding(context, activePlayer)
         activePlayer.playWhenReady = recovery?.play ?: resumePlaying
         handoff = null
         val monitor = MediaOutputMonitor(context, activePlayer, video)
@@ -128,12 +133,12 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
                 resumeAt = activePlayer.resumePosition(viewModel.positionToSave(activePlayer))
                 progress?.let { it.store.savePlayback(it.file, resumeAt, activePlayer.duration) }
             }
-            // Rotation keeps playing; leaving the app comes back paused.
+            // Restore play intent only across rotation. Background audio keeps its live player.
             resumePlaying = activePlayer.playWhenReady && activity?.isChangingConfigurations == true
         }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                val keepPlaying = activity?.isChangingConfigurations == true || pip.isInPictureInPicture.value
+                val keepPlaying = !video || activity?.isChangingConfigurations == true || pip.isInPictureInPicture.value
                 viewModel.cancelScrub(resume = keepPlaying)
                 keepPlace()
                 // Picture-in-Picture keeps the picture playing: the window shrinks, it is not left.
@@ -147,6 +152,7 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
             viewModel.detach(activePlayer)
             activePlayer.removeListener(playbackListener)
             monitor.close()
+            audioBinding?.close()
             activePlayer.release()
             session = null
         }

@@ -14,13 +14,18 @@ struct TextCopyEditor: View {
         NavigationStack {
             Group {
                 if ready {
-                    TextEditor(text: $draft).padding(.horizontal)
+                    TextEditor(text: $draft)
+                        .scrollContentBackground(.hidden)
+                        .padding(12)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+                        .padding(12)
                 } else if let error {
                     ContentUnavailableView("Text cannot be edited", systemImage: "doc.text", description: Text(error))
                 } else {
                     ProgressView("Loading text")
                 }
             }
+            .background { GlassWallpaper(intensity: 0.32) }
             .navigationTitle("Edit copy")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

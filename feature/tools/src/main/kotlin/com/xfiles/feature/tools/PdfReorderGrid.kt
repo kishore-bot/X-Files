@@ -181,7 +181,7 @@ private fun PdfReorderCell(
                 Icon(EzIcons.Rotate, contentDescription = "Turn page ${slot.id + 1}", tint = EzColors.Primary, modifier = Modifier.size(20.dp))
             }
             IconButton(onClick = onRemove, enabled = enabled) {
-                Icon(EzIcons.Delete, contentDescription = "Remove page ${slot.id + 1}", tint = EzColors.Accent, modifier = Modifier.size(20.dp))
+                Icon(EzIcons.Delete, contentDescription = "Remove page ${slot.id + 1}", tint = EzColors.Danger, modifier = Modifier.size(20.dp))
             }
         }
     }

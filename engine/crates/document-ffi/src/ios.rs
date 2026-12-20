@@ -333,10 +333,14 @@ fn tool(request: &Value, operation: &str, job: &IosJob) -> Result<Value, ReadErr
                             .iter()
                             .map(|value| unit(value).ok_or_else(|| invalid("invalid stroke point")))
                             .collect::<Result<Vec<_>, _>>()?;
+                        let width = match item.get("widthFraction") {
+                            Some(value) => unit(value).filter(|w| *w > 0.0).ok_or_else(|| invalid("invalid stroke width"))?,
+                            None => 0.005, // Older clients only sent the normalized points.
+                        };
                         marks.push(NativePdfAnnotation::Ink {
                             page,
                             color: 0xFFBD1738,
-                            width: 2.0,
+                            width,
                             strokes: vec![NativePdfStroke { points }],
                             style: NativePdfInkStyle::Pen,
                         });

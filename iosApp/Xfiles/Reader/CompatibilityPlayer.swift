@@ -103,6 +103,7 @@ struct CompatibilityPlayer: View {
                             player.selectSubtitle(id: nil)
                         }
                     }
+                    .glassList()
                     .navigationTitle("Media tracks")
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { tracksOpen = false } } }
                 }
@@ -111,7 +112,7 @@ struct CompatibilityPlayer: View {
         .task(id: url) { await start() }
         .onDisappear { stop() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { checkpoint() }
+            if phase != .active { checkpoint(pause: !ready || player?.state.videoInfo != nil) }
         }
     }
 
@@ -149,11 +150,26 @@ struct CompatibilityPlayer: View {
             active.setVolume(1)
             if resumePlaying && scenePhase == .active { active.resume() }
             ready = true
+            let controls = AudioControls()
+            defer { controls.close() }
+            if active.state.videoInfo == nil {
+                controls.connect(title: url.deletingPathExtension().lastPathComponent) { [weak active] action in
+                    guard let active else { return }
+                    switch action {
+                    case .play: active.resume()
+                    case .pause: active.pause()
+                    case .toggle: if active.state.isPlaying { active.pause() } else { active.resume() }
+                    case .seek(let time): active.seek(to: .seconds(time))
+                    }
+                }
+            }
             control?.install(owner: owner, supports: [.playback, .seek, .audio, .subtitles]) { [weak active] command in
                 guard let active else { return .unavailable("Playback has closed.") }
                 return send(command, to: active)
             }
             while !Task.isCancelled {
+                controls.update(position: Self.seconds(active.state.position), duration: Self.seconds(active.state.duration),
+                                rate: active.state.isPlaying ? 1 : 0)
                 try await Task.sleep(for: .seconds(1))
                 if let error = active.state.error { throw EngineError(message: error) }
                 onTime(max(0, Self.seconds(active.state.position)))
@@ -206,9 +222,9 @@ struct CompatibilityPlayer: View {
         return .done
     }
 
-    private func checkpoint() {
+    private func checkpoint(pause: Bool = true) {
         guard let player else { return }
-        player.pause()
+        if pause { player.pause() }
         if ready { onTime(max(0, Self.seconds(player.state.position))); onCheckpoint() }
     }
 

@@ -194,7 +194,7 @@ private fun PictureCell(
                 Icon(EzIcons.ChevronRight, contentDescription = "Move page ${index + 1} later", modifier = Modifier.size(18.dp))
             }
             IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.size(36.dp)) {
-                Icon(EzIcons.Close, contentDescription = "Remove page ${index + 1}", tint = EzColors.Accent, modifier = Modifier.size(18.dp))
+                Icon(EzIcons.Close, contentDescription = "Remove page ${index + 1}", tint = EzColors.Danger, modifier = Modifier.size(18.dp))
             }
         }
     }

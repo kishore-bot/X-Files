@@ -54,7 +54,7 @@ internal interface PdfSignaturesEntryPoint {
 private enum class SignatureTone(val color: Color?, val label: String) {
     Present(null, "Signature present · unverified"),
     Changed(Color(0xFFF0A020), "Unverified · signature range ends before the file"),
-    Damaged(EzColors.Primary, "Unverified · invalid signature range"),
+    Damaged(Color(0xFFD42040), "Unverified · invalid signature range"),
 }
 
 private fun toneOf(signatures: List<PdfSignatureInfo>): SignatureTone = when {

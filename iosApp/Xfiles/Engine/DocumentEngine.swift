@@ -32,6 +32,7 @@ struct EngineRequest: Encodable, Sendable {
     struct Markup: Encodable, Sendable {
         let kind: String
         var points: [Double]?
+        var widthFraction: Double?
         var left: Double?
         var top: Double?
         var right: Double?

@@ -90,6 +90,7 @@ struct FilyScreen: View {
                     }
                 }
             }
+            .glassList()
             .navigationTitle("Fily")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }

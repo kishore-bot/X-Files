@@ -73,6 +73,7 @@ struct StructuredReader: View {
         .sheet(item: $note) { item in
             NavigationStack {
                 ScrollView { Text(item.text).textSelection(.enabled).padding() }
+                    .glassList()
                     .navigationTitle("Footnote")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { note = nil } } }
@@ -91,6 +92,7 @@ struct StructuredReader: View {
                         contentsOpen = false
                     }
                 }
+                .glassList()
                 .navigationTitle("Contents")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { contentsOpen = false } } }
             }
@@ -146,7 +148,9 @@ struct StructuredReader: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .xfilesGlass(in: Capsule())
                 .padding(.horizontal)
             }
             if mode == .book {
@@ -169,6 +173,9 @@ struct StructuredReader: View {
                         }
                     } label: { Label("Reading settings", systemImage: "textformat.size") }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .xfilesGlass(in: RoundedRectangle(cornerRadius: 20))
                 .padding(.horizontal)
                 .padding(.bottom, 6)
             }
@@ -187,6 +194,8 @@ struct StructuredReader: View {
                 }
                 .toggleStyle(.button)
                 .font(.caption)
+                .padding(6)
+                .xfilesGlass(in: RoundedRectangle(cornerRadius: 18))
                 .padding(.horizontal)
                 .padding(.bottom, 6)
                 SheetSurface(rows: pages[active].items, columns: pages[active].columns,

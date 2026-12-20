@@ -84,6 +84,7 @@ struct DocumentTools: View {
                     ForEach(Operation.allCases) { item in Text(item.label).tag(Optional(item)) }
                 }
                 .disabled(task != nil)
+                .listRowBackground(Rectangle().fill(.regularMaterial))
                 if let operation {
                     if operation.needsFiles {
                         Section(operation.multipleFiles ? "Files in selection order" : "File") {
@@ -121,6 +122,7 @@ struct DocumentTools: View {
                 do { archiveFolder = try result.get() }
                 catch { self.error = error.localizedDescription }
             }
+            .glassList()
             .navigationTitle("Document tools")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }

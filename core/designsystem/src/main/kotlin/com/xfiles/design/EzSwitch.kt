@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** The app's switch: haptic toggle cue on every change, tinted with the accent colour. */
+/** The app's switch: haptic toggle cue on every change, tinted with the positive colour. */
 @Composable
 fun EzSwitch(
     checked: Boolean,
@@ -25,7 +25,7 @@ fun EzSwitch(
         modifier = modifier.size(width = 52.dp, height = 32.dp),
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedTrackColor = EzColors.Accent,
+            checkedTrackColor = EzColors.Positive,
             checkedThumbColor = EzColors.OnPrimary,
         ),
     )

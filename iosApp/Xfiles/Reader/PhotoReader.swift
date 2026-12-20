@@ -40,6 +40,24 @@ struct PhotoReader: View {
                 ProgressView("Loading image")
             }
         }
+        .overlay(alignment: .bottom) {
+            if image != nil {
+                HStack(spacing: 24) {
+                    Button("Rotate", systemImage: "rotate.right") { rotation = (rotation + 1) % 4 }
+                    Button("Zoom out", systemImage: "minus.magnifyingglass") { zoom = max(1, zoom - 0.5) }
+                        .disabled(zoom <= 1)
+                    Button("Zoom in", systemImage: "plus.magnifyingglass") { zoom = min(4, zoom + 0.5) }
+                        .disabled(zoom >= 4)
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .controlSize(.large)
+                .font(.title2)
+                .padding(12)
+                .xfilesGlass(in: Capsule())
+                .padding(.bottom, 12)
+            }
+        }
         .task(id: file.record.id) {
             let url = file.url
             let decoded = await Task.detached(priority: .userInitiated) { Self.readImage(url) }.value

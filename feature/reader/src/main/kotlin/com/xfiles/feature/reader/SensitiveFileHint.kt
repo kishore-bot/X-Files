@@ -96,8 +96,10 @@ internal fun SecureWindow(enabled: Boolean) {
     val context = LocalContext.current
     DisposableEffect(enabled, context) {
         val window = if (enabled) context.findActivity()?.window else null
-        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        val alreadySecure = ((window?.attributes?.flags ?: 0) and flag) != 0
+        if (!alreadySecure) window?.addFlags(flag)
+        onDispose { if (!alreadySecure) window?.clearFlags(flag) }
     }
 }
 

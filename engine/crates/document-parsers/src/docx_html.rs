@@ -1051,7 +1051,11 @@ for(const sec of secs){
   for(const h of heads)b2.appendChild(h.cloneNode(true));const at=b2.childNodes.length;
   let i=movable.length-1;
   while(!fits()&&i>0){b2.insertBefore(movable[i],b2.childNodes[at]||null);i--}
-  if(!fits())return false;
+  if(!fits()){
+   // The first row did not fit. Restore the original order before retrying the whole table.
+   for(const row of rows)body0.appendChild(row);
+   syncNotes();return false
+  }
   newPage();place(t2);return true
  }
  function place(e){

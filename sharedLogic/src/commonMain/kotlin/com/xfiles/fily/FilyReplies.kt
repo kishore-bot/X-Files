@@ -115,6 +115,7 @@ internal object FilyReplies {
         "busy" -> "That tool is busy. Wait for it to finish, then try again."
         "editor_confirmation_needed" -> "Your current draft is still open. Choose whether to replace it when you close Fily."
         "unsaved_annotations" -> "Save or discard your PDF annotations first."
+        "unsaved_edits" -> "Choose Save edited copy in viewer settings or discard your changes first."
         "no_document" -> "Open a file first."
         "unsupported_here" -> when (args.string("operation")) {
             "go_to_page", "next_page", "previous_page" -> "This file has no pages. Say scroll down instead."

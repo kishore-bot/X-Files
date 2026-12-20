@@ -51,6 +51,7 @@ struct PDFReader: View {
                     }
                     .padding(.leading, CGFloat(entry.depth * 12))
                 }
+                .glassList()
                 .navigationTitle("Contents")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { outlineOpen = false } } }
             }

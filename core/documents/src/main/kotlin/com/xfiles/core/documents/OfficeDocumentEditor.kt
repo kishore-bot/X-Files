@@ -38,6 +38,8 @@ class OfficeDocumentEditor @Inject constructor(
     /** A staged document. [source] is the copy made on open; [working] is the latest edit. */
     class WorkingCopy internal constructor(val name: String, val source: File) {
         internal var working: File = source
+        var revision: Long = 0
+            internal set
 
         val edited: Boolean get() = working != source
     }
@@ -129,6 +131,7 @@ class OfficeDocumentEditor @Inject constructor(
     private fun advance(copy: WorkingCopy, target: File) {
         val previous = copy.working
         copy.working = target
+        copy.revision++
         if (previous != copy.source) previous.delete()
     }
 

@@ -3,13 +3,10 @@ package com.xfiles.design
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,10 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,26 +23,25 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 val LocalHapticsEnabled = staticCompositionLocalOf { true }
 
 class EzNavItem(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
 
 @Composable
-fun EzNavigationBar(items: List<EzNavItem>, modifier: Modifier = Modifier) {
+fun EzNavigationBar(items: List<EzNavItem>, modifier: Modifier = Modifier, backdrop: FrostedBackdrop? = null) {
     val haptics = rememberHaptics()
     val reduced = LocalReducedMotion.current
     val selectedIndex = items.indexOfFirst { it.selected }
-    BoxWithConstraints(modifier.fillMaxWidth().floatingGlass(EzShapes.Bar).padding(6.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val surface = backdrop?.blur(Modifier.matchParentSize(), EzShapes.Pill) ?: Modifier.matchParentSize()
+        Box(surface.floatingGlass(strength = 0.62f))
         val itemWidth = maxWidth / items.size.coerceAtLeast(1)
         val pillOffset by animateDpAsState(
             itemWidth * selectedIndex.coerceAtLeast(0),
@@ -56,10 +49,11 @@ fun EzNavigationBar(items: List<EzNavItem>, modifier: Modifier = Modifier) {
             label = "navPill",
         )
         if (selectedIndex >= 0) {
-            val selectedColor = EzColors.Selected
-            val tint = remember(selectedColor) { Brush.verticalGradient(listOf(selectedColor, selectedColor.copy(alpha = 0.7f))) }
             Box(Modifier.matchParentSize()) {
-                Box(Modifier.offset(x = pillOffset).width(itemWidth).fillMaxHeight().background(tint, EzShapes.Large))
+                Box(
+                    Modifier.offset(x = pillOffset).width(itemWidth).fillMaxHeight()
+                        .padding(4.dp).glass(EzShapes.Pill, 0.82f),
+                )
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -70,51 +64,22 @@ fun EzNavigationBar(items: List<EzNavItem>, modifier: Modifier = Modifier) {
                     if (reduced) snap() else EzMotion.defaultEffects(),
                     label = "navTint",
                 )
-                Column(
+                Box(
                     Modifier.weight(1f).heightIn(min = 56.dp).pressScale(interaction)
                         .clip(EzShapes.Large)
                         .clickable(interaction, indication = null, role = Role.Tab) {
                             if (!item.selected) haptics.segment()
                             item.onClick()
                         }
-                        .semantics { selected = item.selected }
-                        .padding(vertical = 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                        .semantics {
+                            selected = item.selected
+                            contentDescription = item.label
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(item.icon, null, Modifier.size(EzSpacing.BarIcon).selectionPop(item.selected), tint)
-                    Text(
-                        item.label,
-                        color = tint,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (item.selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Icon(item.icon, null, Modifier.size(25.dp).selectionPop(item.selected), tint)
                 }
             }
         }
-    }
-}
-
-@Composable
-fun EzFloatingAction(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val haptics = rememberHaptics()
-    Row(
-        modifier.heightIn(min = 56.dp)
-            .pressScale(interaction, 0.94f).floatingGlass(EzShapes.Pill, 0.65f)
-            .clickable(interaction, indication = null, role = Role.Button) {
-                haptics.confirm()
-                onClick()
-            }
-            .padding(start = 10.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.size(36.dp).glossyPrimary(CircleShape, 4.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = EzColors.OnPrimary, modifier = Modifier.size(22.dp))
-        }
-        Text(text, color = EzColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }

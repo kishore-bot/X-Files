@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import MediaPlayer
 import SwiftUI
 
 struct MediaReader: View {
@@ -42,7 +43,7 @@ struct MediaReader: View {
                             .font(.caption)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(.regularMaterial, in: Capsule())
+                            .xfilesGlass(in: Capsule())
                     }
                     Menu {
                         Button("Playback options", systemImage: "slider.horizontal.3") { optionsOpen = true }
@@ -50,7 +51,7 @@ struct MediaReader: View {
                     } label: {
                         Label("Playback options", systemImage: "slider.horizontal.3")
                     }
-                    .padding(10)
+                    .padding(12).xfilesGlass(in: Capsule()).padding(8)
                 }
             } else {
                 ProgressView("Preparing media")
@@ -91,8 +92,22 @@ struct MediaReader: View {
                 let item = AVPlayerItem(asset: asset)
                 item.allowedAudioSpatializationFormats = [.monoAndStereo, .multichannel]
                 let active = AVPlayer(playerItem: item)
+                let controls = AudioControls()
+                if !facts.hasVideo {
+                    active.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+                    controls.connect(title: url.deletingPathExtension().lastPathComponent) { [weak active] command in
+                        guard let active else { return }
+                        switch command {
+                        case .play: active.play()
+                        case .pause: active.pause()
+                        case .toggle: if active.rate == 0 { active.play() } else { active.pause() }
+                        case .seek(let time): active.seek(to: CMTime(seconds: time, preferredTimescale: 600))
+                        }
+                    }
+                }
                 let usbRate = MediaUSBRatePreference()
                 defer {
+                    controls.close()
                     usbRate.clear(session: session)
                     usbAudioStatus = nil
                     active.pause()
@@ -140,6 +155,7 @@ struct MediaReader: View {
                         usbAudioStatus = nil
                     }
                     requestedPlay = active.timeControlStatus != .paused
+                    controls.update(position: active.currentTime().seconds, duration: duration, rate: Double(active.rate))
                     record(active)
                     try await Task.sleep(for: .seconds(1))
                 }
@@ -152,7 +168,10 @@ struct MediaReader: View {
         }
         .onDisappear { finish(); control?.remove(owner: owner) }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { finish() }
+            if phase != .active {
+                if diagnostics.hasVideo { finish() }
+                else if let player { record(player); onCheckpoint() }
+            }
         }
     }
 
@@ -230,6 +249,52 @@ struct MediaReader: View {
 }
 
 
+@MainActor
+final class AudioControls {
+    enum Action: Sendable { case play, pause, toggle, seek(Double) }
+    private var targets: [(MPRemoteCommand, Any)] = []
+    private var handler: ((Action) -> Void)?
+    private var title = ""
+
+    func connect(title: String, handler: @escaping (Action) -> Void) {
+        self.title = title
+        self.handler = handler
+        let center = MPRemoteCommandCenter.shared()
+        register(center.playCommand) { _ in .play }
+        register(center.pauseCommand) { _ in .pause }
+        register(center.togglePlayPauseCommand) { _ in .toggle }
+        register(center.changePlaybackPositionCommand) { event in
+            guard let seek = event as? MPChangePlaybackPositionCommandEvent else { return nil }
+            return .seek(seek.positionTime)
+        }
+    }
+
+    private func register(_ command: MPRemoteCommand, action: @escaping @Sendable (MPRemoteCommandEvent) -> Action?) {
+        let token = command.addTarget { @Sendable [weak self] event in
+            guard let request = action(event) else { return .commandFailed }
+            Task { @MainActor in self?.handler?(request) }
+            return .success
+        }
+        targets.append((command, token))
+    }
+
+    func update(position: Double, duration: Double, rate: Double) {
+        guard handler != nil else { return }
+        var info: [String: Any] = [MPMediaItemPropertyTitle: title, MPNowPlayingInfoPropertyPlaybackRate: rate]
+        if position.isFinite { info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = max(0, position) }
+        if duration.isFinite && duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    func close() {
+        guard handler != nil else { return }
+        for (command, token) in targets { command.removeTarget(token) }
+        targets.removeAll()
+        handler = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+}
+
 private struct MediaOptions: View {
     let player: AVPlayer
     let audio: AVMediaSelectionGroup?
@@ -280,6 +345,7 @@ private struct MediaOptions: View {
                     }
                 }
             }
+            .glassList()
             .navigationTitle("Playback options")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

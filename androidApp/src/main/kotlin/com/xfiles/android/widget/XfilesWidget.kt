@@ -42,6 +42,7 @@ import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import com.xfiles.android.R
 import com.xfiles.core.documents.FileEntry
 import com.xfiles.documents.DocumentKind
@@ -63,6 +64,7 @@ class XfilesWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Recents come from the stored list, read off the main thread; a failed read shows the empty hint.
         val recents = withContext(Dispatchers.IO) {
+            if (com.xfiles.android.AppLock.isEnabled(context)) return@withContext emptyList<FileEntry>()
             runCatching {
                 EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
                     .documents()
@@ -92,7 +94,7 @@ private fun colorsFor(context: Context) =
 @Composable
 private fun WidgetBody(recents: List<FileEntry>) {
     val context = LocalContext.current
-    val showFiles = LocalSize.current.height >= FullSize.height
+    val showFiles = LocalSize.current.height >= FullSize.height && !com.xfiles.android.AppLock.isEnabled(context)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -101,10 +103,9 @@ private fun WidgetBody(recents: List<FileEntry>) {
             .padding(12.dp),
     ) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Text(
-                text = context.getString(R.string.app_name),
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
-            )
+            // The wordmark: a blue X, then "files". Glance has no styled spans, so it is two texts.
+            Text(text = "X", style = TextStyle(color = ColorProvider(R.color.widget_wordmark_x), fontSize = 18.sp, fontWeight = FontWeight.Bold))
+            Text(text = "files", style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold))
             Spacer(GlanceModifier.defaultWeight())
             ActionButton(R.drawable.ic_widget_scan, context.getString(R.string.widget_scan), WidgetActions.button(context, WidgetActions.SCAN))
             Spacer(GlanceModifier.width(6.dp))

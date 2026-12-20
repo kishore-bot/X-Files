@@ -101,7 +101,6 @@ import com.xfiles.design.EzColors
 import com.xfiles.design.EzControlSheet
 import com.xfiles.design.EzDialog
 import com.xfiles.design.EzEmptyCard
-import com.xfiles.design.EzFloatingAction
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzNavItem
 import com.xfiles.design.EzNavigationBar
@@ -119,6 +118,7 @@ import com.xfiles.design.EzMotion
 import com.xfiles.design.LocalReducedMotion
 import com.xfiles.design.PrimaryActionButton
 import com.xfiles.design.rememberFrostedBackdrop
+import com.xfiles.design.FrostedBackdrop
 import com.xfiles.design.glass
 import com.xfiles.design.glassCard
 import com.xfiles.design.pressScale
@@ -189,8 +189,10 @@ fun LibraryScreen(
         mutableStateOf(HomeTab.entries.firstOrNull { it.name == tabPreferences.getString("tab", null) } ?: HomeTab.Library)
     }
     LaunchedEffect(tab) { tabPreferences.edit().putString("tab", tab.name).apply() }
+    var toolsOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(tabRequest) {
         val wanted = HomeTab.entries.firstOrNull { it.name == tabRequest } ?: return@LaunchedEffect
+        toolsOpen = false
         tab = wanted
         onTabRequestHandled()
     }
@@ -218,7 +220,6 @@ fun LibraryScreen(
     DisposableEffect(Unit) { onDispose(onStopSearch) }
     val window = LocalWindowInfo.current.containerDpSize
     val landscape = window.width >= 480.dp && window.width > window.height
-    var toolsOpen by rememberSaveable { mutableStateOf(false) }
     var foldersOpen by rememberSaveable { mutableStateOf(false) }
     val filyOpen = LocalFilyOpen.current
     LaunchedEffect(filyOpen) {
@@ -231,19 +232,10 @@ fun LibraryScreen(
     }
     val navItems = remember(tab, toolsOpen) {
         listOf(
-            EzNavItem("Library", EzIcons.Folder, tab == HomeTab.Library) { tab = HomeTab.Library },
-            EzNavItem("Recent", EzIcons.History, tab == HomeTab.Recent) { tab = HomeTab.Recent },
-            EzNavItem("Bookmarks", EzIcons.BookmarkOutline, tab == HomeTab.Bookmarks) { tab = HomeTab.Bookmarks },
-            EzNavItem("Tools", EzIcons.Apps, toolsOpen) { toolsOpen = true },
-        )
-    }
-    if (toolsOpen && !filyOpen) {
-        ToolsSheet(
-            onSelect = {
-                toolsOpen = false
-                onTools(it)
-            },
-            onDismiss = { toolsOpen = false },
+            EzNavItem("Library", EzIcons.Folder, !toolsOpen && tab == HomeTab.Library) { toolsOpen = false; tab = HomeTab.Library },
+            EzNavItem("Recent", EzIcons.History, !toolsOpen && tab == HomeTab.Recent) { toolsOpen = false; tab = HomeTab.Recent },
+            EzNavItem("Bookmarks", EzIcons.BookmarkOutline, !toolsOpen && tab == HomeTab.Bookmarks) { toolsOpen = false; tab = HomeTab.Bookmarks },
+            EzNavItem("Tools", EzIcons.Apps, toolsOpen) { picked.clear(); toolsOpen = true },
         )
     }
     if (foldersOpen && !filyOpen) {
@@ -390,6 +382,13 @@ fun LibraryScreen(
     val showingContentSearch = searchesInside && contentSearch.query == query
     val visibleHits = remember(contentSearch.hits, fileCategory) {
         contentSearch.hits.filter { fileCategory == LibraryCategory.All || fileCategory in libraryCategories(it.file.name) }
+    }
+    if (toolsOpen && !filyOpen) {
+        Column(Modifier.fillMaxSize()) {
+            ToolsPage(onTools, { toolsOpen = false }, Modifier.weight(1f))
+            LibraryDock(navItems, onOpen, Modifier.padding(horizontal = EzSpacing.Gutter, vertical = 10.dp))
+        }
+        return
     }
     val backdrop = rememberFrostedBackdrop()
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -566,18 +565,12 @@ fun LibraryScreen(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (tab != HomeTab.Bookmarks || topVisible) Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        AnimatedVisibility(
-                            visible = topVisible,
-                            enter = EzMotion.edgeEnter(reducedMotion),
-                            exit = EzMotion.edgeExit(reducedMotion),
-                        ) { GlassIconButton(EzIcons.ArrowUp, "Go to top", backToTop) }
-                        if (tab != HomeTab.Bookmarks) EzFloatingAction("Open file", EzIcons.Folder, onOpen)
-                    }
-                    EzNavigationBar(navItems, backdrop.blur(Modifier, EzShapes.Bar))
+                    AnimatedVisibility(
+                        visible = topVisible,
+                        enter = EzMotion.edgeEnter(reducedMotion),
+                        exit = EzMotion.edgeExit(reducedMotion),
+                    ) { GlassIconButton(EzIcons.ArrowUp, "Go to top", backToTop) }
+                    LibraryDock(navItems, onOpen, backdrop = backdrop)
                 }
             }
         }
@@ -588,6 +581,7 @@ fun LibraryScreen(
             onDismissRequest = { confirmClear = false },
             title = "Clear recent files?",
             text = "Your files stay in their original locations.",
+            destructive = true,
             confirmText = "Clear",
             onConfirm = {
                 confirmClear = false
@@ -604,6 +598,7 @@ fun LibraryScreen(
             onDismissRequest = { removingFolder = null },
             title = "Remove ${folder.name}?",
             text = "Xfiles will stop listing this folder and give up access to it. Your files stay where they are.",
+            destructive = true,
             confirmText = "Remove",
             onConfirm = {
                 removingFolder = null
@@ -645,4 +640,24 @@ private fun emptyNoun(category: LibraryCategory): String = when (category) {
     LibraryCategory.Code -> "code files"
     LibraryCategory.Data -> "data files"
     LibraryCategory.Archives -> "archives"
+}
+
+@Composable
+private fun LibraryDock(
+    items: List<EzNavItem>,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    backdrop: FrostedBackdrop? = null,
+) {
+    Row(
+        modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EzNavigationBar(items, Modifier.weight(1f), backdrop)
+        Box(Modifier.size(56.dp)) {
+            if (backdrop != null) Box(backdrop.blur(Modifier.matchParentSize(), CircleShape))
+            GlassIconButton(EzIcons.Plus, "Open file", onOpen, size = 56.dp)
+        }
+    }
 }

@@ -51,8 +51,10 @@ class FilyToolHost @Inject constructor(
     /** Runs a Fily tool that returns data (search, info, excerpt) and yields its compact JSON reply. */
     suspend fun run(tool: String, arguments: JsonObject): String = lock.withLock {
         withContext(Dispatchers.IO) {
+            if (com.xfiles.android.AppLock.isEnabled(context)) return@withContext """{"failed":true,"reason":"app_locked"}"""
             source.refresh()
-            executor.execute(tool, arguments)
+            val reply = executor.execute(tool, arguments)
+            if (com.xfiles.android.AppLock.isEnabled(context)) """{"failed":true,"reason":"app_locked"}""" else reply
         }
     }
 
@@ -62,6 +64,7 @@ class FilyToolHost @Inject constructor(
      */
     suspend fun handoff(tool: String, arguments: JsonObject): PendingIntent = lock.withLock {
         withContext(Dispatchers.IO) {
+            if (com.xfiles.android.AppLock.isEnabled(context)) throw AppFunctionAppUnknownException("app_locked")
             source.refresh()
             navigator.destination = null
             val reply = executor.execute(tool, arguments)

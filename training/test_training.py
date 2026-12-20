@@ -46,6 +46,23 @@ class DatasetTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             validate_row(row)
 
+    def test_app_context_is_evidence_but_not_a_target(self):
+        from targets import is_target
+        row = self.row("wake_reply")
+        row["tools"] = []
+        row["messages"][2:] = [
+            {"role": "user", "content": "Who signed this?"},
+            {"role": "assistant", "train": False, "content": json.dumps({
+                "kind": "tool", "name": "getDocumentExcerpt", "arguments": {"documentId": "doc_1"}})},
+            {"role": "tool", "content": '{"documentId":"doc_1","text":"Signed by Maya."}'},
+            {"role": "assistant", "content": '{"kind":"reply","text":"Maya.","citations":["doc_1"]}'},
+        ]
+        self.assertEqual([i for i, m in enumerate(row["messages"]) if is_target(m)], [5])
+        validate_row(row)
+        row["messages"][3]["train"] = True
+        with self.assertRaises(AssertionError):
+            validate_row(row)
+
     def test_latest_and_recent_use_different_sort(self):
         latest = json.loads(self.row("latest_resume")["messages"][-1]["content"])
         recent = json.loads(self.row("recent_not_latest")["messages"][-1]["content"])
