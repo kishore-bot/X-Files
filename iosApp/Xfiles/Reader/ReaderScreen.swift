@@ -226,12 +226,7 @@ private struct DocumentTranslation: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .onChange(of: index) { result = nil; problem = nil }
             .onChange(of: target) { result = nil; problem = nil }
-            .translationTask(configuration) { session in
-                guard parts.indices.contains(index) else { return }
-                defer { busy = false }
-                do { result = try await session.translate(parts[index]).targetText }
-                catch { problem = error.localizedDescription }
-            }
+            .translationTask(configuration, action: translate)
             .task {
                 do {
                     let content = try await Self.extract(file.url, kind: file.record.viewerKind, page: page)
@@ -244,6 +239,25 @@ private struct DocumentTranslation: View {
                     parts = content.parts
                     if languages.isEmpty { problem = "No translation languages available." }
                 } catch { problem = error.localizedDescription }
+            }
+        }
+    }
+
+    // The session stays in the Translation callback. Only text crosses the UI boundary.
+    private nonisolated func translate(_ session: TranslationSession) async {
+        let text = await MainActor.run { parts.indices.contains(index) ? parts[index] : nil }
+        guard let text else { return }
+        do {
+            let translated = try await session.translate(text).targetText
+            await MainActor.run {
+                if !Task.isCancelled { result = translated }
+                busy = false
+            }
+        } catch {
+            let message = error.localizedDescription
+            await MainActor.run {
+                if !Task.isCancelled { problem = message }
+                busy = false
             }
         }
     }
