@@ -23,6 +23,10 @@ internal class AppearanceStore @Inject constructor(@ApplicationContext private v
         ThemePreference.entries.find { it.name == settings.getString("theme", null) } ?: ThemePreference.System,
     )
     private val mutableHaptics = MutableStateFlow(settings.getBoolean("haptics", true))
+    private val mutableReduceMotion = MutableStateFlow(settings.getBoolean("reduceMotion", false))
+    private val mutableReduceTransparency = MutableStateFlow(settings.getBoolean("reduceTransparency", false))
+    val reduceMotion = mutableReduceMotion.asStateFlow()
+    val reduceTransparency = mutableReduceTransparency.asStateFlow()
     val theme = mutableTheme.asStateFlow()
     val haptics = mutableHaptics.asStateFlow()
 
@@ -68,6 +72,16 @@ internal class AppearanceStore @Inject constructor(@ApplicationContext private v
     }
 
     @Volatile private var pendingLauncherTheme: ThemePreference? = null
+
+    fun setReduceMotion(enabled: Boolean) {
+        settings.edit().putBoolean("reduceMotion", enabled).apply()
+        mutableReduceMotion.value = enabled
+    }
+
+    fun setReduceTransparency(enabled: Boolean) {
+        settings.edit().putBoolean("reduceTransparency", enabled).apply()
+        mutableReduceTransparency.value = enabled
+    }
 
     fun setHaptics(enabled: Boolean) {
         settings.edit().putBoolean("haptics", enabled).apply()

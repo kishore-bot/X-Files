@@ -105,7 +105,7 @@ fun BarIconButton(
     }
 }
 
-/** Filter chip: glass when idle, glossy red when selected, with an optional type icon. */
+/** Filter chip: glass when idle, glossy blue when selected, with an optional type icon. */
 @Composable
 fun EzChip(
     label: String,
@@ -179,7 +179,7 @@ fun EzTextButton(
     }
 }
 
-/** The screen's main action, in the red gradient. Use one per screen. */
+/** The screen's main action, in the blue gradient. Use one per screen. */
 @Composable
 fun PrimaryActionButton(
     text: String,
@@ -325,16 +325,14 @@ fun EzTopBar(
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = gutter, vertical = 8.dp)
-            .glassBar()
-            .padding(8.dp),
+            .padding(horizontal = gutter, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BarIconButton(EzIcons.Back, backLabel, onBack)
+        GlassIconButton(EzIcons.Back, backLabel, onBack)
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = EzColors.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -356,6 +354,7 @@ fun EzDialog(
     onConfirm: () -> Unit,
     dismissText: String,
     onDismiss: () -> Unit = onDismissRequest,
+    destructive: Boolean = false,
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
         Column(
@@ -368,7 +367,7 @@ fun EzDialog(
             Text(text, style = MaterialTheme.typography.bodyMedium, color = EzColors.TextSecondary)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 EzTextButton(dismissText, onDismiss, color = EzColors.TextSecondary)
-                EzTextButton(confirmText, onConfirm)
+                EzTextButton(confirmText, onConfirm, color = if (destructive) EzColors.Danger else EzColors.Accent)
             }
         }
     }

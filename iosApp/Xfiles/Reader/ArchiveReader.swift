@@ -58,6 +58,7 @@ struct ArchiveReader: View {
                         .disabled(job != nil)
                     }
                 }
+                .glassList()
                 .overlay {
                     if entries.isEmpty { ContentUnavailableView("Empty archive", systemImage: "archivebox") }
                 }
@@ -103,7 +104,7 @@ struct ArchiveReader: View {
                     Spacer()
                     Button("Cancel") { job?.cancel() }
                 }
-                .padding().background(.regularMaterial)
+                .padding().xfilesGlass(in: Capsule()).padding(.horizontal)
             }
         }
         .alert("Unlock ZIP", isPresented: Binding(

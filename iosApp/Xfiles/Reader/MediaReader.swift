@@ -43,7 +43,7 @@ struct MediaReader: View {
                             .font(.caption)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(.regularMaterial, in: Capsule())
+                            .xfilesGlass(in: Capsule())
                     }
                     Menu {
                         Button("Playback options", systemImage: "slider.horizontal.3") { optionsOpen = true }
@@ -51,7 +51,7 @@ struct MediaReader: View {
                     } label: {
                         Label("Playback options", systemImage: "slider.horizontal.3")
                     }
-                    .padding(10)
+                    .padding(12).xfilesGlass(in: Capsule()).padding(8)
                 }
             } else {
                 ProgressView("Preparing media")
@@ -345,6 +345,7 @@ private struct MediaOptions: View {
                     }
                 }
             }
+            .glassList()
             .navigationTitle("Playback options")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

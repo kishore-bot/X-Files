@@ -75,6 +75,7 @@ struct EpubNotebook: View {
                     }
                 }
             }
+            .glassList()
             .navigationTitle("Notebook")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

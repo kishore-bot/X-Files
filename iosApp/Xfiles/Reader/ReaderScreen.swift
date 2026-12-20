@@ -212,11 +212,15 @@ private struct DocumentTranslation: View {
                     }.disabled(busy)
                     if truncated { Text("Only the available preview text is included.") }
                     if busy { ProgressView("Translating") }
-                    if let result { Section("Translation") { Text(result).textSelection(.enabled) } }
+                    if let result {
+                        Section("Translation") { Text(result).textSelection(.enabled) }
+                            .listRowBackground(Rectangle().fill(.regularMaterial))
+                    }
                     Section("Original") { Text(parts[index]).textSelection(.enabled) }
                 } else if problem == nil { ProgressView("Reading text") }
                 if let problem { Text(problem).foregroundStyle(.secondary) }
             }
+            .glassList()
             .navigationTitle(file.record.viewerKind == .pdf ? "Translate page \(page + 1)" : "Translate document")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }

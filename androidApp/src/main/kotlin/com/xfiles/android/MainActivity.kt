@@ -57,6 +57,9 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.graphics.toArgb
 import com.xfiles.design.LocalFilyOpen
 import com.xfiles.design.LocalReducedMotion
+import com.xfiles.design.LocalReduceTransparency
+import com.xfiles.feature.tools.PdfDedicatedTool
+import com.xfiles.core.documents.PdfAction
 import com.xfiles.design.ReducedMotionMonitor
 import com.xfiles.design.glassScreen
 import com.xfiles.design.libraryBackground
@@ -201,9 +204,18 @@ class MainActivity : ComponentActivity() {
                     if (isWebLink(text)) sharedLink = text.trim() else navigator.openEditor("Shared text.txt", text)
                 }
             }
-            val reducedMotion by motion.reduced.collectAsStateWithLifecycle()
+            val systemReducedMotion by motion.reduced.collectAsStateWithLifecycle()
+            val reduceMotion by appearance.reduceMotion.collectAsStateWithLifecycle()
+            val reduceTransparency by appearance.reduceTransparency.collectAsStateWithLifecycle()
+            val reducedMotion = systemReducedMotion || reduceMotion
 
-            CompositionLocalProvider(LocalHapticsEnabled provides haptics, LocalReducedMotion provides reducedMotion, LocalMediaPip provides mediaPip, LocalFilyOpen provides showFily) {
+            CompositionLocalProvider(
+                LocalHapticsEnabled provides haptics,
+                LocalReducedMotion provides reducedMotion,
+                LocalReduceTransparency provides reduceTransparency,
+                LocalMediaPip provides mediaPip,
+                LocalFilyOpen provides showFily,
+            ) {
                 EzTheme(darkTheme = darkTheme) {
                     // The window behind the Compose tree follows the active palette, including any app theme override.
                     val windowColor = LocalEzPalette.current.background.toArgb()
@@ -217,6 +229,7 @@ class MainActivity : ComponentActivity() {
                             onDismissRequest = { navigator.resolveStructuredEdits(discard = false) },
                             title = "Discard unsaved changes?",
                             text = "To keep your changes, return to the document and choose Save edited copy in viewer settings.",
+                            destructive = true,
                             confirmText = "Discard changes",
                             onConfirm = { navigator.resolveStructuredEdits(discard = true) },
                             dismissText = "Keep editing",
@@ -236,6 +249,7 @@ class MainActivity : ComponentActivity() {
                             onDismissRequest = { navigator.resolveEditorRequest(replace = false) },
                             title = "Open another draft?",
                             text = "The current draft has unsaved changes.",
+                            destructive = true,
                             confirmText = "Discard and open",
                             onConfirm = { navigator.resolveEditorRequest(replace = true) },
                             dismissText = "Keep editing",
@@ -314,6 +328,10 @@ class MainActivity : ComponentActivity() {
                                         haptics = haptics,
                                         onTheme = appearance::setTheme,
                                         onHaptics = appearance::setHaptics,
+                                        reduceMotion = reduceMotion,
+                                        reduceTransparency = reduceTransparency,
+                                        onReduceMotion = appearance::setReduceMotion,
+                                        onReduceTransparency = appearance::setReduceTransparency,
                                         cloudCrash = cloudCrash,
                                         fily = rememberFilyAbout(),
                                         onClearSearchIndex = library::clearSearchFromSettings,
@@ -408,11 +426,18 @@ class MainActivity : ComponentActivity() {
                     pdfTools.open(OpenTool.Convert(target))
                     navigator.show(Route.Tools)
                 }
+                fun showPdf(target: OpenTool?) {
+                    pdfTools.open(target)
+                    navigator.show(Route.Tools)
+                }
                 when (tool) {
-                    LibraryTool.PdfTools -> {
-                        pdfTools.open(null)
-                        navigator.show(Route.Tools)
-                    }
+                    LibraryTool.PdfTools -> showPdf(null)
+                    LibraryTool.Merge -> showPdf(OpenTool.Pdf(PdfAction.Merge))
+                    LibraryTool.Split -> showPdf(OpenTool.Dedicated(PdfDedicatedTool.Split))
+                    LibraryTool.Compress -> showPdf(OpenTool.Dedicated(PdfDedicatedTool.Compress))
+                    LibraryTool.Reorder -> showPdf(OpenTool.Dedicated(PdfDedicatedTool.Reorder))
+                    LibraryTool.Sign -> showPdf(OpenTool.Dedicated(PdfDedicatedTool.Sign))
+                    LibraryTool.Protect -> showPdf(OpenTool.Pdf(PdfAction.Protect))
                     LibraryTool.ScanToPdf -> {
                         convert.openScanner()
                         convertTool(ConvertTool.ScanToPdf)

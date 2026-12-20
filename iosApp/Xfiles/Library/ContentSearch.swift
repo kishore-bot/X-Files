@@ -42,6 +42,7 @@ struct ContentSearch: View {
                     }
                 }
             }
+            .glassList()
             .navigationTitle("Search contents")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Words in your documents")

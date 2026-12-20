@@ -38,7 +38,7 @@ import androidx.compose.ui.window.PopupProperties
 fun EzControlBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     CompositionLocalProvider(LocalContentColor provides EzColors.Text) {
         Row(
-            modifier.fillMaxWidth().glassBar(strength = 0.96f).padding(horizontal = 4.dp),
+            modifier.fillMaxWidth().glassBar(strength = 0.78f).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )

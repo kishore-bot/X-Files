@@ -14,8 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import com.xfiles.design.EzChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,7 +45,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private enum class SettingsSection(val label: String) {
-    Appearance("Appearance"), Fily("Fily"), Search("Library search"), Diagnostics("Diagnostics"),
+    Appearance("Appearance"), Lock("App lock"), Fily("Fily"), Search("Library search"), Diagnostics("Diagnostics"),
 }
 
 @Composable
@@ -55,6 +54,10 @@ fun SettingsScreen(
     onAbout: () -> Unit,
     theme: ThemePreference,
     haptics: Boolean,
+    reduceMotion: Boolean,
+    reduceTransparency: Boolean,
+    onReduceMotion: (Boolean) -> Unit,
+    onReduceTransparency: (Boolean) -> Unit,
     appLock: Boolean,
     onAppLock: (Boolean) -> Unit,
     onTheme: (ThemePreference) -> Unit,
@@ -76,20 +79,25 @@ fun SettingsScreen(
             ) {
                 when (section) {
                     null -> item("settings") {
-                        Column(Modifier.fillMaxWidth().glassCard()) {
-                            Box(Modifier.padding(16.dp)) {
-                                SettingsSwitch("App lock", "Use biometrics or your screen lock. Hides widget recents and disables external assistant access.", appLock, onAppLock)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SettingsSection.entries.forEach { destination ->
+                                val icon = when (destination) {
+                                    SettingsSection.Appearance -> EzIcons.Theme
+                                    SettingsSection.Lock -> EzIcons.Lock
+                                    SettingsSection.Fily -> EzIcons.Mic
+                                    SettingsSection.Search -> EzIcons.Search
+                                    SettingsSection.Diagnostics -> EzIcons.Diagnostics
+                                }
+                                Box(Modifier.glassCard()) {
+                                    SettingsLink(icon, destination.label) { section = destination }
+                                }
                             }
-                            HorizontalDivider(color = EzColors.Hairline)
-                            SettingsLink(EzIcons.Theme, "Appearance", "Theme and touch feedback") { section = SettingsSection.Appearance }
-                            HorizontalDivider(color = EzColors.Hairline)
-                            SettingsLink(EzIcons.Mic, "Fily", "Assistant access, voice, and on-device model") { section = SettingsSection.Fily }
-                            HorizontalDivider(color = EzColors.Hairline)
-                            SettingsLink(EzIcons.Search, "Library search", "Manage the on-device search index") { section = SettingsSection.Search }
-                            HorizontalDivider(color = EzColors.Hairline)
-                            SettingsLink(EzIcons.Diagnostics, "Diagnostics", "Crash reporting preferences") { section = SettingsSection.Diagnostics }
-                            HorizontalDivider(color = EzColors.Hairline)
-                            SettingsLink(EzIcons.Info, "About Xfiles", "Version, release notes, and links", onAbout)
+                            Box(Modifier.glassCard()) { SettingsLink(EzIcons.Info, "About Xfiles", onClick = onAbout) }
+                        }
+                    }
+                    SettingsSection.Lock -> item("lock") {
+                        SettingsCard {
+                            SettingsSwitch("App lock", "Use biometrics or your screen lock. Hides widget recents and disables external assistant access.", appLock, onAppLock)
                         }
                     }
                     SettingsSection.Appearance -> item("appearance") {
@@ -97,10 +105,12 @@ fun SettingsScreen(
                             EzSectionHeader("Theme")
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ThemePreference.entries.forEach { option ->
-                                    FilterChip(selected = option == theme, onClick = { onTheme(option) }, label = { Text(option.label) })
+                                    EzChip(option.label, selected = option == theme, onClick = { onTheme(option) })
                                 }
                             }
-                            SettingsSwitch("Touch feedback", "Vibrate when you choose or finish an action.", haptics, onHaptics)
+                            SettingsSwitch("Reduce transparency", "Use solid cards and controls.", reduceTransparency, onReduceTransparency)
+                            SettingsSwitch("Reduce motion", "Limit transitions and spring effects.", reduceMotion, onReduceMotion)
+                            SettingsSwitch("Haptics", "Vibrate when you choose or finish an action.", haptics, onHaptics)
                         }
                     }
                     SettingsSection.Fily -> {

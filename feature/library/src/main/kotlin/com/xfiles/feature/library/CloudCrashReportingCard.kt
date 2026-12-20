@@ -73,7 +73,7 @@ internal fun CloudCrashReportingCard(reports: CloudCrashReporting) {
                 enabled -> "Future reports will be sent when Xfiles opens again."
                 else -> "Xfiles asks before sending each report."
             },
-            color = if (failed) EzColors.Accent else EzColors.TextSecondary,
+            color = if (failed) EzColors.Danger else EzColors.TextSecondary,
         )
     }
     if (confirming) AlertDialog(

@@ -28,7 +28,8 @@ struct PDFMarkupEditor: View {
                 if let image {
                     Picker("Annotation tool", selection: $mode) {
                         ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.segmented).padding(.horizontal)
+                    }.pickerStyle(.segmented).padding(6)
+                        .xfilesGlass(in: Capsule()).padding(.horizontal)
                     if mode == .note { Text("Tap to place a note").font(.caption).foregroundStyle(.secondary) }
                     drawing(image)
                     Button("Undo", systemImage: "arrow.uturn.backward") { if !marks.isEmpty { marks.removeLast() } }
@@ -39,6 +40,7 @@ struct PDFMarkupEditor: View {
                     ProgressView("Loading page")
                 }
             }
+            .background { GlassWallpaper(intensity: 0.25) }
             .navigationTitle("Annotate page \(page + 1)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

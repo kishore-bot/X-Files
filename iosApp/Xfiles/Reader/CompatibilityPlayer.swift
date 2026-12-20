@@ -103,6 +103,7 @@ struct CompatibilityPlayer: View {
                             player.selectSubtitle(id: nil)
                         }
                     }
+                    .glassList()
                     .navigationTitle("Media tracks")
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { tracksOpen = false } } }
                 }

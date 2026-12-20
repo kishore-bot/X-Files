@@ -94,7 +94,6 @@ import com.xfiles.design.EzChip
 import com.xfiles.design.EzColors
 import com.xfiles.design.EzDialog
 import com.xfiles.design.EzEmptyCard
-import com.xfiles.design.EzFloatingAction
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzNavItem
 import com.xfiles.design.EzNavigationBar
@@ -137,7 +136,7 @@ internal fun FileRow(
 ) {
     val reducedMotion = LocalReducedMotion.current
     val historyTint by animateColorAsState(
-        if (marked) EzColors.Selected else Color.Transparent,
+        if (marked) EzColors.Selected.copy(alpha = 0.58f) else Color.Transparent,
         if (reducedMotion) snap() else tween(180),
         label = "file history tint",
     )

@@ -114,6 +114,7 @@ private struct PrivacyShield: ViewModifier {
 
 struct SettingsScreen: View {
     @AppStorage("xfiles.lock") private var appLock = false
+    @AppStorage("xfiles.haptics") private var haptics = true
     @State private var verifying = false
     @State private var lockError: String?
     @Binding var appearance: Appearance
@@ -138,13 +139,17 @@ struct SettingsScreen: View {
                     Text(lockError ?? "Use Face ID, Touch ID or your device passcode when returning to Xfiles.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+                .listRowBackground(Rectangle().fill(.regularMaterial))
                 Section("Appearance") {
                     Picker("Theme", selection: $appearance) {
                         ForEach(Appearance.allCases) { theme in
                             Text(theme.rawValue.capitalized).tag(theme)
                         }
                     }
+                    .pickerStyle(.segmented)
+                    Toggle("Haptics", isOn: $haptics)
                 }
+                .listRowBackground(Rectangle().fill(.regularMaterial))
                 Section("About") {
                     LabeledContent("App", value: "Xfiles")
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
@@ -154,7 +159,9 @@ struct SettingsScreen: View {
                         Link("Source code", destination: source)
                     }
                 }
+                .listRowBackground(Rectangle().fill(.regularMaterial))
             }
+            .glassList()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
         }

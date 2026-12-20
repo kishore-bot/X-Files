@@ -86,7 +86,6 @@ import com.xfiles.design.EzChip
 import com.xfiles.design.EzColors
 import com.xfiles.design.EzDialog
 import com.xfiles.design.EzEmptyCard
-import com.xfiles.design.EzFloatingAction
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzNavItem
 import com.xfiles.design.EzNavigationBar
@@ -125,7 +124,7 @@ internal fun Header(
     ) {
         Text(
             "Xfiles",
-            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
             color = EzColors.Text,
             modifier = Modifier.weight(1f).semantics { heading() },
             maxLines = 1,
@@ -137,7 +136,7 @@ internal fun Header(
     }
 }
 
-/** The search pill: a red search icon, one line of text, a clear button while there is text. */
+/** The search pill: a blue search icon, one line of text, a clear button while there is text. */
 @Composable
 internal fun LibrarySearch(
     search: TextFieldState,
@@ -307,7 +306,7 @@ internal fun SearchNote(text: String, warning: Boolean = false) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
-        color = if (warning) EzColors.Accent else EzColors.TextSecondary,
+        color = if (warning) EzColors.Danger else EzColors.TextSecondary,
         modifier = RowGutter.padding(horizontal = 4.dp, vertical = 2.dp),
     )
 }
@@ -334,7 +333,7 @@ internal fun SelectionBar(count: Int, onOpen: (() -> Unit)?, onShare: () -> Unit
     }
 }
 
-/** The empty and no-results card: a red icon, a title and one line of explanation. */
+/** The empty and no-results card: an accent icon, a title and one line of explanation. */
 @Composable
 internal fun EmptyMessage(title: String, body: String, icon: ImageVector = EzIcons.Folder) {
     EzEmptyCard(title, body, icon, Modifier.padding(horizontal = EzSpacing.Gutter, vertical = 12.dp))

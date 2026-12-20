@@ -29,10 +29,10 @@ import androidx.compose.ui.unit.dp
 fun EzSectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
-        style = MaterialTheme.typography.titleSmall,
-        color = EzColors.TextSecondary,
+        style = MaterialTheme.typography.titleMedium,
+        color = EzColors.Text,
         modifier = modifier
-            .padding(start = 4.dp, top = 24.dp, bottom = 8.dp)
+            .padding(start = 4.dp, top = 16.dp, bottom = 6.dp)
             .semantics { heading() },
     )
 }
@@ -77,8 +77,16 @@ fun EzListItem(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (icon != null) {
-            Box(Modifier.size(44.dp).glass(EzShapes.Small, 0.9f), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = EzColors.Primary, modifier = Modifier.size(24.dp))
+            val colors = when (icon) {
+                EzIcons.Lock, EzIcons.Sparkles, EzIcons.Info -> EzBadgeColors.Violet
+                EzIcons.Image, EzIcons.Search, EzIcons.Diagnostics -> EzBadgeColors.Green
+                EzIcons.Archive, EzIcons.Unarchive -> EzBadgeColors.Orange
+                EzIcons.PdfFile -> EzBadgeColors.Red
+                EzIcons.Mic, EzIcons.ScanText -> EzBadgeColors.Indigo
+                else -> EzBadgeColors.Blue
+            }
+            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = EzBadgeColors.ink(colors), modifier = Modifier.size(27.dp))
             }
         }
         Column(Modifier.weight(1f)) {
