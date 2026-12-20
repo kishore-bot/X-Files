@@ -236,7 +236,8 @@ private struct DocumentTranslation: View {
                 do {
                     let content = try await Self.extract(file.url, kind: file.record.viewerKind, page: page)
                     guard !content.parts.isEmpty else { problem = "No readable text found."; return }
-                    let supported = await LanguageAvailability().supportedLanguages
+                    let supported = await Self.supportedLanguages()
+                    try Task.checkCancellation()
                     languages = supported.sorted { name($0) < name($1) }
                     target = languages.first { $0.languageCode == Locale.current.language.languageCode } ?? languages.first
                     truncated = content.truncated
@@ -245,6 +246,11 @@ private struct DocumentTranslation: View {
                 } catch { problem = error.localizedDescription }
             }
         }
+    }
+
+    // Keep the non-Sendable availability service on the same executor as its async getter.
+    private nonisolated static func supportedLanguages() async -> [Locale.Language] {
+        await LanguageAvailability().supportedLanguages
     }
 
     private nonisolated static func extract(_ url: URL, kind: DocumentKind, page: Int) async throws
