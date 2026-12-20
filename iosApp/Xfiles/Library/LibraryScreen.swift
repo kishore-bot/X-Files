@@ -16,7 +16,7 @@ struct LibraryScreen: View {
     @State private var deleteCandidate: DocumentRecord?
 
     private enum Panel: String, Identifiable {
-        case settings, contents, tools, fily, scanner, duplicates
+        case settings, contents, tools, fily, scanner, codes, duplicates
         var id: Self { self }
     }
 
@@ -73,6 +73,7 @@ struct LibraryScreen: View {
                         Button("Search contents", systemImage: "magnifyingglass") { panel = .contents }
                         Button("Document tools", systemImage: "wrench.and.screwdriver") { toolPreset = nil; panel = .tools }
                         Button("Scan document", systemImage: "doc.viewfinder") { panel = .scanner }
+                        Button("QR and barcode scanner", systemImage: "qrcode.viewfinder") { panel = .codes }
                         Button("Find duplicates", systemImage: "doc.on.doc") { panel = .duplicates }
                         Button("Ask Fily", systemImage: "sparkles") { panel = .fily }
                         Button("Settings", systemImage: "gearshape") { panel = .settings }
@@ -96,6 +97,7 @@ struct LibraryScreen: View {
                 case .contents: ContentSearch(library: model) { route.append($0) }
                 case .tools: DocumentTools(library: model, initial: nil, preset: toolPreset) { route.append($0) }
                 case .scanner: DocumentScanner(library: model) { route.append($0) }
+                case .codes: CodeScanner()
                 case .duplicates: DuplicateFiles(library: model)
                 case .fily:
                     FilyScreen(library: model, selected: nil, openFile: { route.append($0) }, goToPage: nil,

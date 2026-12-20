@@ -5,6 +5,8 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 It includes or downloads the following third-party components, each under its own licence:
 
+- Google ML Kit barcode scanning and on-device translation. Google Translate attribution artwork
+  is supplied by Google (https://docs.cloud.google.com/translate/attribution).
 - Material Symbols icons (https://github.com/google/material-design-icons), licensed under the
   Apache License 2.0; see core/designsystem/src/main/kotlin/com/xfiles/design/EzIcons.kt.
 - FFmpeg audio decoders (built by scripts/build-ffmpeg.sh), licensed under the GNU Lesser General

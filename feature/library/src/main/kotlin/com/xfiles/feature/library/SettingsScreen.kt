@@ -55,6 +55,8 @@ fun SettingsScreen(
     onAbout: () -> Unit,
     theme: ThemePreference,
     haptics: Boolean,
+    appLock: Boolean,
+    onAppLock: (Boolean) -> Unit,
     onTheme: (ThemePreference) -> Unit,
     onHaptics: (Boolean) -> Unit,
     cloudCrash: CloudCrashReporting,
@@ -75,6 +77,10 @@ fun SettingsScreen(
                 when (section) {
                     null -> item("settings") {
                         Column(Modifier.fillMaxWidth().glassCard()) {
+                            Box(Modifier.padding(16.dp)) {
+                                SettingsSwitch("App lock", "Use biometrics or your screen lock. Hides widget recents and disables external assistant access.", appLock, onAppLock)
+                            }
+                            HorizontalDivider(color = EzColors.Hairline)
                             SettingsLink(EzIcons.Theme, "Appearance", "Theme and touch feedback") { section = SettingsSection.Appearance }
                             HorizontalDivider(color = EzColors.Hairline)
                             SettingsLink(EzIcons.Mic, "Fily", "Assistant access, voice, and on-device model") { section = SettingsSection.Fily }

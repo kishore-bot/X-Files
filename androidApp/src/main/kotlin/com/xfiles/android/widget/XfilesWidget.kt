@@ -63,6 +63,7 @@ class XfilesWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Recents come from the stored list, read off the main thread; a failed read shows the empty hint.
         val recents = withContext(Dispatchers.IO) {
+            if (com.xfiles.android.AppLock.isEnabled(context)) return@withContext emptyList<FileEntry>()
             runCatching {
                 EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
                     .documents()
@@ -92,7 +93,7 @@ private fun colorsFor(context: Context) =
 @Composable
 private fun WidgetBody(recents: List<FileEntry>) {
     val context = LocalContext.current
-    val showFiles = LocalSize.current.height >= FullSize.height
+    val showFiles = LocalSize.current.height >= FullSize.height && !com.xfiles.android.AppLock.isEnabled(context)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()

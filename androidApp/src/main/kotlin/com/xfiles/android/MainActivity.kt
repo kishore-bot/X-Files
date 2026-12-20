@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
     private val motion by lazy { ReducedMotionMonitor(contentResolver) }
     /** Picture-in-Picture state for the player; provided to the UI through [LocalMediaPip]. */
     private val mediaPip = MediaPip()
+    private val appLock by lazy { AppLock(this) }
     private val openPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { pendingOpen.value = it } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -132,9 +133,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) captureOpenRequest(intent)
-        val initialDocument = if (savedInstanceState == null) pendingOpen.value.also { pendingOpen.value = null } else null
+        val initialDocument = if (savedInstanceState == null && !appLock.locked) pendingOpen.value.also { pendingOpen.value = null } else null
         initialDocument?.let { analysis.open(it) }
         setContent {
+            val allowPip = !appLock.enabled
+            SideEffect { mediaPip.allowed = allowPip }
+            if (appLock.locked) LockScreen(appLock::unlock) { moveTaskToBack(true) }
+            if (!appLock.opened) return@setContent
             val theme by appearance.theme.collectAsStateWithLifecycle()
             val haptics by appearance.haptics.collectAsStateWithLifecycle()
             val darkTheme = when (theme) {
@@ -150,7 +155,8 @@ class MainActivity : ComponentActivity() {
             SideEffect(reader != null, draft != null) { navigator.sync(reader != null, draft != null) }
 
             val openRequest by pendingOpen.collectAsStateWithLifecycle()
-            LaunchedEffect(openRequest) {
+            LaunchedEffect(openRequest, appLock.locked) {
+                if (appLock.locked) return@LaunchedEffect
                 val uri = openRequest ?: return@LaunchedEffect
                 pendingOpen.compareAndSet(uri, null)
                 navigator.openDocument(uri)
@@ -159,7 +165,8 @@ class MainActivity : ComponentActivity() {
             var selectedFiles by remember { mutableStateOf(emptyList<FileEntry>()) }
             var showFily by rememberSaveable { mutableStateOf(false) }
             val action by pendingAction.collectAsStateWithLifecycle()
-            LaunchedEffect(action) {
+            LaunchedEffect(action, appLock.locked) {
+                if (appLock.locked) return@LaunchedEffect
                 val requested = action ?: return@LaunchedEffect
                 pendingAction.compareAndSet(requested, null)
                 when (requested) {
@@ -177,7 +184,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val note by pendingNote.collectAsStateWithLifecycle()
-            LaunchedEffect(note) {
+            LaunchedEffect(note, appLock.locked) {
+                if (appLock.locked) return@LaunchedEffect
                 val (title, text) = note ?: return@LaunchedEffect
                 if (pendingNote.compareAndSet(note, null)) {
                     navigator.openEditor("${title.ifBlank { "Note" }.take(MAX_NOTE_NAME)}.txt", text)
@@ -186,7 +194,8 @@ class MainActivity : ComponentActivity() {
             // Shared text: a link is offered in a sheet; any other text opens in the editor, prefilled, to save.
             val sharedText by pendingSharedText.collectAsStateWithLifecycle()
             var sharedLink by rememberSaveable { mutableStateOf<String?>(null) }
-            LaunchedEffect(sharedText) {
+            LaunchedEffect(sharedText, appLock.locked) {
+                if (appLock.locked) return@LaunchedEffect
                 val text = sharedText ?: return@LaunchedEffect
                 if (pendingSharedText.compareAndSet(text, null)) {
                     if (isWebLink(text)) sharedLink = text.trim() else navigator.openEditor("Shared text.txt", text)
@@ -292,8 +301,13 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 entry<Route.About> { AboutScreen(onBack = navigator::back) }
+                                entry<Route.Codes> {
+                                    com.xfiles.feature.tools.CodeScanner(navigator::back, active = !appLock.locked)
+                                }
                                 entry<Route.Settings> {
                                     SettingsScreen(
+                                        appLock = appLock.enabled,
+                                        onAppLock = appLock::configure,
                                         onBack = navigator::back,
                                         onAbout = { navigator.show(Route.About) },
                                         theme = theme,
@@ -404,6 +418,7 @@ class MainActivity : ComponentActivity() {
                         convertTool(ConvertTool.ScanToPdf)
                     }
                     LibraryTool.ImageToText -> convertTool(ConvertTool.PictureToText)
+                    LibraryTool.Codes -> navigator.show(Route.Codes)
                     LibraryTool.ImagesToPdf -> convertTool(ConvertTool.PicturesToPdf)
                     LibraryTool.TextToPdf -> convertTool(ConvertTool.TextToPdf)
                     LibraryTool.NewText -> navigator.openEditor("Note.txt", "")
@@ -629,6 +644,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        appLock.foreground()
         preferHighestRefreshRate()
         library.refreshOnReturn()
     }
@@ -639,6 +655,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        appLock.background()
         motion.stop()
         // Changing the launcher icon is safe only once the app is in the background.
         appearance.applyPendingLauncherIcon()

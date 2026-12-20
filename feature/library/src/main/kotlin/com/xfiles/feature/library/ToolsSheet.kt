@@ -28,6 +28,7 @@ import com.xfiles.design.staggeredEnter
 enum class LibraryTool(val title: String, val subtitle: String, val icon: ImageVector) {
     PdfTools("PDF tools", "Merge, split, rotate, sign, add a password and more", EzIcons.PdfFile),
     ScanToPdf("Scan to PDF", "Use the camera, straighten and clean up pages", EzIcons.Camera),
+    Codes("QR and barcode scanner", "Scan a code and copy its contents", EzIcons.ScanText),
     ImageToText("Image to text", "Read text from a photo or the camera, on this device", EzIcons.ScanText),
     ImagesToPdf("Images to PDF", "Turn pictures into one PDF", EzIcons.Image),
     TextToPdf("Text to PDF", "Type or paste text and style it", EzIcons.Lines),
@@ -42,6 +43,7 @@ private val ToolGroups: List<Pair<String, List<LibraryTool>>> = listOf(
     "Documents" to listOf(
         LibraryTool.PdfTools,
         LibraryTool.ScanToPdf,
+        LibraryTool.Codes,
         LibraryTool.ImageToText,
         LibraryTool.ImagesToPdf,
         LibraryTool.TextToPdf,

@@ -252,6 +252,10 @@ fun ReaderScreen(
     }
     val chromeVisible = !canHideChrome || !chromeHidden
     val reducedMotion = LocalReducedMotion.current
+    var translating by remember(documentKey) { mutableStateOf(false) }
+    if (translating && preview != null && !filyOpen) {
+        TranslationDialog(preview, ui.visiblePdfPage, pdfText) { translating = false }
+    }
 
     val actions = buildList {
         if (ready != null && !ui.editingMarkup) {
@@ -315,6 +319,8 @@ fun ReaderScreen(
             }
             if (preview is FilePreview.Pdf || structuredDocument || !textOf?.content.isNullOrBlank()) {
                 add(ReaderAction("At a glance", EzIcons.Lightbulb) { onSummary() })
+                val label = if (preview is FilePreview.Pdf) "Translate page" else "Translate document"
+                add(ReaderAction(label, EzIcons.Lines) { translating = true })
             }
             if (preview is FilePreview.Text && (!isSvgName(fileName) || ui.showSource || ui.showSearch)) {
                 val percent = (textScale * 100).toInt()

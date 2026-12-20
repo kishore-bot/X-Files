@@ -1,5 +1,85 @@
 import SwiftUI
 import VisionKit
+import AVFoundation
+
+struct CodeScanner: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var code: String?
+    @State private var failure: String?
+    @State private var authorized = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let code {
+                    VStack(spacing: 20) {
+                        ScrollView { Text(code).textSelection(.enabled) }
+                        Button("Copy") { UIPasteboard.general.string = code }
+                        Button("Scan again") { self.code = nil }.buttonStyle(.borderedProminent)
+                    }.padding()
+                } else if let failure {
+                    ContentUnavailableView("Scanner unavailable", systemImage: "camera", description: Text(failure))
+                } else if authorized {
+                    LiveCodes(code: $code, failure: $failure)
+                } else {
+                    ProgressView("Checking camera access")
+                }
+            }
+            .navigationTitle("QR and barcode scanner")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .task {
+                guard DataScannerViewController.isSupported else {
+                    failure = "Live scanning is unsupported on this device."
+                    return
+                }
+                guard await AVCaptureDevice.requestAccess(for: .video), DataScannerViewController.isAvailable else {
+                    failure = "Check camera access in Settings."
+                    return
+                }
+                authorized = true
+            }
+        }
+    }
+}
+
+private struct LiveCodes: UIViewControllerRepresentable {
+    @Binding var code: String?
+    @Binding var failure: String?
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode()], recognizesMultipleItems: false,
+                                                isHighlightingEnabled: true)
+        scanner.delegate = context.coordinator
+        Task { @MainActor [weak scanner] in
+            do { try scanner?.startScanning() } catch { failure = error.localizedDescription }
+        }
+        return scanner
+    }
+    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {}
+    static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
+        scanner.delegate = nil
+        scanner.stopScanning()
+    }
+
+    @MainActor final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let parent: LiveCodes
+        init(_ parent: LiveCodes) { self.parent = parent }
+        func dataScanner(_ scanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+            for case .barcode(let barcode) in addedItems {
+                if let value = barcode.payloadStringValue, !value.isEmpty {
+                    scanner.stopScanning()
+                    parent.code = value
+                    return
+                }
+            }
+        }
+        func dataScanner(_ scanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+            parent.failure = error.localizedDescription
+        }
+    }
+}
 
 struct DocumentScanner: View {
     let library: LibraryModel

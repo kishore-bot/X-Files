@@ -15,6 +15,8 @@ import android.util.Rational
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -30,6 +32,7 @@ import kotlin.math.roundToInt
  * PiP parameters from here.
  */
 class MediaPip {
+    var allowed by androidx.compose.runtime.mutableStateOf(true)
     private val inPictureInPicture = MutableStateFlow(false)
 
     /** True while the activity is shown as a Picture-in-Picture window. */
@@ -48,6 +51,7 @@ class MediaPip {
      * so this fallback is only for API 30.
      */
     fun onUserLeaveHint(activity: Activity) {
+        if (!allowed) return
         val params = leaveParams ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) runCatching { activity.enterPictureInPictureMode(params) }
     }
@@ -59,6 +63,7 @@ class MediaPip {
     }
 
     internal fun enter(activity: Activity, spec: PipSpec) {
+        if (!allowed) return
         runCatching { activity.enterPictureInPictureMode(spec.toParams()) }
     }
 

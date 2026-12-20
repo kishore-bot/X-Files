@@ -38,7 +38,9 @@
             </array>
         </dict>
     </array>
-    <key>NSCameraUsageDescription</key><string>Use the camera to scan documents into Xfiles.</string>
+    <key>NSCameraUsageDescription</key><string>Scan documents, QR codes and barcodes with the camera.</string>
+    <key>NSFaceIDUsageDescription</key><string>Unlock Xfiles using Face ID when app lock is enabled.</string>
+    <key>UIBackgroundModes</key><array><string>audio</string></array>
     <key>NSMicrophoneUsageDescription</key><string>Use the microphone to dictate a question to Fily.</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>Convert your speech to text on this device for Fily.</string>
     <key>UILaunchScreen</key><dict/>
