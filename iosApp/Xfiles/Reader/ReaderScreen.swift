@@ -19,6 +19,7 @@ struct ReaderScreen: View {
     @State private var destinationAfterDismissal: FilyDestination?
     @State private var toolPreset: DocumentTools.Operation?
     @State private var chromeHidden = false
+    @State private var isBookmarked = false
 
     private enum Panel: String, Identifiable {
         case tools, fily, signatures, editText, markup, scanner, duplicates, contents, translation
@@ -81,14 +82,26 @@ struct ReaderScreen: View {
         })
         .statusBarHidden(chromeHidden)
         .persistentSystemOverlays(chromeHidden ? .hidden : .automatic)
-        .toolbar(chromeHidden ? .hidden : .visible, for: .navigationBar)
+        .toolbar(file?.record.viewerKind == .media || chromeHidden ? .hidden : .visible, for: .navigationBar)
         .navigationTitle(file?.record.name ?? "Reader")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let file {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    ShareLink(item: file.url) { Label("Share file", systemImage: "square.and.arrow.up") }
-                    Menu {
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 2) {
+                        Button {
+                            isBookmarked.toggle()
+                            Task { await library.bookmark(file.record.id) }
+                        } label: {
+                            Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
+                                .frame(width: 40, height: 40)
+                        }
+                        .accessibilityLabel(isBookmarked ? "Remove bookmark" : "Bookmark file")
+                        ShareLink(item: file.url) {
+                            Image(systemName: "square.and.arrow.up").frame(width: 40, height: 40)
+                        }
+                        .accessibilityLabel("Share file")
+                        Menu {
                         Button("Ask Fily", systemImage: "sparkles") { panel = .fily }
                         if #available(iOS 18.0, *), [.pdf, .text, .book, .office, .sheet, .slides].contains(file.record.viewerKind) {
                             Button(file.record.viewerKind == .pdf ? "Translate page" : "Translate document",
@@ -102,7 +115,17 @@ struct ReaderScreen: View {
                         if file.record.viewerKind == .text {
                             Button("Edit text copy", systemImage: "square.and.pencil") { panel = .editText }
                         }
-                    } label: { Label("Reader actions", systemImage: "ellipsis.circle") }
+                        if [.book, .office, .sheet, .slides].contains(file.record.viewerKind) {
+                            Button("Contents", systemImage: "list.bullet.rectangle") { _ = control.send(.contents) }
+                            if file.record.viewerKind == .book {
+                                Button("Notebook", systemImage: "book.closed") { _ = control.send(.notebook) }
+                            }
+                        }
+                        } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40) }
+                            .accessibilityLabel("Reader actions")
+                    }
+                    .buttonStyle(.plain)
+                    .xfilesGlass(in: Capsule())
                 }
             }
         }
@@ -136,6 +159,7 @@ struct ReaderScreen: View {
                 let opened = try await library.open(id)
                 if Task.isCancelled { return }
                 progress = ReaderProgress(record: opened.record, store: library.store)
+                isBookmarked = opened.record.bookmarked
                 currentPDFPage = startPage ?? opened.record.position.page
                 file = opened
             } catch {

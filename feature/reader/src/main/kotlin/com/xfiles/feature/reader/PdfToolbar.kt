@@ -26,6 +26,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,11 +65,17 @@ internal fun PdfToolbar(
     modifier: Modifier = Modifier,
     settingsOpen: Boolean = false,
     onEngage: () -> Unit = {},
+    pageStyle: PageStyle = PageStyle.Original,
+    onPageStyle: (PageStyle) -> Unit = {},
 ) {
     val haptics = rememberHaptics()
     val previous = if (page > 0) page - 1 else null
     val next = if (page < pageCount - 1) page + 1 else null
     var showPages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showSettings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var layout by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Continuous") }
+    var keepAwake by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var fitWidth by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     val filyOpen = LocalFilyOpen.current
     LaunchedEffect(filyOpen, settingsOpen) {
         if (filyOpen || settingsOpen) showPages = false
@@ -109,6 +118,31 @@ internal fun PdfToolbar(
                 if (pageCount > 1 && !grid) {
                     IconButton(onClick = { onEngage(); showPages = true }) { Icon(EzIcons.ListLines, "Page thumbnails") }
                 }
+                IconButton(onClick = { onEngage(); showSettings = true }) { Icon(EzIcons.Settings, "PDF settings") }
+            }
+        }
+    }
+    if (showSettings && !filyOpen && !settingsOpen) {
+        EzControlSheet({ showSettings = false }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("PDF settings", style = MaterialTheme.typography.headlineSmall)
+                Text("Page layout", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Single", "Continuous", "Two pages").forEach { option ->
+                        androidx.compose.material3.FilterChip(selected = layout == option, onClick = { layout = option }, label = { Text(option) })
+                    }
+                }
+                Text("Page color", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(PageStyle.Original, PageStyle.Sepia, PageStyle.Standard, PageStyle.Dark).forEach { style ->
+                        androidx.compose.material3.FilterChip(selected = pageStyle == style, onClick = { onPageStyle(style) }, label = { Text(when(style) { PageStyle.Original -> "White"; PageStyle.Standard -> "Gray"; PageStyle.Dark -> "Night"; PageStyle.Sepia -> "Sepia" }) })
+                    }
+                }
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Scroll direction", Modifier.weight(1f)); Text("Vertical", color = MaterialTheme.colorScheme.secondary) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Fit to width", Modifier.weight(1f)); Switch(fitWidth, { fitWidth = it }) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Keep screen awake", Modifier.weight(1f)); Switch(keepAwake, { keepAwake = it }) }
+                TextButton(onClick = { layout = "Continuous"; fitWidth = true; keepAwake = false; onPageStyle(PageStyle.Original) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Reset to defaults") }
             }
         }
     }
