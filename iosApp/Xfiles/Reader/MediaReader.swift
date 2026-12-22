@@ -10,6 +10,7 @@ struct MediaReader: View {
     let onCheckpoint: () -> Void
     var control: ReaderControl? = nil
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
     @AppStorage("xfiles.media.autoLosslessUSB") private var autoLosslessUSB = true
     @State private var player: AVPlayer?
     @State private var sidecar = MediaSubtitleSession()
@@ -22,6 +23,7 @@ struct MediaReader: View {
     @State private var nativeAttempt = 0
     @State private var diagnostics = MediaSourceDiagnostics()
     @State private var usbAudioStatus: String?
+    @State private var videoPlaying = false
 
     private struct Fallback {
         let seconds: Double
@@ -38,6 +40,9 @@ struct MediaReader: View {
                 VStack(spacing: 0) {
                     VideoPlayer(player: player).background(.black)
                         .overlay { TimedSidecarOverlay(session: sidecar) { player.currentTime().seconds } }
+                        .overlay(alignment: .top) { videoTopBar(player) }
+                        .overlay(alignment: .center) { videoTransport(player) }
+                        .overlay(alignment: .bottom) { videoTimeline(player) }
                     if let usbAudioStatus {
                         Label(usbAudioStatus, systemImage: "cable.connector")
                             .font(.caption)
@@ -173,6 +178,70 @@ struct MediaReader: View {
                 else if let player { record(player); onCheckpoint() }
             }
         }
+    }
+
+    private func videoTopBar(_ player: AVPlayer) -> some View {
+        HStack {
+            Button { dismiss() } label: { Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44).contentShape(Circle()) }
+                .xfilesGlass(in: Circle()).accessibilityLabel("Back")
+            Text(url.deletingPathExtension().lastPathComponent).font(.headline).lineLimit(1).frame(maxWidth: .infinity)
+            Menu {
+                Button("Playback options", systemImage: "slider.horizontal.3") { optionsOpen = true }
+                Button("Use compatibility playback", systemImage: "play.rectangle") { switchToFallback() }
+            } label: { Image(systemName: "ellipsis").font(.headline).frame(width: 48, height: 44) }
+                .xfilesGlass(in: Capsule()).accessibilityLabel("More video options")
+        }
+        .buttonStyle(.plain).padding(.horizontal, 12).padding(.top, 10)
+    }
+
+    private func videoTransport(_ player: AVPlayer) -> some View {
+        HStack(spacing: 28) {
+            Button { seek(player, by: -10) } label: { Image(systemName: "gobackward.10").font(.title2).frame(width: 56, height: 56) }
+            Button { player.rate == 0 ? player.play() : player.pause() } label: {
+                Image(systemName: videoPlaying ? "pause.fill" : "play.fill").font(.largeTitle).frame(width: 86, height: 86)
+            }
+            .simultaneousGesture(TapGesture().onEnded { videoPlaying.toggle() })
+            Button { seek(player, by: 10) } label: { Image(systemName: "goforward.10").font(.title2).frame(width: 56, height: 56) }
+        }
+        .foregroundStyle(.white).buttonStyle(.plain)
+        .background(.ultraThinMaterial, in: Capsule()).overlay(Capsule().stroke(.white.opacity(0.52), lineWidth: 1))
+        .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
+    }
+
+    private func videoTimeline(_ player: AVPlayer) -> some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+            let duration = max(player.currentItem?.duration.seconds ?? 0, 0)
+            let current = max(player.currentTime().seconds, 0)
+            VStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    Text(timeLabel(current)).font(.caption.monospacedDigit())
+                    Slider(value: Binding(get: { min(current, duration) }, set: { player.seek(to: CMTime(seconds: $0, preferredTimescale: 600)) }), in: 0...max(duration, 1))
+                        .tint(.white)
+                    Text(timeLabel(duration)).font(.caption.monospacedDigit())
+                }
+                HStack {
+                    Button { optionsOpen = true } label: { Label("Playback", systemImage: "slider.horizontal.3") }
+                    Spacer()
+                    Button { optionsOpen = true } label: { Image(systemName: "waveform") }
+                    Button { optionsOpen = true } label: { Image(systemName: "airplayvideo") }
+                }.font(.subheadline.weight(.medium))
+            }
+            .foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 10)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.52), lineWidth: 1))
+            .padding(.horizontal, 12).padding(.bottom, 10)
+        }
+    }
+
+    private func seek(_ player: AVPlayer, by offset: Double) {
+        let target = max(0, player.currentTime().seconds + offset)
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+    }
+
+    private func timeLabel(_ seconds: Double) -> String {
+        guard seconds.isFinite else { return "0:00" }
+        let value = max(0, Int(seconds))
+        return String(format: "%d:%02d", value / 60, value % 60)
     }
 
     private func installControl(_ active: AVPlayer) {

@@ -465,6 +465,11 @@ fun ReaderScreen(
                             settingsOpen = ui.actionsOpen,
                             onEngage = { onEvent(ReaderUiEvent.SetActionsOpen(false)) },
                             onZoom = { onEvent(ReaderUiEvent.SetPdfZoom(it)) },
+                            pageStyle = pageStyle,
+                            onPageStyle = { style ->
+                                pageStyle = style
+                                progress?.save("style", style.name)
+                            },
                         )
                     }
                     if (ui.showJump && !filyOpen) {

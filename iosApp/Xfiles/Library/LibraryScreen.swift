@@ -61,30 +61,56 @@ struct LibraryScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { GlassWallpaper() }
+            .sensoryFeedback(.impact(weight: .light), trigger: panel) { old, new in
+                haptics && old != new && new == .fily
+            }
             .navigationTitle(section == .tools ? "Tools" : "Xfiles")
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if section != .tools {
-                        Menu {
-                            Picker("File type", selection: $kind) {
-                                Label("All files", systemImage: "tray").tag(nil as DocumentKind?)
-                                ForEach(DocumentKind.allCases, id: \.self) { item in
-                                    Label(item.title, systemImage: item.symbol).tag(Optional(item))
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 2) {
+                        if section != .tools {
+                            Menu {
+                                Picker("File type", selection: $kind) {
+                                    Label("All files", systemImage: "tray").tag(nil as DocumentKind?)
+                                    ForEach(DocumentKind.allCases, id: \.self) { item in
+                                        Label(item.title, systemImage: item.symbol).tag(Optional(item))
+                                    }
                                 }
+                            } label: {
+                                Image(systemName: kind == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                                    .frame(width: 40, height: 40)
                             }
-                        } label: {
-                            Label("Filter file types", systemImage: kind == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                            .accessibilityLabel("Filter file types")
+                            Button { panel = .fily } label: {
+                                Image(systemName: "mic.fill")
+                                    .font(.system(size: 17, weight: .medium))
+                                    .frame(width: 38, height: 40)
+                            }
+                            .accessibilityLabel("Open Fily")
+                            Button { panel = .fily } label: {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(width: 40, height: 40)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .overlay(Circle().stroke(.white.opacity(0.72), lineWidth: 1))
+                                    .shadow(color: .blue.opacity(0.2), radius: 7, y: 3)
+                            }
+                            .accessibilityLabel("Ask Fily")
                         }
+                        Menu {
+                            Button("Search contents", systemImage: "magnifyingglass") { panel = .contents }
+                            Button("Document tools", systemImage: "wrench.and.screwdriver") { toolPreset = nil; panel = .tools }
+                            Button("Scan document", systemImage: "doc.viewfinder") { panel = .scanner }
+                            Button("QR and barcode scanner", systemImage: "qrcode.viewfinder") { panel = .codes }
+                            Button("Find duplicates", systemImage: "doc.on.doc") { panel = .duplicates }
+                            Button("Ask Fily", systemImage: "sparkles") { panel = .fily }
+                            Button("Settings", systemImage: "gearshape") { panel = .settings }
+                        } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40) }
+                            .accessibilityLabel("More actions")
                     }
-                    Menu {
-                        Button("Search contents", systemImage: "magnifyingglass") { panel = .contents }
-                        Button("Document tools", systemImage: "wrench.and.screwdriver") { toolPreset = nil; panel = .tools }
-                        Button("Scan document", systemImage: "doc.viewfinder") { panel = .scanner }
-                        Button("QR and barcode scanner", systemImage: "qrcode.viewfinder") { panel = .codes }
-                        Button("Find duplicates", systemImage: "doc.on.doc") { panel = .duplicates }
-                        Button("Ask Fily", systemImage: "sparkles") { panel = .fily }
-                        Button("Settings", systemImage: "gearshape") { panel = .settings }
-                    } label: { Label("More actions", systemImage: "ellipsis.circle") }
+                    .buttonStyle(.plain)
+                    .xfilesGlass(in: Capsule())
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -245,7 +271,31 @@ struct LibraryScreen: View {
 
     private var fileList: some View {
         let visible = results
-        return List(visible) { record in
+        if section == .library && !searchOrFilterActive {
+            let recent = model.documents.filter { $0.openedAt != nil }.sorted { ($0.openedAt ?? .distantPast) > ($1.openedAt ?? .distantPast) }.prefix(8)
+            return AnyView(ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if !recent.isEmpty {
+                        HStack { Text("Recent").font(.title2.bold()); Spacer(); Button("See All") { section = .recent }.font(.headline) }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 14) { ForEach(Array(recent)) { record in libraryCard(record, featured: true) } }
+                        }
+                    }
+                    HStack { Text("Library").font(.title2.bold()); Spacer(); Image(systemName: "arrow.up.arrow.down").foregroundStyle(.secondary) }
+                    if visible.isEmpty {
+                        ContentUnavailableView { Label("No files yet", systemImage: "tray") } description: { Text("Import PDFs, photos, media, and documents from Files.") } actions: {
+                            Button("Import files") { importing = true }.buttonStyle(.borderedProminent).disabled(model.importCount > 0)
+                        }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 18) {
+                            ForEach(visible) { record in libraryCard(record) }
+                        }
+                    }
+                }
+                .buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 20)
+            }.refreshable { await model.reload() })
+        }
+        return AnyView(List(visible) { record in
             NavigationLink(value: ReadDestination(id: record.id)) {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
@@ -308,6 +358,34 @@ struct LibraryScreen: View {
                     )
                 }
             }
+        })
+    }
+
+    private func libraryCard(_ record: DocumentRecord, featured: Bool = false) -> some View {
+        NavigationLink(value: ReadDestination(id: record.id)) {
+            VStack(alignment: .leading, spacing: 7) {
+                ZStack(alignment: .bottomLeading) {
+                    RoundedRectangle(cornerRadius: 24).fill(LinearGradient(colors: cardColors(record.viewerKind), startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Image(systemName: record.viewerKind.symbol).font(.system(size: featured ? 54 : 42, weight: .light)).foregroundStyle(.white.opacity(0.92)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if record.bookmarked { Image(systemName: "bookmark.fill").font(.caption).padding(10).foregroundStyle(.white) }
+                }
+                .frame(width: featured ? 220 : nil, height: featured ? 190 : 132).frame(maxWidth: featured ? nil : .infinity)
+                Text(record.name).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
+                if !featured { Text(ByteCountFormatter.string(fromByteCount: record.byteCount, countStyle: .file)).font(.caption).foregroundStyle(.secondary) }
+            }
+            .frame(maxWidth: featured ? nil : .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open \(record.name)")
+    }
+
+    private func cardColors(_ kind: DocumentKind) -> [Color] {
+        switch kind {
+        case .image: [.cyan, .blue]
+        case .media: [.indigo, .purple]
+        case .pdf: [.blue, .indigo]
+        case .book: [.orange, .red]
+        default: [.teal, .blue]
         }
     }
 
