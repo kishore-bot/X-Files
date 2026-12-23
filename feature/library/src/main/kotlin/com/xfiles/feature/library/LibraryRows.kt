@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -96,6 +95,7 @@ import com.xfiles.design.EzColors
 import com.xfiles.design.EzDialog
 import com.xfiles.design.EzEmptyCard
 import com.xfiles.design.EzIcons
+import com.xfiles.design.EzMotion
 import com.xfiles.design.EzNavItem
 import com.xfiles.design.EzNavigationBar
 import com.xfiles.design.EzSectionPill
@@ -138,12 +138,12 @@ internal fun FileRow(
     val reducedMotion = LocalReducedMotion.current
     val historyTint by animateColorAsState(
         if (marked) EzColors.Selected.copy(alpha = 0.58f) else Color.Transparent,
-        if (reducedMotion) snap() else tween(180),
+        if (reducedMotion) snap() else EzMotion.smooth(),
         label = "file history tint",
     )
     val historyOutline by animateColorAsState(
         if (marked) EzColors.Accent.copy(alpha = 0.58f) else Color.Transparent,
-        if (reducedMotion) snap() else tween(180),
+        if (reducedMotion) snap() else EzMotion.smooth(),
         label = "file history outline",
     )
     val interaction = remember { MutableInteractionSource() }

@@ -219,7 +219,7 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
     val pressed by interaction.collectIsPressedAsState()
     val scale = animateFloatAsState(
         targetValue = if (pressed && !reduced) pressedScale else 1f,
-        animationSpec = if (reduced) snap() else EzMotion.fastSpatial(),
+        animationSpec = if (reduced) snap() else EzMotion.interactive(),
         label = "pressScale",
     )
     return graphicsLayer {
@@ -245,7 +245,7 @@ fun Modifier.selectionPop(selected: Boolean, dip: Float = 0.9f): Modifier {
             scale.snapTo(1f)
         } else {
             if (justSelected) scale.snapTo(dip)
-            if (scale.value != 1f) scale.animateTo(1f, EzMotion.emphasis())
+            if (scale.value != 1f) scale.animateTo(1f, EzMotion.bouncy())
         }
     }
     return graphicsLayer {

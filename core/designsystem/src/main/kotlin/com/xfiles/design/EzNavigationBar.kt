@@ -1,7 +1,7 @@
 package com.xfiles.design
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +22,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -43,15 +44,17 @@ fun EzNavigationBar(items: List<EzNavItem>, modifier: Modifier = Modifier, backd
         val surface = backdrop?.blur(Modifier.matchParentSize(), EzShapes.Pill) ?: Modifier.matchParentSize()
         Box(surface.floatingGlass(strength = 0.7f))
         val itemWidth = maxWidth / items.size.coerceAtLeast(1)
-        val pillOffset by animateDpAsState(
-            itemWidth * selectedIndex.coerceAtLeast(0),
-            if (reduced) snap() else EzMotion.defaultSpatial(),
+        val pillIndex by animateFloatAsState(
+            selectedIndex.coerceAtLeast(0).toFloat(),
+            if (reduced) snap() else EzMotion.interactive(),
             label = "navPill",
         )
+        val itemPx = with(LocalDensity.current) { itemWidth.toPx() }
         if (selectedIndex >= 0) {
             Box(Modifier.matchParentSize()) {
                 Box(
-                    Modifier.offset(x = pillOffset).width(itemWidth).fillMaxHeight()
+                    Modifier.width(itemWidth).fillMaxHeight()
+                        .graphicsLayer { translationX = pillIndex * itemPx }
                         .padding(4.dp).glass(EzShapes.Pill, 0.82f),
                 )
             }
