@@ -82,11 +82,16 @@ fun EzListItem(
                 EzIcons.Image, EzIcons.Search, EzIcons.Diagnostics -> EzBadgeColors.Green
                 EzIcons.Archive, EzIcons.Unarchive -> EzBadgeColors.Orange
                 EzIcons.PdfFile -> EzBadgeColors.Red
-                EzIcons.Mic, EzIcons.ScanText -> EzBadgeColors.Indigo
+                EzIcons.ScanText -> EzBadgeColors.Indigo
                 else -> EzBadgeColors.Blue
             }
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = EzBadgeColors.ink(colors), modifier = Modifier.size(27.dp))
+                if (icon == EzIcons.Mic) {
+                    // The mic stands for Fily in rows, and Fily is always the orb.
+                    Box(Modifier.size(27.dp).filyOrb())
+                } else {
+                    Icon(icon, contentDescription = null, tint = EzBadgeColors.ink(colors), modifier = Modifier.size(27.dp))
+                }
             }
         }
         Column(Modifier.weight(1f)) {

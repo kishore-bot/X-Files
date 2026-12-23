@@ -15,6 +15,7 @@ import com.xfiles.core.documents.LibraryContentSearch
 import com.xfiles.core.documents.LibrarySearchRepository
 import com.xfiles.core.documents.PrintRequest
 import com.xfiles.core.documents.canPrint
+import com.xfiles.documents.DocumentKind
 import com.xfiles.documents.library.LibraryCategory
 import com.xfiles.documents.library.libraryCategories
 import com.xfiles.documents.search.FileNameIndex
@@ -95,8 +96,11 @@ class LibraryViewModel @Inject constructor(
         mutableTabRequest.value = name
     }
 
-    /** Names indexed once per list change (on a background dispatcher), not once per keystroke. */
-    private val fileCorpus: Flow<Corpus> = corpus(library.map { it.files })
+    /**
+     * Files Xfiles has no viewer for (app caches, unfinished downloads) are left out; Tidy up still counts them.
+     * Names are indexed once per list change (on a background dispatcher), not once per keystroke.
+     */
+    private val fileCorpus: Flow<Corpus> = corpus(library.map { found -> found.files.filter { it.kind != DocumentKind.Unknown } })
     private val recentCorpus: Flow<Corpus> = corpus(documents.recents)
 
     /** The lists for the query and filter; ranked off the main thread so big libraries stay smooth. */
