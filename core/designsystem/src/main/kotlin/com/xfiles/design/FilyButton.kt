@@ -11,55 +11,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 
 val LocalFilyOpen = compositionLocalOf { false }
 
+/** The Fily button of every bar: the colour orb, ringed while Fily is open. [orb] is its drawn size inside a 48dp target. */
 @Composable
-fun FilyButton(onClick: () -> Unit) {
+fun FilyButton(modifier: Modifier = Modifier, orb: Dp = 32.dp, onClick: () -> Unit) {
     val open = LocalFilyOpen.current
-    val colors = MaterialTheme.colorScheme
-    val haptics = rememberHaptics()
-    IconToggleButton(
-        modifier = Modifier.size(48.dp),
-        checked = open,
-        onCheckedChange = { haptics.tick(); onClick() },
-        colors = IconButtonDefaults.iconToggleButtonColors(
-            checkedContainerColor = colors.primaryContainer,
-            checkedContentColor = colors.onPrimaryContainer,
-        ),
-    ) {
-        Icon(EzIcons.Mic, if (open) "Close Fily" else "Ask Fily", modifier = Modifier.size(24.dp))
-    }
-}
-
-/** Fily's glass orb, beside the library's header bar. */
-@Composable
-fun FilyOrb(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
     Box(
         modifier
             .size(48.dp)
             .pressScale(interaction, 0.9f)
-            .filyOrb()
-            .clickable(interaction, indication = null, role = Role.Button) {
+            .clip(CircleShape)
+            .toggleable(open, interaction, indication = null, role = Role.Button) {
                 haptics.tick()
                 onClick()
             }
-            .semantics { contentDescription = "Ask Fily" },
-    )
+            .semantics { contentDescription = if (open) "Close Fily" else "Ask Fily" },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (open) Box(Modifier.size(orb + 8.dp).border(2.dp, EzColors.Accent, CircleShape))
+        Box(Modifier.size(orb).filyOrb())
+    }
 }
 
 /** The orb itself: a blue and violet glass ball with a highlight. */

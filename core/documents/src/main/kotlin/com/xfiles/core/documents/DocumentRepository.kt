@@ -151,9 +151,9 @@ class DocumentRepository @Inject constructor(
     }
 
     suspend fun clearRecents() = withContext(io) {
-        val previous = readRecents()
+        val previous = readRecords()
         saveRecents(emptyList())
-        previous.forEach { releaseIfUnused(it.uri) }
+        previous.forEach { releaseIfUnused(it.file.uri) }
         mutableRecents.value = emptyList()
     }
 
@@ -296,8 +296,11 @@ class DocumentRepository @Inject constructor(
     suspend fun summary(text: String) = analyzer.summarize(text)
 
     /** Recents ranked by frecency (see [byFrecency]), read fresh from the store. */
-    private fun readRecents(): List<FileEntry> =
-        readRecords().byFrecency(System.currentTimeMillis(), { it.visits }).map { it.file }
+    private fun readRecents(): List<FileEntry> = readRecords().ranked()
+
+    /** Files Xfiles has no viewer for are kept in the store but not listed. */
+    private fun List<RecentRecord>.ranked(): List<FileEntry> =
+        byFrecency(System.currentTimeMillis(), { it.visits }).map { it.file }.filter { it.kind != DocumentKind.Unknown }
 
     /** The stored records in last-opened order; [publish] ranks them for display. */
     private fun readRecords(): List<RecentRecord> {
@@ -321,7 +324,7 @@ class DocumentRepository @Inject constructor(
     }
 
     private fun publish(records: List<RecentRecord>) {
-        mutableRecents.value = records.byFrecency(System.currentTimeMillis(), { it.visits }).map { it.file }
+        mutableRecents.value = records.ranked()
     }
 
     private fun readBookmarks(): List<FileBookmark> {

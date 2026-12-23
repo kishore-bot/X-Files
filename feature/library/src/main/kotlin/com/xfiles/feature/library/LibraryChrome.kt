@@ -1,6 +1,5 @@
 package com.xfiles.feature.library
 
-import com.xfiles.design.FilyOrb
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -128,17 +127,16 @@ internal fun Header(
             style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        if (onFolders != null || onVoice != null || onSettings != null) {
+        if (onFolders != null || onSettings != null) {
             Row(
                 Modifier.glassCard(EzShapes.Pill, 0.5f).padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onFolders != null) BarIconButton(EzIcons.Folder, "Manage folders", onFolders)
-                if (onVoice != null) FilyButton(onVoice)
                 if (onSettings != null) BarIconButton(EzIcons.Settings, "Settings", onSettings)
             }
-            if (onVoice != null) FilyOrb(onVoice)
         }
+        if (onVoice != null) FilyButton(orb = 40.dp, onClick = onVoice)
     }
 }
 

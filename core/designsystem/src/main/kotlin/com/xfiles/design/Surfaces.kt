@@ -327,10 +327,10 @@ half4 main(float2 point) {
     float upper = y + x * 0.80 - 0.62 + sway;
     float middle = y + x * 0.52 - 0.80 + 0.55 * sway;
     float lower = y + x * 0.62 - 1.26 - 0.7 * sway;
-    float3 pearl = mix(float3(0.955, 0.965, 1.0), float3(0.020, 0.040, 0.105), dark);
-    float3 iris = mix(float3(0.800, 0.745, 1.0), float3(0.050, 0.055, 0.170), dark);
-    float3 azure = mix(float3(0.160, 0.610, 1.0), float3(0.010, 0.230, 0.720), dark);
-    float3 aqua = mix(float3(0.560, 0.930, 1.0), float3(0.030, 0.360, 0.860), dark);
+    float3 pearl = mix(float3(0.955, 0.965, 1.0), float3(0.018, 0.030, 0.068), dark);
+    float3 iris = mix(float3(0.800, 0.745, 1.0), float3(0.036, 0.040, 0.100), dark);
+    float3 azure = mix(float3(0.160, 0.610, 1.0), float3(0.018, 0.115, 0.310), dark);
+    float3 aqua = mix(float3(0.560, 0.930, 1.0), float3(0.026, 0.155, 0.370), dark);
     float3 base = mix(pearl, iris, smoothstep(0.75, 1.75, y + x * 0.55));
     float3 silk = mix(base, aqua, 0.50 * fold(upper + 0.10, 0.14, 0.46 * flare));
     silk = mix(silk, azure, 0.90 * fold(upper, 0.014, 0.26 * flare));
@@ -341,8 +341,8 @@ half4 main(float2 point) {
     float sheen = 0.5 * exp(-2600.0 * (upper - 0.020) * (upper - 0.020));
     sheen += 0.4 * exp(-2200.0 * (middle - 0.026) * (middle - 0.026));
     sheen += 0.3 * exp(-2600.0 * (lower - 0.024) * (lower - 0.024));
-    float3 light = mix(float3(1.0), float3(0.200, 0.600, 1.0), dark);
-    silk = mix(silk, light, sheen * mix(0.72, 0.62, dark));
+    float3 light = mix(float3(1.0), float3(0.150, 0.330, 0.560), dark);
+    silk = mix(silk, light, sheen * mix(0.72, 0.45, dark));
     float3 rgb = mix(base, silk, intensity);
     return half4(half3(rgb), 1.0);
 }

@@ -43,7 +43,7 @@ class FilyDocumentsSource @Inject constructor(
     suspend fun refresh() = withContext(Dispatchers.IO) {
         documents.loadRecents()
         linked = try {
-            folders.scan(reuseRecent = true).files
+            folders.scan(reuseRecent = true).files.filter { it.kind != DocumentKind.Unknown }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
