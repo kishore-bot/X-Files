@@ -84,7 +84,7 @@ fun EzSlider(
     val end = valueRange.endInclusive
     val interaction = remember { MutableInteractionSource() }
     // Only the state overload takes a custom thumb and track; the caller still owns the value.
-    val state = remember(start, end) { SliderState(value = value.coerceIn(start, end), valueRange = start..end) }
+    val state = remember(start, end) { SliderState(value.coerceIn(start, end), 0, start..end) }
     SideEffect { state.value = value.coerceIn(start, end) }
     val rest = EzColors.SliderTrack
     Slider(
