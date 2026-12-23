@@ -56,7 +56,7 @@ class FilyPersonal(private val memory: FilyMemory, private val reminders: FilyRe
             is PersonalRequest.CancelReminder -> cancel(asked.about)
             PersonalRequest.FindExpiries -> if (contentAllowed) findInLibrary(today, tools, progress) else CONTENT_OFF
             null -> if (open == null && question.containsMatchIn(request)) {
-                memory.about(request).firstOrNull()?.let { "You told me: “$it”" }
+                noteAnswering(request)?.let { "You told me: “$it”" }
             } else {
                 null
             }
@@ -168,6 +168,15 @@ class FilyPersonal(private val memory: FilyMemory, private val reminders: FilyRe
         }
     }
 
+    /**
+     * The note that answers a question asked without naming the notes. The word that says what is wanted
+     * ("number", "file") has to be in the note too: where the passport is kept doesn't answer "what is my passport number?".
+     */
+    private fun noteAnswering(request: String): String? {
+        val asked = wanted.findAll(request.lowercase()).map { it.value.removeSuffix("s") }.toSet()
+        return memory.about(request).firstOrNull { note -> asked.all { it in note.lowercase() } }
+    }
+
     private fun recall(about: String): String {
         val notes = if (about.isBlank()) memory.notes.value.reversed() else memory.about(about)
         if (notes.isEmpty()) return if (about.isBlank()) "You haven't asked me to remember anything." else "You haven't told me anything about that."
@@ -201,6 +210,10 @@ class FilyPersonal(private val memory: FilyMemory, private val reminders: FilyRe
 
     private companion object {
         val question = Regex("""^\s*(?:hey |okay |ok )?(?:fily[, ]+)?(?:where|what|who|which|when)\b""", RegexOption.IGNORE_CASE)
+        val wanted = Regex(
+            """\b(?:numbers?|phone|mobile|contact|emails?|dates?|time|deadline|due|amount|total|cost|price|much|many|when|""" +
+                """files?|documents?|docs?|pdfs?|pages?|text|says?|said|mentions?|summary|about|points?)\b""",
+        )
         /** What the library's text index is asked for; the dates themselves are found by [ExpiryDates]. */
         val SEARCHES = listOf("expiry", "expires", "valid until", "valid till", "due date", "renewal")
         const val FILES_PER_SEARCH = 5
