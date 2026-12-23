@@ -1,5 +1,12 @@
 package com.xfiles.feature.library
 
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.Animatable
+import com.xfiles.design.rememberNavPill
+import com.xfiles.design.settleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.key
 import android.net.Uri
@@ -242,6 +249,7 @@ fun LibraryScreen(
             EzNavItem("Tools", EzIcons.Apps, toolsOpen) { picked.clear(); toolsOpen = true },
         )
     }
+    val navPill = rememberNavPill(navItems)
     if (foldersOpen && !filyOpen) {
         EzControlSheet(onDismiss = { foldersOpen = false }) {
             Text(
@@ -393,27 +401,39 @@ fun LibraryScreen(
     }
     if (toolsOpen && !filyOpen) {
         Column(Modifier.fillMaxSize()) {
-            ToolsPage(onTools, { toolsOpen = false }, Modifier.weight(1f))
-            LibraryDock(navItems, onOpen, Modifier.padding(horizontal = EzSpacing.Gutter, vertical = 10.dp))
+            ToolsPage(onTools, { toolsOpen = false }, Modifier.weight(1f).settleIn(lift = 14.dp))
+            LibraryDock(navItems, onOpen, Modifier.padding(horizontal = EzSpacing.Gutter, vertical = 10.dp), pill = navPill)
         }
         return
     }
     val backdrop = rememberFrostedBackdrop()
     Column(Modifier.fillMaxSize().imePadding()) {
-        if (picked.isNotEmpty()) {
-            SelectionBar(
-                count = picked.size,
-                onOpen = if (picked.size == 1) ({ openPicked() }) else null,
-                onShare = { onShareFiles(picked.toList()) },
-                onClear = { picked.clear() },
-            )
-        } else {
-            Header(
-                onSettings = onSettings.takeUnless { landscape },
-                onVoice = onFily,
-                compact = landscape,
-                onFolders = { foldersOpen = true }.takeIf { tab == HomeTab.Library },
-            )
+        // The bar keeps its last count while it leaves, and its buttons stop working once nothing is selected.
+        val shownCount = remember { intArrayOf(0) }
+        if (picked.isNotEmpty()) shownCount[0] = picked.size
+        AnimatedContent(
+            targetState = picked.isNotEmpty(),
+            transitionSpec = {
+                (EzMotion.edgeEnter(reducedMotion, fromTop = true) togetherWith EzMotion.fadeExit(reducedMotion))
+                    .using(if (reducedMotion) null else SizeTransform(clip = false))
+            },
+            label = "libraryBar",
+        ) { selecting ->
+            if (selecting) {
+                SelectionBar(
+                    count = shownCount[0].coerceAtLeast(picked.size),
+                    onOpen = if (shownCount[0] == 1) ({ if (picked.size == 1) openPicked() }) else null,
+                    onShare = { if (picked.isNotEmpty()) onShareFiles(picked.toList()) },
+                    onClear = { picked.clear() },
+                )
+            } else {
+                Header(
+                    onSettings = onSettings.takeUnless { landscape },
+                    onVoice = onFily,
+                    compact = landscape,
+                    onFolders = { foldersOpen = true }.takeIf { tab == HomeTab.Library },
+                )
+            }
         }
         if (tab != HomeTab.Bookmarks) {
             AnimatedVisibility(
@@ -434,7 +454,7 @@ fun LibraryScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = listState,
-                modifier = backdrop.source(
+                modifier = Modifier.settleIn("$section|$gridShown", lift = 14.dp, onFirst = false) then backdrop.source(
                     Modifier.fillMaxSize().padding(start = startClearance).nestedScroll(revealOnScroll),
                 ),
                 contentPadding = PaddingValues(top = if (landscape) 4.dp else 12.dp, bottom = bottomClearance),
@@ -629,7 +649,7 @@ fun LibraryScreen(
                         enter = EzMotion.edgeEnter(reducedMotion),
                         exit = EzMotion.edgeExit(reducedMotion),
                     ) { GlassIconButton(EzIcons.ArrowUp, "Go to top", backToTop) }
-                    LibraryDock(navItems, onOpen, backdrop = backdrop)
+                    LibraryDock(navItems, onOpen, backdrop = backdrop, pill = navPill)
                 }
             }
         }
@@ -705,6 +725,7 @@ private fun emptyNoun(category: LibraryCategory): String = when (category) {
 private fun LibraryDock(
     items: List<EzNavItem>,
     onOpen: () -> Unit,
+    pill: Animatable<Float, AnimationVector1D>,
     modifier: Modifier = Modifier,
     backdrop: FrostedBackdrop? = null,
 ) {
@@ -713,7 +734,7 @@ private fun LibraryDock(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        EzNavigationBar(items, Modifier.weight(1f), backdrop)
+        EzNavigationBar(items, Modifier.weight(1f), backdrop, pill)
         Box(Modifier.size(56.dp)) {
             if (backdrop != null) Box(backdrop.blur(Modifier.matchParentSize(), CircleShape))
             GlassIconButton(EzIcons.Plus, "Open file", onOpen, size = 56.dp)

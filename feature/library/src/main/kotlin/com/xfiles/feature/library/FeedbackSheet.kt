@@ -1,5 +1,9 @@
 package com.xfiles.feature.library
 
+import com.xfiles.design.pressScale
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -181,13 +185,15 @@ private fun SendButton(enabled: Boolean, sending: Boolean, cooldownSeconds: Int,
         cooldownSeconds > 0 -> "Send again in ${cooldownSeconds}s"
         else -> "Send"
     }
+    val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .pressScale(interaction)
             .alpha(if (enabled || sending) 1f else 0.45f)
             .glossyPrimary(EzShapes.Pill)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interaction, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .semantics { contentDescription = if (enabled) "Send feedback" else "Send feedback, unavailable: $label" },
         verticalAlignment = Alignment.CenterVertically,
