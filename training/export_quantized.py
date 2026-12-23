@@ -18,6 +18,9 @@ os.environ["TRANSFORMERS_OFFLINE"] = "1"
 os.environ["HF_HOME"] = str(ROOT/"cache")
 
 
+LABEL = os.environ.get("FILY_LABEL", "350M")  # file-name tag for the model size, for example 0.6B or 1.7B
+
+
 def run(command, log):
     with log.open("w",encoding="utf-8") as out:
         result = subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, creationflags=0x08000000 if os.name == "nt" else 0)
@@ -88,16 +91,16 @@ def export_models(args, staging, logs):
     del model, base
 
     tools = ROOT / "tools/llama-b12377"
-    f16 = staging / "Fily-EzFiles-350M-F16.gguf"
+    f16 = staging / f"Fily-EzFiles-{LABEL}-F16.gguf"
     converter = tools / "source/llama.cpp-b12377/convert_hf_to_gguf.py"
     run(
         [sys.executable, str(converter), str(merged), "--outtype", "f16",
-         "--outfile", str(f16), "--model-name", "Fily EzFiles 350M"],
+         "--outfile", str(f16), "--model-name", f"Fily EzFiles {LABEL}"],
         logs / "conversion.log",
     )
     artifacts = []
     for quant in ("F16", "Q8_0", "Q4_K_M", "Q4_0"):
-        path = staging / f"Fily-EzFiles-350M-{quant}.gguf"
+        path = staging / f"Fily-EzFiles-{LABEL}-{quant}.gguf"
         if quant != "F16":
             run(
                 [str(tools / "bin/llama-quantize.exe"), str(f16), str(path), quant, "4"],
