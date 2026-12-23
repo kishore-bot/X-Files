@@ -1,5 +1,7 @@
 package com.xfiles.design
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -81,11 +83,13 @@ fun EzSlider(
     val start = valueRange.start
     val end = valueRange.endInclusive
     val interaction = remember { MutableInteractionSource() }
+    // Only the state overload takes a custom thumb and track; the caller still owns the value.
+    val state = remember(start, end) { SliderState(value = value.coerceIn(start, end), valueRange = start..end) }
+    SideEffect { state.value = value.coerceIn(start, end) }
     val rest = EzColors.SliderTrack
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
-        valueRange = valueRange,
         onValueChangeFinished = onValueChangeFinished,
         enabled = enabled,
         interactionSource = interaction,
