@@ -1,5 +1,9 @@
 package com.xfiles.feature.tools
 
+import com.xfiles.design.PrimaryActionButton
+import com.xfiles.design.mediaGlass
+import com.xfiles.design.EzShapes
+import com.xfiles.design.EzFilterChip
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -19,9 +23,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -204,13 +205,13 @@ internal fun ScanReview(
                             points.forEachIndexed { i, at -> if (i == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y) }
                             close()
                         }
-                        drawPath(path, EzColors.Positive.copy(alpha = 0.18f))
-                        drawPath(path, EzColors.Positive, style = Stroke(width = 2.dp.toPx()))
+                        drawPath(path, EzColors.PrimaryLight.copy(alpha = 0.18f))
+                        drawPath(path, EzColors.PrimaryLight, style = Stroke(width = 2.dp.toPx()))
                         val handle = 10.dp.toPx()
                         points.forEachIndexed { i, at ->
                             val pressed = i == grabbed
                             drawCircle(Color.White, radius = if (pressed) handle * 1.3f else handle, center = at)
-                            drawCircle(EzColors.Positive, radius = handle, center = at, style = Stroke(width = 3.dp.toPx()))
+                            drawCircle(EzColors.PrimaryLight, radius = handle, center = at, style = Stroke(width = 3.dp.toPx()))
                         }
                         val held = grabbed
                         if (held >= 0) drawLoupe(picture, image, quad.corners[held], size.width, size.height)
@@ -221,14 +222,15 @@ internal fun ScanReview(
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(10.dp)
+                .mediaGlass(EzShapes.Large)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ScanFilter.entries.forEach { option ->
-                    FilterChip(selected = filter == option, onClick = { onFilter(option) }, label = { Text(option.label, color = Color.White) })
+                    EzFilterChip(selected = filter == option, onClick = { onFilter(option) }, label = { Text(option.label) }, onMedia = true)
                 }
             }
             Row(
@@ -237,11 +239,7 @@ internal fun ScanReview(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onRetake) { Text("Retake", color = Color.White) }
-                Button(
-                    onClick = { onKeep(quad) },
-                    enabled = picture != null,
-                    colors = ButtonDefaults.buttonColors(containerColor = EzColors.Primary, contentColor = EzColors.OnPrimary),
-                ) { Text("Keep") }
+                PrimaryActionButton("Keep", null, { onKeep(quad) }, enabled = picture != null)
             }
             TextButton(onClick = { quad = PageQuad.FullFrame }, enabled = picture != null) {
                 Text("Use whole photo", color = Color.White)
@@ -282,7 +280,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLoupe(
         )
     }
     drawCircle(Color.White, radius = radius, center = centre, style = Stroke(width = 2.dp.toPx()))
-    drawCircle(EzColors.Positive, radius = 3.dp.toPx(), center = centre)
+    drawCircle(EzColors.PrimaryLight, radius = 3.dp.toPx(), center = centre)
 }
 
 /** The corner within [reach] pixels of [at], or -1. */

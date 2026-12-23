@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -171,8 +170,8 @@ fun PdfCompressScreen(
 /** Filled bars for how much detail a quality keeps: more bars, more detail. */
 @Composable
 private fun DetailBars(filled: Int, selected: Boolean) {
-    val track = if (selected) Color.White.copy(alpha = 0.35f) else EzColors.FieldOutline
-    val ink = if (selected) EzColors.OnPrimary else EzColors.Primary
+    val track = EzColors.FieldOutline.copy(alpha = 0.5f)
+    val ink = if (selected) EzColors.Accent else EzColors.Primary
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(3) { bar ->
             Box(

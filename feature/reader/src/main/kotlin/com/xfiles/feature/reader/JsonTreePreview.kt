@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzFilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,7 +77,7 @@ internal fun JsonTreePreview(root: JsonElement, raw: String) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 JsonView.entries.forEach { option ->
-                    FilterChip(
+                    EzFilterChip(
                         selected = view == option,
                         onClick = {
                             if (view != option) {

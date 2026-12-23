@@ -1,5 +1,18 @@
 package com.xfiles.android
 
+import com.xfiles.design.libraryBackground
+import com.xfiles.design.glassCard
+import com.xfiles.design.PrimaryActionButton
+import com.xfiles.design.EzIcons
+import com.xfiles.design.EzColors
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
@@ -8,9 +21,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +47,15 @@ internal fun LockScreen(unlock: () -> Unit, exit: () -> Unit) {
         ),
     ) {
         Surface(Modifier.fillMaxSize()) {
-            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                Button(onClick = unlock) { Text("Unlock Xfiles") }
+            Column(
+                Modifier.fillMaxSize().libraryBackground().padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
+            ) {
+                Box(Modifier.size(140.dp).glassCard(CircleShape, 0.6f), contentAlignment = Alignment.Center) {
+                    Icon(EzIcons.Lock, null, Modifier.size(72.dp), tint = EzColors.Accent)
+                }
+                PrimaryActionButton("Unlock Xfiles", null, unlock)
             }
         }
     }

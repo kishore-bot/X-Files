@@ -1,5 +1,6 @@
 package com.xfiles.feature.tools
 
+import com.xfiles.design.glassSelected
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,7 +34,6 @@ import com.xfiles.design.EzColors
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzShapes
 import com.xfiles.design.glassCard
-import com.xfiles.design.glossyPrimary
 import com.xfiles.design.pressScale
 import com.xfiles.design.rememberHaptics
 import kotlin.math.roundToInt
@@ -92,12 +92,12 @@ private fun PaperCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
-    val ink = if (selected) Color.White else EzColors.TextSecondary
+    val ink = if (selected) EzColors.Accent else EzColors.TextSecondary
     Column(
         Modifier
             .width(96.dp)
             .pressScale(interaction, 0.95f)
-            .then(if (selected) Modifier.glossyPrimary(EzShapes.Card, 10.dp) else Modifier.glassCard(EzShapes.Card, 0.45f))
+            .then(if (selected) Modifier.glassSelected() else Modifier.glassCard(EzShapes.Card, 0.45f))
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -139,7 +139,7 @@ private fun PaperCard(
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) EzColors.OnPrimary else EzColors.Text,
+            color = if (selected) EzColors.Accent else EzColors.Text,
             maxLines = 1,
         )
         Text(caption, style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)

@@ -1,13 +1,13 @@
 package com.xfiles.feature.library
 
+import com.xfiles.design.EzAlertDialog
+import com.xfiles.design.EzSwitch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xfiles.crash.CloudCrashReporting
 import com.xfiles.design.EzColors
-import com.xfiles.design.EzShapes
 import com.xfiles.design.glassCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -61,7 +60,7 @@ internal fun CloudCrashReportingCard(reports: CloudCrashReporting) {
                     color = EzColors.TextSecondary,
                 )
             }
-            Switch(
+            EzSwitch(
                 checked = enabled,
                 onCheckedChange = { if (!saving) { if (it) confirming = true else save(false) } },
             )
@@ -76,9 +75,8 @@ internal fun CloudCrashReportingCard(reports: CloudCrashReporting) {
             color = if (failed) EzColors.Danger else EzColors.TextSecondary,
         )
     }
-    if (confirming) AlertDialog(
+    if (confirming) EzAlertDialog(
         onDismissRequest = { confirming = false },
-        shape = EzShapes.Dialog,
         title = { Text("Allow crash diagnostics?") },
         text = {
             Text(

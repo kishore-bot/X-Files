@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzFilterChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,7 +25,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -211,7 +211,7 @@ internal fun CodePreview(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FilterChip(wrap, onClick = { wrap = !wrap }, label = { Text("Wrap") })
+                EzFilterChip(wrap, onClick = { wrap = !wrap }, label = { Text("Wrap") })
                 if (locations.isNotEmpty() || folds.isNotEmpty()) {
                     TextButton(onClick = { outlineOpen = true }) {
                         Icon(EzIcons.ListLines, contentDescription = null, modifier = Modifier.size(18.dp))

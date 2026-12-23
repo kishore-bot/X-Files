@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -142,14 +141,11 @@ fun AboutScreen(onBack: () -> Unit) {
                     }
                 }
                 item("links") {
-                    Column(Modifier.fillMaxWidth().glassCard()) {
-                        SettingsLink(EzIcons.Feedback, "Feedback", "Report a bug or suggest an idea") { panel = AboutPanel.Feedback }
-                        HorizontalDivider(color = EzColors.Hairline)
-                        SettingsLink(EzIcons.Code, "Source code", "Open the Xfiles repository") { open(SOURCE) }
-                        HorizontalDivider(color = EzColors.Hairline)
-                        SettingsLink(EzIcons.Book, "Licenses") { panel = AboutPanel.Licenses }
-                        HorizontalDivider(color = EzColors.Hairline)
-                        SettingsLink(EzIcons.Lock, "Privacy") { panel = AboutPanel.Privacy }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.glassCard()) { SettingsLink(EzIcons.Feedback, "Feedback", "Report a bug or suggest an idea") { panel = AboutPanel.Feedback } }
+                        Box(Modifier.glassCard()) { SettingsLink(EzIcons.Code, "Source code", "Open the Xfiles repository") { open(SOURCE) } }
+                        Box(Modifier.glassCard()) { SettingsLink(EzIcons.Book, "Licenses") { panel = AboutPanel.Licenses } }
+                        Box(Modifier.glassCard()) { SettingsLink(EzIcons.Lock, "Privacy") { panel = AboutPanel.Privacy } }
                     }
                 }
                 item("more") {

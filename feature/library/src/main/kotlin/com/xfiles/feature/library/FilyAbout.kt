@@ -1,12 +1,12 @@
 package com.xfiles.feature.library
 
+import com.xfiles.design.EzAlertDialog
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -120,7 +120,7 @@ fun FilyModelRow(
         }
     }
     if (confirmRemove && onRemove != null) {
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text("Remove the Fily model?") },
             text = { Text("Fily stops answering until the model is downloaded or imported again. Your files are not affected.") },
@@ -147,7 +147,7 @@ fun GetFilyDialog(
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    EzAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Set up Fily") },
         text = {

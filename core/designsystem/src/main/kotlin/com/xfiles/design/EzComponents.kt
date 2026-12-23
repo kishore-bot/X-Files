@@ -105,7 +105,7 @@ fun BarIconButton(
     }
 }
 
-/** Filter chip: glass when idle, glossy blue when selected, with an optional type icon. */
+/** Filter chip: glass when idle, blue-tinted glass with a blue outline when selected, with an optional type icon. */
 @Composable
 fun EzChip(
     label: String,
@@ -121,7 +121,7 @@ fun EzChip(
         .heightIn(min = 40.dp)
         .pressScale(interaction)
         .selectionPop(selected)
-    val surface = if (selected) base.glossyPrimary(EzShapes.Pill, 8.dp) else base.glassCard(EzShapes.Pill, 0.4f)
+    val surface = if (selected) base.glassSelected(EzShapes.Pill) else base.glassCard(EzShapes.Pill, 0.4f)
     Row(
         modifier = surface
             .clickable(interaction, indication = null, role = Role.Tab) {
@@ -134,13 +134,13 @@ fun EzChip(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = if (selected) EzColors.OnPrimary else iconTint, modifier = Modifier.size(17.dp))
+            Icon(icon, null, tint = if (selected) EzColors.Accent else iconTint, modifier = Modifier.size(17.dp))
         }
         Text(
             label,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) EzColors.OnPrimary else EzColors.Text,
+            color = if (selected) EzColors.Accent else EzColors.Text,
             maxLines = 1,
         )
     }
@@ -309,7 +309,7 @@ fun EzEmptyCard(
 }
 
 /**
- * The glass top bar: back, a one-line title (with an optional line beneath),
+ * The glass top bar: back, a centred one-line title (with an optional line beneath),
  * then [actions]. Its icon buttons are [BarIconButton]s.
  */
 @Composable
@@ -320,7 +320,7 @@ fun EzTopBar(
     backLabel: String = "Back",
     gutter: Dp = EzSpacing.Gutter,
     subtitle: (@Composable () -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {},
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier
@@ -329,7 +329,7 @@ fun EzTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlassIconButton(EzIcons.Back, backLabel, onBack)
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleLarge,
@@ -340,7 +340,8 @@ fun EzTopBar(
             )
             subtitle?.invoke()
         }
-        actions()
+        // Balances the back button, so the title sits in the middle.
+        if (actions != null) actions() else Box(Modifier.size(48.dp))
     }
 }
 

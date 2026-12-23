@@ -2,6 +2,8 @@
 
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzSwitch
+import com.xfiles.design.EzFilterChip
 import com.xfiles.design.glass
 import com.xfiles.design.EzShapes
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Switch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -123,13 +124,13 @@ internal fun PdfToolbar(
                 Text("Page layout", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PdfLayout.entries.forEach { option ->
-                        androidx.compose.material3.FilterChip(selected = layout == option, onClick = { onLayout(option) }, label = { Text(option.label) })
+                        EzFilterChip(selected = layout == option, onClick = { onLayout(option) }, label = { Text(option.label) })
                     }
                 }
                 Text("Page color", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(PageStyle.Original, PageStyle.Sepia, PageStyle.Standard, PageStyle.Dark).forEach { style ->
-                        androidx.compose.material3.FilterChip(selected = pageStyle == style, onClick = { onPageStyle(style) }, label = { Text(when(style) { PageStyle.Original -> "White"; PageStyle.Standard -> "Gray"; PageStyle.Dark -> "Night"; PageStyle.Sepia -> "Sepia" }) })
+                        EzFilterChip(selected = pageStyle == style, onClick = { onPageStyle(style) }, label = { Text(when(style) { PageStyle.Original -> "White"; PageStyle.Standard -> "Gray"; PageStyle.Dark -> "Night"; PageStyle.Sepia -> "Sepia" }) })
                     }
                 }
                 HorizontalDivider()
@@ -146,8 +147,8 @@ internal fun PdfToolbar(
                     ) { Icon(EzIcons.Plus, "Zoom in") }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Scroll direction", Modifier.weight(1f)); Text("Vertical", color = MaterialTheme.colorScheme.secondary) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Fit to width", Modifier.weight(1f)); Switch(fitWidth, onFitWidth) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Keep screen awake", Modifier.weight(1f)); Switch(keepAwake, onKeepAwake) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Fit to width", Modifier.weight(1f)); EzSwitch(fitWidth, onFitWidth) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Keep screen awake", Modifier.weight(1f)); EzSwitch(keepAwake, onKeepAwake) }
                 TextButton(onClick = { onLayout(PdfLayout.Continuous); onFitWidth(true); onKeepAwake(false); onPageStyle(PageStyle.Original) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Reset to defaults") }
             }
         }

@@ -1,5 +1,7 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzSlider
+import com.xfiles.design.EzFilterChip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -10,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,14 +51,14 @@ internal fun MediaPlaybackSheet(
             Text("Speed", style = MaterialTheme.typography.labelLarge, color = EzColors.TextSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MediaSpeedSteps.forEachIndexed { index, speed ->
-                    FilterChip(index == speedIndex, onClick = {
+                    EzFilterChip(index == speedIndex, onClick = {
                         haptics.tick()
                         onSpeed(index)
                     }, enabled = !output.usbDirectRequested, label = { Text(speedLabel(speed)) })
                 }
             }
             Text("Volume ${(volume * 100).roundToInt()}%")
-            Slider(
+            EzSlider(
                 value = volume,
                 enabled = !output.usbDirectRequested,
                 onValueChange = {
@@ -70,7 +70,7 @@ internal fun MediaPlaybackSheet(
             )
             if (video) {
                 Text("Brightness ${(brightness * 100).roundToInt()}%")
-                Slider(
+                EzSlider(
                     value = brightness,
                     onValueChange = {
                         brightness = it
@@ -80,11 +80,11 @@ internal fun MediaPlaybackSheet(
                     modifier = Modifier.semantics { contentDescription = "Player brightness" },
                 )
                 if (controls.canBoostPicture) {
-                    FilterChip(controls.pictureBoost, controls.togglePictureBoost, label = { Text("SDR picture boost") })
+                    EzFilterChip(controls.pictureBoost, controls.togglePictureBoost, label = { Text("SDR picture boost") })
                 }
             }
             if (output.canBoost || output.boosted) {
-                FilterChip(output.boosted, controls.toggleAudioBoost, label = { Text("Audio boost +3 dB") })
+                EzFilterChip(output.boosted, controls.toggleAudioBoost, label = { Text("Audio boost +3 dB") })
             }
             if (controls.canSwitchDecoder && !output.usbDirectRequested) {
                 TextButton(onClick = { onDismiss(); controls.switchDecoder() }) {
@@ -92,7 +92,7 @@ internal fun MediaPlaybackSheet(
                 }
             }
             if (output.autoLosslessAvailable) {
-                FilterChip(output.autoLossless, { controls.setAutoLossless(!output.autoLossless) },
+                EzFilterChip(output.autoLossless, { controls.setAutoLossless(!output.autoLossless) },
                     label = { Text("Auto lossless for USB") })
                 output.usbLosslessDevice?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                 output.usbLosslessStatus?.let { Text(it, color = EzColors.TextSecondary) }

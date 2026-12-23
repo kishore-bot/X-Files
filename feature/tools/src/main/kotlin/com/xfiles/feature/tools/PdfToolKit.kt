@@ -1,5 +1,6 @@
 package com.xfiles.feature.tools
 
+import com.xfiles.design.glassSelected
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -45,7 +46,6 @@ import com.xfiles.design.EzShapes
 import com.xfiles.design.EzTextButton
 import com.xfiles.design.PrimaryActionButton
 import com.xfiles.design.glassCard
-import com.xfiles.design.glossyPrimary
 import com.xfiles.design.pressScale
 import com.xfiles.design.rememberHaptics
 import com.xfiles.documents.PdfProtectionChoice
@@ -176,7 +176,7 @@ private fun PdfUnlockCard(enabled: Boolean, onUnlock: (String) -> Unit) {
 }
 
 /**
- * A choice as a glass card that turns glossy red when chosen. [leading] sits above the title, for a visual of the
+ * A choice as a glass card with a blue tint and outline when chosen. [leading] sits above the title, for a visual of the
  * choice (bars, a mini page, a file glyph).
  */
 @Composable
@@ -191,12 +191,12 @@ internal fun ChoiceCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
-    val ink = if (selected) EzColors.OnPrimary else EzColors.Text
-    val secondary = if (selected) EzColors.OnPrimary.copy(alpha = 0.85f) else EzColors.TextSecondary
+    val ink = if (selected) EzColors.Accent else EzColors.Text
+    val secondary = EzColors.TextSecondary
     Column(
         modifier
             .pressScale(interaction, 0.96f)
-            .then(if (selected) Modifier.glossyPrimary(EzShapes.Card, 10.dp) else Modifier.glassCard(EzShapes.Card, 0.45f))
+            .then(if (selected) Modifier.glassSelected() else Modifier.glassCard(EzShapes.Card, 0.45f))
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -238,7 +238,7 @@ internal fun PdfProtectionCards(
                     enabled = enabled,
                     onClick = { onSelect(choice) },
                     modifier = Modifier.weight(1f),
-                    leading = { Icon(EzIcons.Lock, contentDescription = null, tint = if (choice == selected) EzColors.OnPrimary else EzColors.Primary, modifier = Modifier.size(22.dp)) },
+                    leading = { Icon(EzIcons.Lock, contentDescription = null, tint = EzColors.Accent, modifier = Modifier.size(22.dp)) },
                 )
             }
         }

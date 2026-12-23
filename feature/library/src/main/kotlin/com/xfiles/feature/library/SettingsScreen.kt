@@ -2,11 +2,33 @@
 
 package com.xfiles.feature.library
 
+import com.xfiles.design.rememberHaptics
+import com.xfiles.design.pressScale
+import com.xfiles.design.glassSelected
+import com.xfiles.design.filyOrb
+import com.xfiles.design.LightPalette
+import com.xfiles.design.EzShapes
+import com.xfiles.design.EzPalette
+import com.xfiles.design.DarkPalette
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.Canvas
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +36,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import com.xfiles.design.EzChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -96,6 +117,11 @@ fun SettingsScreen(
                         }
                     }
                     SettingsSection.Lock -> item("lock") {
+                        Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(120.dp).glassCard(CircleShape, 0.6f), contentAlignment = Alignment.Center) {
+                                Icon(EzIcons.Lock, null, Modifier.size(60.dp), tint = EzColors.Accent)
+                            }
+                        }
                         SettingsCard {
                             SettingsSwitch("App lock", "Use biometrics or your screen lock. Hides widget recents and disables external assistant access.", appLock, onAppLock)
                         }
@@ -103,9 +129,9 @@ fun SettingsScreen(
                     SettingsSection.Appearance -> item("appearance") {
                         SettingsCard {
                             EzSectionHeader("Theme")
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ThemePreference.entries.forEach { option ->
-                                    EzChip(option.label, selected = option == theme, onClick = { onTheme(option) })
+                            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                listOf(ThemePreference.Light, ThemePreference.Dark, ThemePreference.System).forEach { option ->
+                                    ThemeTile(option, selected = option == theme, { onTheme(option) }, Modifier.weight(1f))
                                 }
                             }
                             SettingsSwitch("Reduce transparency", "Use solid cards and controls.", reduceTransparency, onReduceTransparency)
@@ -114,6 +140,11 @@ fun SettingsScreen(
                         }
                     }
                     SettingsSection.Fily -> {
+                        item("orb") {
+                            Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(128.dp).filyOrb())
+                            }
+                        }
                         item("access") { FilyAccessSettings(fily) }
                         item("model") {
                             SettingsCard {
@@ -139,6 +170,56 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+/** A small picture of the app in one theme; System shows half of each. */
+@Composable
+private fun ThemeTile(option: ThemePreference, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val haptics = rememberHaptics()
+    Column(
+        modifier
+            .pressScale(interaction)
+            .then(if (selected) Modifier.glassSelected() else Modifier.glassCard(strength = 0.35f))
+            .selectable(selected, interaction, indication = null, role = Role.RadioButton) {
+                haptics.segment()
+                onClick()
+            }
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Canvas(Modifier.size(width = 58.dp, height = 96.dp).clip(EzShapes.Small)) {
+            fun screen(palette: EzPalette) {
+                drawRect(Brush.verticalGradient(palette.waveBase))
+                val card = palette.accent.copy(alpha = 0.35f)
+                val inset = size.width * 0.14f
+                val corner = CornerRadius(4.dp.toPx())
+                drawRoundRect(palette.accent, Offset(inset, size.height * 0.14f), Size(size.width * 0.4f, size.height * 0.08f), corner)
+                for (row in 0..2) {
+                    drawRoundRect(
+                        card, Offset(inset, size.height * (0.32f + row * 0.2f)),
+                        Size(size.width - inset * 2, size.height * 0.15f), corner,
+                    )
+                }
+            }
+            when (option) {
+                ThemePreference.Light -> screen(LightPalette)
+                ThemePreference.Dark -> screen(DarkPalette)
+                ThemePreference.System -> {
+                    screen(LightPalette)
+                    val half = Path().apply {
+                        moveTo(size.width, 0f)
+                        lineTo(size.width, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+                    clipPath(half) { screen(DarkPalette) }
+                }
+            }
+        }
+        Text(option.label, style = MaterialTheme.typography.labelLarge, color = if (selected) EzColors.Accent else EzColors.Text)
     }
 }
 
