@@ -75,6 +75,8 @@ The iOS implementation is available in source. Distribution, signing, and physic
 
 Fily searches authorized files, answers with source excerpts, and controls supported readers. Android uses a downloadable on-device model. iOS can use Apple Foundation Models when available. The [AI guide](AI.md) covers local retrieval, permissions, training, evaluation, and the desktop MCP server.
 
+On Android, Fily can also remind you before a document expires. Open a file and say "remind me before this expires", or say "find expiry dates" to look through your indexed files. Fily shows the date and the sentence it came from, and sets the reminder only after you say yes. Say "remember my passport is in the blue folder" and Fily keeps the note for later. Reminders and notes stay on the phone, and Settings lists them with a delete button. Dates are found by rules that read English labels, not by the model.
+
 ## Architecture
 
 ### High-level design

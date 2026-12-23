@@ -19,7 +19,10 @@ import com.xfiles.fily.AssistantModel
 import com.xfiles.fily.FilyDocuments
 import com.xfiles.fily.FilyNavigator
 import com.xfiles.fily.FilyPrefKeys
+import com.xfiles.fily.FilyMemory
+import com.xfiles.fily.FilyPersonal
 import com.xfiles.fily.FilyPreferences
+import com.xfiles.fily.FilyReminders
 import com.xfiles.fily.FilyPrompt
 import com.xfiles.fily.FilySession
 import com.xfiles.fily.FilyTidy
@@ -49,6 +52,8 @@ class FilyViewModel @Inject internal constructor(
     val access: AssistantAccess,
     private val preferences: FilyPreferences,
     private val feedback: FeedbackSender,
+    private val reminders: FilyReminders,
+    private val memory: FilyMemory,
 ) : AndroidViewModel(application) {
     val install = downloads.state(AssistantModel.Fily)
     private val mutableUi = MutableStateFlow(FilyUiState())
@@ -89,6 +94,7 @@ class FilyViewModel @Inject internal constructor(
             reader = reader,
             fileNames = fileNames,
             progress = { step -> mutableUi.value.takeIf { it.working }?.let { mutableUi.value = it.copy(progress = step) } },
+            personal = FilyPersonal(memory, reminders),
         )
     }
 
