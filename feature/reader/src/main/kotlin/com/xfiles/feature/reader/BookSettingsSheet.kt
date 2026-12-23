@@ -1,5 +1,9 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.pressScale
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -134,10 +138,12 @@ internal fun BookSettingsSheet(
 private fun ThemeCircle(theme: ReadingTheme, selected: Boolean, onClick: () -> Unit) {
     val paint = bookPalette(theme)
     val name = theme.themeName()
+    val interaction = remember { MutableInteractionSource() }
     Column(
         Modifier
+            .pressScale(interaction, 0.93f)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = !selected, role = Role.RadioButton, onClickLabel = name, onClick = onClick)
+            .clickable(interaction, LocalIndication.current, enabled = !selected, role = Role.RadioButton, onClickLabel = name, onClick = onClick)
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -163,12 +169,14 @@ private fun ThemeCircle(theme: ReadingTheme, selected: Boolean, onClick: () -> U
 @Composable
 private fun SizeButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
             .size(52.dp)
+            .pressScale(interaction, 0.93f)
             .clip(CircleShape)
             .border(1.dp, EzColors.FieldOutline, CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = description) {
+            .clickable(interaction, LocalIndication.current, enabled = enabled, role = Role.Button, onClickLabel = description) {
                 haptics.segment()
                 onClick()
             },

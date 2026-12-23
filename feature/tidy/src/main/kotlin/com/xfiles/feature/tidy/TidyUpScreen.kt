@@ -1,5 +1,8 @@
 package com.xfiles.feature.tidy
 
+import com.xfiles.design.pressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import com.xfiles.design.PrimaryActionButton
 import com.xfiles.design.EzAlertDialog
 import com.xfiles.design.EzFilterChip
@@ -268,10 +271,11 @@ private fun GroupCard(title: String, subtitle: String?, content: @Composable () 
 /** Tap to open; the menu offers Delete on extra identical copies only. */
 @Composable
 private fun FileRow(file: TidyFile, meta: String, onOpen: (TidyFile) -> Unit, onShare: (TidyFile) -> Unit, onDelete: ((TidyFile) -> Unit)?) {
+    val interaction = remember { MutableInteractionSource() }
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .clickable(role = Role.Button, onClickLabel = "Open") { onOpen(file) }
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).pressScale(interaction, 0.985f)
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClickLabel = "Open") { onOpen(file) }
             .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

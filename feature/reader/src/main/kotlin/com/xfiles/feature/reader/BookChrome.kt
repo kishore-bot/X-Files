@@ -1,5 +1,8 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.pressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import com.xfiles.design.EzSlider
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -142,11 +145,13 @@ internal fun BookBottomBar(
 @Composable
 private fun ChromeChevron(icon: ImageVector, description: String, onClick: () -> Unit) {
     val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
             .size(40.dp)
+            .pressScale(interaction, 0.88f)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = description) {
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClickLabel = description) {
                 haptics.tick()
                 onClick()
             },
@@ -160,10 +165,12 @@ private fun ChromeChevron(icon: ImageVector, description: String, onClick: () ->
 @Composable
 internal fun BookBackPill(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
+            .pressScale(interaction)
             .floatingGlass(EzShapes.Pill, 0.85f)
-            .clickable(role = Role.Button, onClickLabel = "Back to where you were") {
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClickLabel = "Back to where you were") {
                 haptics.tick()
                 onBack()
             }

@@ -1,5 +1,9 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.pressScale
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,15 +48,17 @@ internal fun MediaChoiceRow(
 ) {
     val shape = RoundedCornerShape(18.dp)
     val haptics = rememberMediaHaptics()
+    val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
+            .pressScale(interaction, 0.98f)
             .glassCard(shape, strength = if (selected) 0.7f else 0.45f)
             .clip(shape)
             .background(if (selected) EzColors.Primary.copy(alpha = 0.12f) else Color.Transparent)
             .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled, role = Role.Button) {
+            .clickable(interaction, LocalIndication.current, enabled = enabled, role = Role.Button) {
                 cue(haptics)
                 onClick()
             }

@@ -1,5 +1,6 @@
 package com.xfiles.feature.assistant
 
+import com.xfiles.design.settleIn
 import com.xfiles.design.EzSwitch
 import android.Manifest
 import android.content.pm.PackageManager
@@ -300,6 +301,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
             Modifier
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+                .settleIn(lift = 48.dp, fromScale = 0.96f)
                 .glassPanel(DockShape)
                 .heightIn(max = 460.dp)
                 .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 14.dp),
