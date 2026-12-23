@@ -402,7 +402,7 @@ fun LibraryScreen(
     if (toolsOpen && !filyOpen) {
         Column(Modifier.fillMaxSize()) {
             ToolsPage(onTools, { toolsOpen = false }, Modifier.weight(1f).settleIn(lift = 14.dp))
-            LibraryDock(navItems, onOpen, Modifier.padding(horizontal = EzSpacing.Gutter, vertical = 10.dp), pill = navPill)
+            LibraryDock(navItems, onOpen, navPill, Modifier.padding(horizontal = EzSpacing.Gutter, vertical = 10.dp))
         }
         return
     }
