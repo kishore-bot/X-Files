@@ -50,11 +50,50 @@ def batch(example, device):
     return {k: torch.tensor([example[k]], dtype=torch.long, device=device) for k in ("input_ids", "labels")}
 
 
+def weight_files(path):
+    """The base model's weight files: one model.safetensors, or the shards named by its index."""
+    root = Path(path)
+    if (root / "model.safetensors").is_file():
+        return [root / "model.safetensors"]
+    index = root / "model.safetensors.index.json"
+    if index.is_file():
+        shards = sorted(set(json.loads(index.read_text(encoding="utf-8"))["weight_map"].values()))
+        files = [root / name for name in shards]
+        return files if all(f.is_file() for f in files) else []
+    return []
+
+
+def base_digest(path):
+    """One SHA-256 over every weight file, so a sharded base is recorded as faithfully as a single file."""
+    files = weight_files(path)
+    digests = [hashlib.file_digest(open(f, "rb"), "sha256") for f in files]
+    if len(digests) == 1:
+        return digests[0].hexdigest()
+    combined = hashlib.sha256()
+    for d in digests:
+        combined.update(d.digest())
+    return combined.hexdigest()
+
+
+# Linear layers LoRA may adapt, by name: LFM2 uses out_proj/in_proj/w1-w3, Qwen and Llama use o_proj and gate/up/down_proj.
+LORA_CANDIDATES = ("q_proj", "k_proj", "v_proj", "o_proj", "out_proj", "in_proj",
+                   "gate_proj", "up_proj", "down_proj", "w1", "w2", "w3")
+
+
+def lora_targets(model):
+    """Candidate names that exist as Linear layers in this model. Never a silent partial match: the caller prints them."""
+    present = {name.rsplit(".", 1)[-1] for name, module in model.named_modules() if isinstance(module, torch.nn.Linear)}
+    found = [n for n in LORA_CANDIDATES if n in present]
+    if not {"q_proj", "k_proj", "v_proj"} <= set(found) and "in_proj" not in found:
+        raise ValueError(f"No attention projections recognised in this model; Linear names are {sorted(present)}")
+    return found
+
+
 def load_model(path):
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required; this script never silently trains on CPU.")
-    if not (Path(path) / "model.safetensors").is_file():
-        raise FileNotFoundError("A local pretrained model.safetensors is required.")
+    if not weight_files(path):
+        raise FileNotFoundError("Local pretrained safetensors weights are required (model.safetensors or a sharded index).")
     dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
     model = AutoModelForCausalLM.from_pretrained(path, local_files_only=True, dtype=dtype,
                                                 attn_implementation="sdpa")
@@ -82,6 +121,7 @@ def main():
     parser.add_argument("--max-length", type=int, default=1536)
     parser.add_argument("--accumulation", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
+    parser.add_argument("--rank", type=int, default=8, help="LoRA rank for a fresh adapter")
     parser.add_argument("--smoke", action="store_true", help="Stress longest sequences; separate adapter output")
     parser.add_argument("--init-adapter", help="Continue adapting a saved local adapter, without overwriting it")
     parser.add_argument("--train-file", default="data/train.jsonl")
@@ -112,14 +152,15 @@ def main():
         raise ValueError("Examples exceed the token budget; inspect tokenization.json rather than silently truncating them.")
     print(json.dumps(summary), flush=True)
     model, dtype = load_model(args.model)
-    targets = ["q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3"]
+    targets = lora_targets(model)
+    print(json.dumps({"lora_targets": targets}), flush=True)
     if args.init_adapter:
         adapter = (ROOT / args.init_adapter).resolve()
         if not adapter.is_relative_to(ROOT):
             raise ValueError("Adapter must stay inside training/")
         model = PeftModel.from_pretrained(model, adapter, is_trainable=True)
     else:
-        model = get_peft_model(model, LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05,
+        model = get_peft_model(model, LoraConfig(r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0.05,
                               target_modules=targets, task_type="CAUSAL_LM", bias="none"))
     if dtype == torch.float16:
         # T4/P100 (Kaggle) have no bf16: the frozen base stays fp16, trainable LoRA weights must be
@@ -156,9 +197,13 @@ def main():
             scaler.scale(loss).backward()
             losses.append(float(raw_loss.detach()))
         scaler.unscale_(optimizer)
-        torch.nn.utils.clip_grad_norm_((p for p in model.parameters() if p.requires_grad), 1.0, error_if_nonfinite=True)
+        # With fp16 the scaler skips an overflowing step and lowers its scale; a collapsing scale is a real failure.
+        torch.nn.utils.clip_grad_norm_((p for p in model.parameters() if p.requires_grad), 1.0,
+                                       error_if_nonfinite=not scaler.is_enabled())
         scaler.step(optimizer)
         scaler.update()
+        if scaler.is_enabled() and scaler.get_scale() < 1:
+            raise FloatingPointError("Gradients keep overflowing in fp16")
         # Short warmup followed by linear decay.
         fraction = min((step+1) / max(1, min(20, steps//10)), max(0.1, 1-(step+1)/steps))
         for group in optimizer.param_groups:
@@ -182,7 +227,7 @@ def main():
               "baseline_validation_loss": baseline, "final_validation_loss": final_loss,
               "elapsed_seconds": round(time.monotonic()-started, 2),
               "peak_allocated_MiB": round(torch.cuda.max_memory_allocated()/2**20, 1),
-              "base_model_sha256": hashlib.file_digest(open(Path(args.model)/"model.safetensors", "rb"), "sha256").hexdigest(),
+              "base_model_sha256": base_digest(args.model),
               "versions": {"torch": torch.__version__}, "log": log,
               "limitations": "Synthetic curriculum; loss is not real voice/tool accuracy. No app integration."}
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

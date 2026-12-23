@@ -83,3 +83,18 @@ size, SHA-256, URL) is updated so phones download the new Fily.
   does not give it general knowledge.
 - For a bigger jump, run the same pipeline with a larger LFM2.5 model (such as `LiquidAI/LFM2.5-1.2B-Instruct`) as the
   base. Expect larger downloads and slower answers on the phone.
+
+## Trying a Qwen3 base
+
+`kaggle_qwen.py` trains Qwen3-0.6B and Qwen3-1.7B side by side, one per T4. `prepare_qwen.py` downloads each
+base and replaces its chat template with the plain ChatML that `FilyPrompt.render` sends. Prepare the same base
+on this PC before exporting, and set the label so the files are named after the right size:
+
+```powershell
+python prepare_qwen.py 0.6B "$HOME\Downloads\Qwen3-0.6B"
+$env:FILY_BASE_MODEL = "$HOME\Downloads\Qwen3-0.6B"; $env:FILY_LABEL = "0.6B"
+python export_quantized.py --adapter runs/fily-qwen-0.6B --output exports/fily-qwen-0.6B
+```
+
+An LFM2 adapter can't be loaded onto a Qwen base, so these runs start fresh. Compare speed and the phone probe
+with the shipped model before replacing it.
