@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -97,7 +97,7 @@ internal fun CodeOutlineSheet(
 internal fun CodeJumpDialog(line: Int, lineCount: Int, onJump: (Int) -> Unit, onDismiss: () -> Unit) {
     val input = rememberTextFieldState(initialText = (line + 1).toString())
     val target = input.text.toString().trim().toIntOrNull()?.takeIf { it in 1..lineCount }
-    AlertDialog(
+    EzAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Go to line") },
         text = {

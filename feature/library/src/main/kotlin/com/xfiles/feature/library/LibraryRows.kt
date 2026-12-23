@@ -1,5 +1,6 @@
 package com.xfiles.feature.library
 
+import com.xfiles.design.EzPaper
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -369,29 +370,31 @@ internal fun LibraryCategory.typeColors(): Pair<Color, Color>? = when (this) {
 
 @Composable
 internal fun ContentMatchRow(hit: LibrarySearchHit, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val highlight = EzColors.Selected
-    val styled = remember(hit, highlight) {
+    val styled = remember(hit) {
         buildAnnotatedString {
             append(hit.snippet)
             for (range in hit.matches) {
                 val start = range.first.coerceIn(0, hit.snippet.length)
                 val end = (range.last + 1).coerceIn(start, hit.snippet.length)
-                if (start < end) addStyle(SpanStyle(background = highlight), start, end)
+                if (start < end) addStyle(SpanStyle(background = EzColors.SearchMatch, color = EzPaper.Text), start, end)
             }
         }
     }
     val interaction = remember { MutableInteractionSource() }
-    Column(
+    Row(
         modifier
             .fillMaxWidth()
             .pressScale(interaction, 0.985f)
             .glassCard(EzShapes.Card, 0.5f)
             .clickable(interaction, indication = null, onClick = onClick)
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(hit.file.name, style = MaterialTheme.typography.titleSmall, color = EzColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(styled, style = MaterialTheme.typography.bodyMedium, color = EzColors.TextSecondary)
+        FileThumbnail(hit.file)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(hit.file.name, style = MaterialTheme.typography.titleSmall, color = EzColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(styled, style = MaterialTheme.typography.bodyMedium, color = EzColors.TextSecondary)
+        }
     }
 }
 

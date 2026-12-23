@@ -1,5 +1,6 @@
 package com.xfiles.feature.tools
 
+import com.xfiles.design.glassSelected
 import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,7 +28,6 @@ import com.xfiles.design.EzColors
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzShapes
 import com.xfiles.design.glassCard
-import com.xfiles.design.glossyPrimary
 import com.xfiles.design.pressScale
 import com.xfiles.design.rememberHaptics
 import com.xfiles.documents.PdfPageSpan
@@ -80,7 +80,7 @@ private fun ModeGlyph(icon: androidx.compose.ui.graphics.vector.ImageVector, sel
     Icon(
         icon,
         contentDescription = null,
-        tint = if (selected) EzColors.OnPrimary else EzColors.Primary,
+        tint = if (selected) EzColors.Accent else EzColors.Primary,
         modifier = Modifier.size(22.dp),
     )
 }
@@ -150,12 +150,12 @@ private fun SplitPageCell(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
-    val ink = if (cut) EzColors.OnPrimary else EzColors.Text
+    val ink = if (cut) EzColors.Accent else EzColors.Text
     Column(
         Modifier
             .fillMaxWidth()
             .pressScale(interaction, 0.95f)
-            .then(if (cut) Modifier.glossyPrimary(EzShapes.Card, 8.dp) else Modifier.glassCard(EzShapes.Card, 0.45f))
+            .then(if (cut) Modifier.glassSelected() else Modifier.glassCard(EzShapes.Card, 0.45f))
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -179,7 +179,7 @@ private fun SplitPageCell(
         Text(
             if (cut) "Part ends here" else "Continues",
             style = MaterialTheme.typography.labelSmall,
-            color = if (cut) EzColors.OnPrimary else EzColors.TextSecondary,
+            color = if (cut) EzColors.Accent else EzColors.TextSecondary,
         )
     }
 }

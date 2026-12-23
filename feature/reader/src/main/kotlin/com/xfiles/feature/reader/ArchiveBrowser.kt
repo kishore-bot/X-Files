@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
 import android.content.Context
 import android.net.Uri
 import android.text.format.Formatter
@@ -21,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -212,7 +212,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
 @Composable
 private fun PasswordDialog(prompt: PasswordPrompt, onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
     var password by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
+    EzAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Password required") },
         text = {

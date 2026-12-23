@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -98,7 +99,7 @@ internal fun TranslationDialog(
         }
     }
     val chunks = parts
-    AlertDialog(
+    EzAlertDialog(
         onDismissRequest = dismiss,
         title = { Text(if (page == null) "Translate document" else "Translate page ${page + 1}") },
         text = {

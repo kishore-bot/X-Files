@@ -1,5 +1,6 @@
 package com.xfiles.feature.tools
 
+import com.xfiles.design.EzSlider
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -224,7 +224,7 @@ fun PdfWatermarkScreen(
 private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, enabled: Boolean, onChange: (Float) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = EzColors.Text)
-        Slider(value = value, onValueChange = onChange, valueRange = range, enabled = enabled)
+        EzSlider(value = value, onValueChange = onChange, valueRange = range, enabled = enabled)
     }
 }
 

@@ -89,6 +89,15 @@ fun Modifier.glassCard(shape: Shape = EzShapes.Card, strength: Float = 0.5f): Mo
     )
 }
 
+/** A chosen chip or card: the same glass with a blue tint and outline. Its icons and text use [EzColors.Accent]. */
+@Composable
+fun Modifier.glassSelected(shape: Shape = EzShapes.Card): Modifier {
+    val accent = EzColors.Accent
+    return glassCard(shape, 0.75f)
+        .background(accent.copy(alpha = 0.16f), shape)
+        .border(1.5.dp, accent, shape)
+}
+
 /**
  * The panel of a dialog, sheet, drawer or floating card: nearly opaque, with
  * a faint wash towards the bottom, a bright edge and a soft shadow, so it

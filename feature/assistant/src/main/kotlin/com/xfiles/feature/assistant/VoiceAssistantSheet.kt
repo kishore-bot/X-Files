@@ -1,5 +1,6 @@
 package com.xfiles.feature.assistant
 
+import com.xfiles.design.EzSwitch
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -492,12 +492,12 @@ private fun FilySettings(
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Enable Fily", Modifier.weight(1f), color = EzColors.Text)
-        Switch(checked = enabled, onCheckedChange = onEnabled)
+        EzSwitch(checked = enabled, onCheckedChange = onEnabled)
     }
     if (!enabled) return
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Allow access to file contents", Modifier.weight(1f), color = EzColors.Text)
-        Switch(checked = contents, onCheckedChange = onContents)
+        EzSwitch(checked = contents, onCheckedChange = onContents)
     }
     SpeechLanguageRow(support = languages, selected = pickedLanguage, onSelect = onLanguage)
 }

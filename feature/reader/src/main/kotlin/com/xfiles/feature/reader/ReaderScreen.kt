@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
 import android.graphics.Bitmap
 import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -125,7 +125,7 @@ fun ReaderScreen(
     val context = LocalContext.current
     val haptics = rememberHaptics()
     (printing as? PrintStatus.Failed)?.let { failed ->
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = onDismissPrintError,
             title = { Text(failed.title) },
             text = { Text(failed.message) },
@@ -529,7 +529,7 @@ fun ReaderScreen(
         )
     }
     if (ui.confirmDiscard && !filyOpen) {
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = { onEvent(ReaderUiEvent.SetConfirmDiscard(false)) },
             title = { Text("Discard unsaved annotations?") },
             dismissButton = { TextButton(onClick = { onEvent(ReaderUiEvent.SetConfirmDiscard(false)) }) { Text("Keep editing") } },

@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -15,7 +16,6 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -193,7 +193,7 @@ internal fun PdfMarkupCanvas(
     val anchor = noteAnchor
     if (anchor != null) {
         val input = rememberTextFieldState()
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = { noteAnchor = null },
             title = { Text("Add PDF note") },
             text = {
