@@ -111,6 +111,28 @@ class FilyPersonalTest {
     }
 
     @Test
+    fun aNoteAnswersOnlyTheQuestionItIsAbout() = runTest {
+        memory.add("my passport is in the blue folder")
+        memory.add("the wifi password is tulip42")
+        val personal = FilyPersonal(memory, reminders)
+        val nothing = object : FilyDocuments {
+            override fun all() = emptyList<FilyDocument>()
+            override fun recent() = emptyList<FilyDocument>()
+            override fun resolve(id: String): FilyDocument? = null
+            override suspend fun text(id: String, limit: Int): FilyExcerpt? = null
+        }
+        val tools = ToolExecutor(access, nothing, ReaderControl(), { FilyHandoff.Accepted })
+        suspend fun ask(request: String) = personal.answer(request, null, today, true, tools) {}
+        for (request in listOf(
+            "what is my passport number?", "what does my passport say?", "which file is my passport?", "when does my passport expire?",
+        )) {
+            assertNull(ask(request), request)
+        }
+        assertTrue("blue folder" in ask("where is my passport?").orEmpty())
+        assertTrue("tulip42" in ask("what is my wifi password?").orEmpty())
+    }
+
+    @Test
     fun anotherRequestDropsTheQuestion() = runTest {
         val fily = session(emptyMap())
         fily.ask("remember the spare key is with Sam")
