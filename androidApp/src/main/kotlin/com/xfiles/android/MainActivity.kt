@@ -1,5 +1,6 @@
 package com.xfiles.android
 
+import androidx.compose.ui.Alignment
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
@@ -287,8 +288,18 @@ class MainActivity : ComponentActivity() {
                             backStack = stack,
                             onBack = navigator::back,
                             transitionSpec = { EzMotion.screenPush(forward, skipMotion || mediaOnTop) },
-                            popTransitionSpec = { EzMotion.screenPop(forward, skipMotion) },
-                            predictivePopTransitionSpec = { EzMotion.screenPop(forward, skipMotion) },
+                            popTransitionSpec = {
+                                // Closing a document or a draft releases it at once, so there is nothing left to slide off.
+                                val released = initialState.entries.any {
+                                    it.contentKey == Route.Reader.toString() || it.contentKey == Route.Editor.toString()
+                                }
+                                if (released) EzMotion.screenReturn(forward, skipMotion) else EzMotion.screenPop(forward, skipMotion)
+                            },
+                            predictivePopTransitionSpec = {
+                                if (mediaOnTop) EzMotion.screenReturn(forward, skipMotion) else EzMotion.screenSwipeBack(forward, skipMotion)
+                            },
+                            // Keeps the clipped screen against its own edge; this alignment is not mirrored for us.
+                            contentAlignment = if (forward > 0) Alignment.TopStart else Alignment.TopEnd,
                             entryProvider = entryProvider {
                                 entry<Route.Library> {
                                     LibraryRoute(

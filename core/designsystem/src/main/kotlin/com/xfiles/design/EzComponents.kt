@@ -3,7 +3,6 @@ package com.xfiles.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +20,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -361,18 +358,10 @@ fun EzDialog(
     destructive: Boolean = false,
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
-        val reduced = LocalReducedMotion.current
-        val shown = remember { Animatable(if (reduced) 1f else 0f) }
-        LaunchedEffect(Unit) { if (!reduced) shown.animateTo(1f, EzMotion.smooth()) }
         Column(
             Modifier
                 .widthIn(min = 280.dp, max = 560.dp)
-                .graphicsLayer {
-                    alpha = shown.value
-                    val scale = 0.92f + 0.08f * shown.value
-                    scaleX = scale
-                    scaleY = scale
-                }
+                .settleIn(fromScale = 0.92f)
                 .glassPanel(EzShapes.Dialog)
                 .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
         ) {

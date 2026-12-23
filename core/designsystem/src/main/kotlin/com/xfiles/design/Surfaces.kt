@@ -220,6 +220,7 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
     val scale = animateFloatAsState(
         targetValue = if (pressed && !reduced) pressedScale else 1f,
         animationSpec = if (reduced) snap() else EzMotion.interactive(),
+        visibilityThreshold = 0.001f,
         label = "pressScale",
     )
     return graphicsLayer {
@@ -236,7 +237,7 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
 @Composable
 fun Modifier.selectionPop(selected: Boolean, dip: Float = 0.9f): Modifier {
     val reduced = LocalReducedMotion.current
-    val scale = remember { Animatable(1f) }
+    val scale = remember { Animatable(1f, visibilityThreshold = 0.001f) }
     var previous by remember { mutableStateOf(selected) }
     LaunchedEffect(selected, reduced) {
         val justSelected = selected && !previous
