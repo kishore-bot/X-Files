@@ -26,16 +26,16 @@ internal data class ReaderColors(
 }
 
 private val LightReader = ReaderColors(
-    page = Color(0xFFFFFCFD), text = Color(0xFF241922), secondary = Color(0xFF665660),
-    link = Color(0xFF174C9C), grid = Color(0xFF8B7B88), header = Color(0xFFF4E9EF),
-    selection = Color(0xFF94405B), match = Color(0xFFFFE6A7), currentMatch = Color(0xFFFFC852),
+    page = Color(0xFFFCFDFF), text = Color(0xFF17202E), secondary = Color(0xFF55637A),
+    link = Color(0xFF174C9C), grid = Color(0xFF7C8BA1), header = Color(0xFFE9F1FB),
+    selection = Color(0xFF1F5FBF), match = Color(0xFFFFE6A7), currentMatch = Color(0xFFFFC852),
     matchText = Color(0xFF2C1B00),
 )
 
 private val DarkReader = ReaderColors(
-    page = Color(0xFF171419), text = Color(0xFFF2EBF0), secondary = Color(0xFFC1B3BD),
-    link = Color(0xFFAAC9FF), grid = Color(0xFF82717F), header = Color(0xFF312631),
-    selection = Color(0xFFFFA5BE), match = Color(0xFF654400), currentMatch = Color(0xFFFFC75C),
+    page = Color(0xFF10151F), text = Color(0xFFEEF3FA), secondary = Color(0xFFB4C0D2),
+    link = Color(0xFFAAC9FF), grid = Color(0xFF6F7F97), header = Color(0xFF1D2737),
+    selection = Color(0xFF8FC1FF), match = Color(0xFF654400), currentMatch = Color(0xFFFFC75C),
     matchText = Color(0xFF231500), dark = true,
 )
 

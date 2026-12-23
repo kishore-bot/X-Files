@@ -100,7 +100,7 @@ fun Modifier.glassPanel(shape: Shape, elevation: Dp = 18.dp): Modifier {
     val solid = LocalReduceTransparency.current
     return this.then(
         remember(palette, shape, elevation, solid) {
-            val fill = Brush.verticalGradient(listOf(palette.dialogSurface, palette.sheetSurface.copy(alpha = if (solid) 1f else 0.91f)))
+            val fill = Brush.verticalGradient(listOf(palette.dialogSurface, palette.sheetSurface.copy(alpha = if (solid) 1f else 0.985f)))
             Modifier
                 .raised(shape, elevation, palette.glassShadow)
                 .background(fill, shape)
@@ -112,12 +112,27 @@ fun Modifier.glassPanel(shape: Shape, elevation: Dp = 18.dp): Modifier {
     )
 }
 
-/** Video is independent of app theme. Keep white controls legible over bright frames. */
+/** Video is independent of app theme: a clear smoky glass that keeps white controls legible over bright frames. */
 @Composable
 fun Modifier.mediaGlass(shape: Shape): Modifier {
     val solid = LocalReduceTransparency.current
-    return then(remember(shape, solid) { glassLayers(DarkPalette, shape, 0.72f, solid) })
+    return then(
+        remember(shape, solid) {
+            Modifier.clip(shape)
+                .background(if (solid) MediaSmoke else MediaSmoke.copy(alpha = 0.52f))
+                .background(MediaSheen)
+                .border(1.dp, MediaEdge, shape)
+        },
+    )
 }
+
+private val MediaSmoke = Color(0xFF20262E)
+private val MediaSheen = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.16f), 0.45f to Color.White.copy(alpha = 0.03f), 1f to Color.White.copy(alpha = 0.09f),
+)
+private val MediaEdge = Brush.linearGradient(
+    0f to Color.White.copy(alpha = 0.60f), 0.45f to Color.White.copy(alpha = 0.16f), 1f to Color.White.copy(alpha = 0.46f),
+)
 
 private fun glassLayers(palette: EzPalette, shape: Shape, strength: Float, solid: Boolean): Modifier {
     if (solid) return Modifier.clip(shape).background(palette.dialogSurface).border(1.dp, palette.hairline, shape)
@@ -280,37 +295,46 @@ private fun Modifier.shaderBackground(shader: RuntimeShader, dark: Boolean, read
     return drawWithCache {
         shader.setFloatUniform("bounds", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
         shader.setFloatUniform("dark", if (dark) 1f else 0f)
-        shader.setFloatUniform("intensity", if (reader) 0.22f else 1f)
+        shader.setFloatUniform("intensity", if (reader) 0.35f else 1f)
         val brush = ShaderBrush(shader)
         onDrawBehind { drawRect(brush) }
     }
 }
 
+// Soft silk folds: each fold has one crisp side and one that fades, and no hard outlines.
 private const val WaveShader = """
 uniform float2 bounds;
 uniform float dark;
 uniform float intensity;
+float fold(float d, float soft, float reach) {
+    return smoothstep(-soft, soft, d) * (1.0 - smoothstep(0.0, reach, d));
+}
 half4 main(float2 point) {
     float2 uv = point / bounds;
     float x = uv.x;
     float y = uv.y;
-    float ridge = y + x * 0.65 + 0.045 * sin(6.1 * x);
-    float crest = ridge - 0.66;
-    float fold = ridge - 0.77 - 0.035 * sin(7.2 * x);
-    float tail = y + x * 0.50 - 1.10 + 0.03 * sin(6.0 * x);
-    float3 pearl = mix(float3(0.94, 0.97, 1.0), float3(0.035, 0.085, 0.18), dark);
-    float3 iris = mix(float3(0.82, 0.78, 1.0), float3(0.06, 0.07, 0.19), dark);
-    float3 blue = mix(float3(0.06, 0.58, 1.0), float3(0.01, 0.21, 0.62), dark);
-    float3 cyan = mix(float3(0.29, 0.91, 1.0), float3(0.02, 0.46, 0.88), dark);
-    float3 base = mix(pearl, iris, smoothstep(0.58, 1.43, ridge));
-    float3 result = mix(base, blue, 0.38 * smoothstep(0.20, 0.75, ridge));
-    result = mix(result, cyan, 0.66 * (1.0 - smoothstep(0.0, 0.15, abs(crest))));
-    result = mix(result, blue, smoothstep(-0.003, 0.005, crest) * (1.0 - smoothstep(0.0, 0.16, crest)));
-    result = mix(result, cyan, 0.8 * smoothstep(-0.005, 0.0, fold) * (1.0 - smoothstep(0.0, 0.13, fold)));
-    result = mix(result, iris, smoothstep(0.81, 1.13, ridge));
-    result = mix(result, blue, 0.62 * smoothstep(-0.006, 0.0, tail) * (1.0 - smoothstep(0.0, 0.09, tail)));
-    float glint = 1.0 - smoothstep(0.0, 0.0025, min(abs(crest), min(abs(fold), abs(tail))));
-    float3 rgb = mix(base, mix(result, float3(1.0), 0.62 * glint), intensity);
+    float sway = 0.075 * sin(5.2 * x + 0.4) + 0.016 * sin(9.0 * x + 2.0);
+    float flare = 0.55 + 0.90 * x;
+    float upper = y + x * 0.80 - 0.62 + sway;
+    float middle = y + x * 0.52 - 0.80 + 0.55 * sway;
+    float lower = y + x * 0.62 - 1.26 - 0.7 * sway;
+    float3 pearl = mix(float3(0.955, 0.965, 1.0), float3(0.020, 0.040, 0.105), dark);
+    float3 iris = mix(float3(0.800, 0.745, 1.0), float3(0.050, 0.055, 0.170), dark);
+    float3 azure = mix(float3(0.160, 0.610, 1.0), float3(0.010, 0.230, 0.720), dark);
+    float3 aqua = mix(float3(0.560, 0.930, 1.0), float3(0.030, 0.360, 0.860), dark);
+    float3 base = mix(pearl, iris, smoothstep(0.75, 1.75, y + x * 0.55));
+    float3 silk = mix(base, aqua, 0.50 * fold(upper + 0.10, 0.14, 0.46 * flare));
+    silk = mix(silk, azure, 0.90 * fold(upper, 0.014, 0.26 * flare));
+    silk = mix(silk, aqua, 0.84 * fold(middle, 0.018, 0.22 * flare));
+    silk = mix(silk, azure, 0.46 * fold(middle - 0.09, 0.050, 0.20));
+    silk = mix(silk, iris, 0.70 * smoothstep(0.10, 0.42, middle));
+    silk = mix(silk, azure, 0.46 * fold(lower, 0.020, 0.20));
+    float sheen = 0.5 * exp(-2600.0 * (upper - 0.020) * (upper - 0.020));
+    sheen += 0.4 * exp(-2200.0 * (middle - 0.026) * (middle - 0.026));
+    sheen += 0.3 * exp(-2600.0 * (lower - 0.024) * (lower - 0.024));
+    float3 light = mix(float3(1.0), float3(0.200, 0.600, 1.0), dark);
+    silk = mix(silk, light, sheen * mix(0.72, 0.62, dark));
+    float3 rgb = mix(base, silk, intensity);
     return half4(half3(rgb), 1.0);
 }
 """
@@ -346,7 +370,7 @@ private fun DrawScope.drawRibbon(palette: EzPalette, top: Boolean, alpha: Float 
             Offset(w * 0.31f, h * (start - 0.36f + shift)), Offset(w, h * (end + 0.54f + shift)),
         )
         drawPath(wave, highlight, alpha = alpha)
-        drawPath(edge, sheen, alpha = alpha * 0.8f, style = Stroke(width = 1.dp.toPx()))
+        drawPath(edge, sheen, alpha = alpha * 0.2f, style = Stroke(width = 3.dp.toPx()))
     }
 }
 

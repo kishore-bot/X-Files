@@ -41,7 +41,7 @@ fun EzNavigationBar(items: List<EzNavItem>, modifier: Modifier = Modifier, backd
     val selectedIndex = items.indexOfFirst { it.selected }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val surface = backdrop?.blur(Modifier.matchParentSize(), EzShapes.Pill) ?: Modifier.matchParentSize()
-        Box(surface.floatingGlass(strength = 0.62f))
+        Box(surface.floatingGlass(strength = 0.7f))
         val itemWidth = maxWidth / items.size.coerceAtLeast(1)
         val pillOffset by animateDpAsState(
             itemWidth * selectedIndex.coerceAtLeast(0),

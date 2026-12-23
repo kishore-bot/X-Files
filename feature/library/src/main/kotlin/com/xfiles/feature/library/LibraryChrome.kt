@@ -1,5 +1,6 @@
 package com.xfiles.feature.library
 
+import com.xfiles.design.FilyOrb
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -121,7 +122,7 @@ internal fun Header(
             .fillMaxWidth()
             .padding(horizontal = EzSpacing.Gutter, vertical = if (compact) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         XfilesWordmark(
             style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
@@ -129,15 +130,14 @@ internal fun Header(
         )
         if (onFolders != null || onVoice != null || onSettings != null) {
             Row(
-                Modifier.glassCard(EzShapes.Pill, 0.58f).padding(horizontal = 4.dp, vertical = 2.dp),
+                Modifier.glassCard(EzShapes.Pill, 0.5f).padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (onFolders != null) GlassIconButton(EzIcons.Folder, "Manage folders", onFolders, size = 44.dp)
+                if (onFolders != null) BarIconButton(EzIcons.Folder, "Manage folders", onFolders)
                 if (onVoice != null) FilyButton(onVoice)
-                if (onVoice != null) GlassIconButton(EzIcons.Sparkles, "Ask Fily", onVoice, size = 44.dp, tint = EzColors.Primary)
-                if (onSettings != null) GlassIconButton(EzIcons.Settings, "Settings", onSettings, size = 44.dp)
+                if (onSettings != null) BarIconButton(EzIcons.Settings, "Settings", onSettings)
             }
+            if (onVoice != null) FilyOrb(onVoice)
         }
     }
 }

@@ -23,12 +23,13 @@ import kotlinx.coroutines.withContext
  * Small preview images for library rows: photos and videos from the content
  * provider's thumbnail, a PDF's first page rendered locally. Decoding runs on two
  * background threads, is bounded to the row size, is cancelled when the row
- * leaves the screen, and is kept in an 8 MiB memory cache. Nothing is copied to disk.
+ * leaves the screen, and is kept in a memory cache of 8 to 48 MiB, by the heap size. Nothing is copied to disk.
  */
 internal object LibraryThumbnails {
-    private const val CACHE_BYTES = 8 * 1024 * 1024
+    private const val MIB = 1024L * 1024L
+    private val cacheBytes = (Runtime.getRuntime().maxMemory() / 12).coerceIn(8 * MIB, 48 * MIB).toInt()
     private val decodeSlots = Dispatchers.IO.limitedParallelism(2)
-    private val cache = object : LruCache<String, Bitmap>(CACHE_BYTES) {
+    private val cache = object : LruCache<String, Bitmap>(cacheBytes) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
 

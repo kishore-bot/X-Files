@@ -1,5 +1,7 @@
 package com.xfiles.feature.library
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.key
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -189,6 +191,8 @@ fun LibraryScreen(
         mutableStateOf(HomeTab.entries.firstOrNull { it.name == tabPreferences.getString("tab", null) } ?: HomeTab.Library)
     }
     LaunchedEffect(tab) { tabPreferences.edit().putString("tab", tab.name).apply() }
+    var showAsGrid by rememberSaveable { mutableStateOf(tabPreferences.getBoolean("grid", true)) }
+    LaunchedEffect(showAsGrid) { tabPreferences.edit().putBoolean("grid", showAsGrid).apply() }
     var toolsOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(tabRequest) {
         val wanted = HomeTab.entries.firstOrNull { it.name == tabRequest } ?: return@LaunchedEffect
@@ -303,6 +307,10 @@ fun LibraryScreen(
         if (chromeHeight > 0) chromeHeight.toDp() + 12.dp else PortraitClearance
     }
     val startClearance = if (landscape) 112.dp else 0.dp
+    // Recent and Bookmarks stay as rows: their order and page details read better in a list.
+    val gridShown = showAsGrid && tab == HomeTab.Library
+    val columns = if (gridShown) ((window.width - startClearance) / 190.dp).toInt().coerceIn(2, 6) else 1
+    val cardRows = remember(matching, columns) { if (columns > 1) matching.chunked(columns) else emptyList() }
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -339,7 +347,7 @@ fun LibraryScreen(
             }
         }
     }
-    val deepScroll by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex >= 8 } }
+    val deepScroll by remember(listState, gridShown) { derivedStateOf { listState.firstVisibleItemIndex >= if (gridShown) 5 else 8 } }
     val atTop by remember(listState) { derivedStateOf { !listState.canScrollBackward } }
     val topVisible = deepScroll && picked.isEmpty() && !searchFocused
     val backToTop: () -> Unit = {
@@ -375,7 +383,7 @@ fun LibraryScreen(
             if (!imageTab || query.isNotEmpty() || markedUri == null) listState.scrollToItem(0)
         }
         if (imageTab && query.isEmpty() && markedUri != null && restoredImage != markedUri) {
-            listState.scrollToItem(imageStart + markedIndex)
+            listState.scrollToItem(imageStart + markedIndex / columns)
             restoredImage = markedUri
         }
     }
@@ -432,6 +440,22 @@ fun LibraryScreen(
                 contentPadding = PaddingValues(top = if (landscape) 4.dp else 12.dp, bottom = bottomClearance),
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 4.dp else 8.dp),
             ) {
+                if (gridShown && fileCategory == LibraryCategory.All && query.isEmpty() && recentFiles.isNotEmpty()) {
+                    item(key = "recent-strip", contentType = "strip") {
+                        RecentStrip(recentFiles.take(RecentStripSize), onSeeAll = { tab = HomeTab.Recent }) { file, cardModifier ->
+                            FileCard(
+                                file = file,
+                                isPicked = file in picked,
+                                selecting = picked.isNotEmpty(),
+                                onOpen = { onFile(file) },
+                                onToggle = { toggle(file) },
+                                onLongPress = { longPress(file) },
+                                modifier = cardModifier,
+                                previewHeight = 164.dp,
+                            )
+                        }
+                    }
+                }
                 if (tab == HomeTab.Library || tab == HomeTab.Recent) {
                     item(key = "list-title", contentType = "section") {
                         val title = when {
@@ -440,7 +464,17 @@ fun LibraryScreen(
                             fileCategory == LibraryCategory.All -> "All files"
                             else -> fileCategory.label
                         }
-                        SectionTitle(
+                        if (tab == HomeTab.Library) LibraryHeading(
+                            title = title,
+                            count = if (matching.isEmpty()) null else matching.size.toString(),
+                            busy = library.scanning,
+                        ) {
+                            BarIconButton(
+                                if (showAsGrid) EzIcons.ListLines else EzIcons.Grid,
+                                if (showAsGrid) "Show as list" else "Show as grid",
+                                { showAsGrid = !showAsGrid },
+                            )
+                        } else SectionTitle(
                             title = title,
                             count = if (matching.isEmpty()) null else matching.size.toString(),
                             busy = library.scanning,
@@ -509,6 +543,31 @@ fun LibraryScreen(
                             else -> "Your linked folders have no ${emptyNoun(fileCategory)}."
                         }
                         EmptyMessage(title, description)
+                    }
+                } else if (columns > 1) {
+                    items(cardRows, key = { "$section|cards|${it.first().uri}" }, contentType = { "cards" }) { row ->
+                        Row(
+                            RowGutter.fillMaxWidth().padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            for (file in row) key(file.uri) {
+                                FileCard(
+                                    file = file,
+                                    isPicked = file in picked,
+                                    selecting = picked.isNotEmpty(),
+                                    onOpen = { onFile(file) },
+                                    onToggle = { toggle(file) },
+                                    onLongPress = { longPress(file) },
+                                    modifier = Modifier.weight(1f),
+                                    actions = actionsFor(file),
+                                    marked = file.uri == markedUri,
+                                    playback = if (file.kind == DocumentKind.Video) {
+                                        remember(file.uri, playbackRevision) { playbackFor(file) }
+                                    } else null,
+                                )
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
                 } else {
                     items(matching, key = { "$section|${it.uri}" }, contentType = { "file" }) { file ->
