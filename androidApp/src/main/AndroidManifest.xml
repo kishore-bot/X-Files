@@ -9,6 +9,8 @@
       opt-in crash reports. Documents, search and Fily run on the device.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Expiry reminders the user sets. Asked for when the first one is added, never at start-up. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <queries>
         <intent>

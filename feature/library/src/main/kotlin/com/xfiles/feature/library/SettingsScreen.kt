@@ -52,6 +52,7 @@ private enum class SettingsSection(val label: String) {
 fun SettingsScreen(
     onBack: () -> Unit,
     onAbout: () -> Unit,
+    onReminders: () -> Unit,
     theme: ThemePreference,
     haptics: Boolean,
     reduceMotion: Boolean,
@@ -92,6 +93,7 @@ fun SettingsScreen(
                                     SettingsLink(icon, destination.label) { section = destination }
                                 }
                             }
+                            Box(Modifier.glassCard()) { SettingsLink(EzIcons.History, "Reminders and notes", onClick = onReminders) }
                             Box(Modifier.glassCard()) { SettingsLink(EzIcons.Info, "About Xfiles", onClick = onAbout) }
                         }
                     }

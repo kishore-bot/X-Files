@@ -16,6 +16,7 @@ sealed interface Route : NavKey {
     @Serializable data object Codes : Route
     @Serializable data object Settings : Route
     @Serializable data object About : Route
+    @Serializable data object Reminders : Route
     @Serializable data object Tidy : Route
     @Serializable data object CompressZip : Route
     @Serializable data object ExtractArchive : Route

@@ -15,6 +15,8 @@ val PrivacyPromises: List<String> = listOf(
     "No ads and no accounts, and Xfiles collects no usage analytics of its own.",
     "Fily answers on this phone. We receive a reply only if you report it and choose to include your request and the reply, " +
         "which can contain text from your files.",
+    "Fily keeps the reminders you set and the notes you ask it to remember on this phone only. " +
+        "You can see and delete them in Settings, under Reminders and notes.",
     "We receive feedback and crash reports only when you send them, or when you turn on automatic crash reports. " +
         "These, and reports about Fily’s replies, are stored in Google Firebase.",
     "Xfiles also goes online to download the Fily model from GitHub when you ask for it. In versions installed from GitHub, " +
