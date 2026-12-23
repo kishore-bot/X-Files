@@ -1,5 +1,6 @@
 package com.xfiles.design
 
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,19 +12,13 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -67,8 +62,7 @@ fun EzGlassDropdown(
     )
 }
 
-/** An anchored, icon-only menu. Short rows fit narrow windows, with accessible names and long-press labels. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** An anchored menu of labelled actions. It scrolls when there are more than fit. */
 @Composable
 fun EzControlMenu(actions: List<EzControlAction>, open: Boolean, onOpen: (Boolean) -> Unit) {
     if (actions.isEmpty()) return
@@ -81,26 +75,18 @@ fun EzControlMenu(actions: List<EzControlAction>, open: Boolean, onOpen: (Boolea
                 checkedContainerColor = colors.primaryContainer,
                 checkedContentColor = colors.onPrimaryContainer,
             ),
-        ) { Icon(EzIcons.Settings, "Viewer settings") }
+        ) { Icon(EzIcons.More, "Viewer settings") }
         EzGlassDropdown(
             expanded = open,
             onDismissRequest = { onOpen(false) },
             properties = PopupProperties(focusable = false),
         ) {
-            actions.chunked(3).forEach { row ->
-                Row(Modifier.padding(horizontal = 4.dp)) {
-                    row.forEach { action ->
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-                            tooltip = { PlainTooltip { Text(action.label) } },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = { onOpen(false); action.onClick() }) {
-                                Icon(action.icon, action.label, tint = colors.onSurface)
-                            }
-                        }
-                    }
-                }
+            actions.forEach { action ->
+                DropdownMenuItem(
+                    text = { Text(action.label) },
+                    leadingIcon = { Icon(action.icon, null, tint = colors.primary) },
+                    onClick = { onOpen(false); action.onClick() },
+                )
             }
         }
     }

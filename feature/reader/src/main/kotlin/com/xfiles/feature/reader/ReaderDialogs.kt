@@ -2,6 +2,7 @@
 
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +47,7 @@ import com.xfiles.design.rememberHaptics
 @Composable
 internal fun DocumentPasswordDialog(state: ReaderState.Password, onUnlock: (String) -> Unit, onDismiss: () -> Unit) {
     val password = remember(state.file.uri, state.incorrect) { TextFieldState() }
-    AlertDialog(
+    EzAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Unlock document") },
         text = {
@@ -99,7 +99,7 @@ internal fun SummaryDialog(
     onReference: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    EzAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("At a glance") },
         text = {

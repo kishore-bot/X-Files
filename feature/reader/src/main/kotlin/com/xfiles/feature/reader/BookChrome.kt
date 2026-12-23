@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzSlider
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,8 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -115,14 +114,13 @@ internal fun BookBottomBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onPrevious != null) ChromeChevron(EzIcons.ChevronLeft, "Previous page", onPrevious)
             Box(Modifier.weight(1f)) {
-                Slider(
+                EzSlider(
                     value = dragging ?: fraction,
                     onValueChange = { dragging = it },
                     onValueChangeFinished = {
                         dragging?.let(onScrub)
                         dragging = null
                     },
-                    colors = SliderDefaults.colors(thumbColor = EzColors.Primary, activeTrackColor = EzColors.Primary),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 // Chapter ticks, drawn over the track: where each chapter starts.

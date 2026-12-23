@@ -2,6 +2,10 @@
 
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzSwitch
+import com.xfiles.design.EzFilterChip
+import com.xfiles.design.glass
+import com.xfiles.design.EzShapes
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import android.graphics.Bitmap
@@ -26,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Switch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,60 +70,52 @@ internal fun PdfToolbar(
     onEngage: () -> Unit = {},
     pageStyle: PageStyle = PageStyle.Original,
     onPageStyle: (PageStyle) -> Unit = {},
+    layout: PdfLayout = PdfLayout.Continuous,
+    onLayout: (PdfLayout) -> Unit = {},
+    fitWidth: Boolean = true,
+    onFitWidth: (Boolean) -> Unit = {},
+    keepAwake: Boolean = false,
+    onKeepAwake: (Boolean) -> Unit = {},
+    /** Opens find; null when the PDF has no text to search. */
+    onFind: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val previous = if (page > 0) page - 1 else null
     val next = if (page < pageCount - 1) page + 1 else null
     var showPages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showSettings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var layout by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Continuous") }
-    var keepAwake by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var fitWidth by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     val filyOpen = LocalFilyOpen.current
     LaunchedEffect(filyOpen, settingsOpen) {
         if (filyOpen || settingsOpen) showPages = false
     }
     EzControlBar(modifier) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { haptics.tick(); previous?.let(onPage) }, enabled = previous != null) {
-                    Icon(EzIcons.ChevronLeft, "Previous page")
-                }
-                Row(
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClickLabel = "Go to page") {
-                            haptics.tick()
-                            onEngage()
-                            onJump()
-                        }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("${page + 1} / $pageCount", style = MaterialTheme.typography.labelLarge)
-                    Icon(EzIcons.DropDown, null)
-                }
-                IconButton(onClick = { haptics.tick(); next?.let(onPage) }, enabled = next != null) {
-                    Icon(EzIcons.ChevronRight, "Next page")
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = { haptics.tick(); onZoom(zoom - PDF_ZOOM_STEP) },
-                    enabled = !grid && zoom > PDF_MIN_ZOOM,
-                ) { Icon(EzIcons.Minus, "Zoom out") }
-                Text("$zoom%", style = MaterialTheme.typography.labelLarge)
-                IconButton(
-                    onClick = { haptics.tick(); onZoom(zoom + PDF_ZOOM_STEP) },
-                    enabled = !grid && zoom < PDF_MAX_ZOOM,
-                ) { Icon(EzIcons.Plus, "Zoom in") }
-                if (pageCount > 1 && !grid) {
-                    IconButton(onClick = { onEngage(); showPages = true }) { Icon(EzIcons.ListLines, "Page thumbnails") }
-                }
-                IconButton(onClick = { onEngage(); showSettings = true }) { Icon(EzIcons.Settings, "PDF settings") }
+        if (pageCount > 1 && !grid) {
+            IconButton(onClick = { onEngage(); showPages = true }) { Icon(EzIcons.Grid, "Page thumbnails") }
+        }
+        IconButton(onClick = { haptics.tick(); previous?.let(onPage) }, enabled = previous != null) {
+            Icon(EzIcons.ChevronLeft, "Previous page")
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .heightIn(min = 40.dp)
+                    .glass(EzShapes.Pill, 0.3f)
+                    .clickable(onClickLabel = "Go to page") {
+                        haptics.tick()
+                        onEngage()
+                        onJump()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("${page + 1} / $pageCount", style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
+        IconButton(onClick = { haptics.tick(); next?.let(onPage) }, enabled = next != null) {
+            Icon(EzIcons.ChevronRight, "Next page")
+        }
+        if (onFind != null) IconButton(onClick = { haptics.tick(); onEngage(); onFind() }) { Icon(EzIcons.Search, "Find in PDF") }
+        IconButton(onClick = { onEngage(); showSettings = true }) { Icon(EzIcons.Tune, "PDF settings") }
     }
     if (showSettings && !filyOpen && !settingsOpen) {
         EzControlSheet({ showSettings = false }) {
@@ -128,21 +123,33 @@ internal fun PdfToolbar(
                 Text("PDF settings", style = MaterialTheme.typography.headlineSmall)
                 Text("Page layout", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Single", "Continuous", "Two pages").forEach { option ->
-                        androidx.compose.material3.FilterChip(selected = layout == option, onClick = { layout = option }, label = { Text(option) })
+                    PdfLayout.entries.forEach { option ->
+                        EzFilterChip(selected = layout == option, onClick = { onLayout(option) }, label = { Text(option.label) })
                     }
                 }
                 Text("Page color", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(PageStyle.Original, PageStyle.Sepia, PageStyle.Standard, PageStyle.Dark).forEach { style ->
-                        androidx.compose.material3.FilterChip(selected = pageStyle == style, onClick = { onPageStyle(style) }, label = { Text(when(style) { PageStyle.Original -> "White"; PageStyle.Standard -> "Gray"; PageStyle.Dark -> "Night"; PageStyle.Sepia -> "Sepia" }) })
+                        EzFilterChip(selected = pageStyle == style, onClick = { onPageStyle(style) }, label = { Text(when(style) { PageStyle.Original -> "White"; PageStyle.Standard -> "Gray"; PageStyle.Dark -> "Night"; PageStyle.Sepia -> "Sepia" }) })
                     }
                 }
                 HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Zoom", Modifier.weight(1f))
+                    IconButton(
+                        onClick = { haptics.tick(); onZoom(zoom - PDF_ZOOM_STEP) },
+                        enabled = !grid && zoom > PDF_MIN_ZOOM,
+                    ) { Icon(EzIcons.Minus, "Zoom out") }
+                    Text("$zoom%", style = MaterialTheme.typography.labelLarge)
+                    IconButton(
+                        onClick = { haptics.tick(); onZoom(zoom + PDF_ZOOM_STEP) },
+                        enabled = !grid && zoom < PDF_MAX_ZOOM,
+                    ) { Icon(EzIcons.Plus, "Zoom in") }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Scroll direction", Modifier.weight(1f)); Text("Vertical", color = MaterialTheme.colorScheme.secondary) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Fit to width", Modifier.weight(1f)); Switch(fitWidth, { fitWidth = it }) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Keep screen awake", Modifier.weight(1f)); Switch(keepAwake, { keepAwake = it }) }
-                TextButton(onClick = { layout = "Continuous"; fitWidth = true; keepAwake = false; onPageStyle(PageStyle.Original) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Reset to defaults") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Fit to width", Modifier.weight(1f)); EzSwitch(fitWidth, onFitWidth) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Keep screen awake", Modifier.weight(1f)); EzSwitch(keepAwake, onKeepAwake) }
+                TextButton(onClick = { onLayout(PdfLayout.Continuous); onFitWidth(true); onKeepAwake(false); onPageStyle(PageStyle.Original) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Reset to defaults") }
             }
         }
     }

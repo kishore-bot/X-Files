@@ -1,5 +1,8 @@
 package com.xfiles.feature.reader
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import android.content.res.Configuration
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
@@ -122,7 +125,7 @@ internal fun MediaPlayerContent(
     var fullscreen by rememberSaveable(file.uri) { mutableStateOf(false) }
     val configuration = LocalConfiguration.current
     val landscape = video && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    var landscapeTransportHeight by remember { mutableStateOf(48.dp) }
+    var transportHeight by remember { mutableStateOf(48.dp) }
     val density = LocalDensity.current
     var videoBounds by remember(player) { mutableStateOf<ComposeRect?>(null) }
     val view = LocalView.current
@@ -319,7 +322,7 @@ internal fun MediaPlayerContent(
             val lift by animateDpAsState(
                 state.subtitleStyle.position.lift(
                     controlsShown = showControls,
-                    controlsClearance = if (landscape) landscapeTransportHeight + 12.dp else 150.dp,
+                    controlsClearance = transportHeight + if (landscape) 12.dp else 24.dp,
                 ).coerceAtMost((configuration.screenHeightDp * 0.6f).dp),
                 animationSpec = if (reduced) snap() else EzMotion.fastSpatial(),
                 label = "subtitleLift",
@@ -343,7 +346,7 @@ internal fun MediaPlayerContent(
             ScrubBubble((scrub * total).toLong(), total, state.position)
         } else if (gesture.value == null && tapSeek != null && total > 0L && !inPip) {
             tapSeek?.let { (from, target) -> ScrubBubble(target, total, from) }
-        } else if (buffering && (!landscape || !showControls)) {
+        } else if (buffering && (!video || !showControls)) {
             CircularProgressIndicator(color = Color.White)
         }
         AnimatedVisibility(
@@ -353,6 +356,11 @@ internal fun MediaPlayerContent(
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(Modifier.fillMaxSize()) {
+                if (video) {
+                    // Darken the edges a little so white text stays readable on bright video.
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(140.dp).background(TopShade))
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(170.dp).background(BottomShade))
+                }
                 val actions = buildList {
                     if (state.audioTracks.isNotEmpty()) add(ReaderAction("Audio tracks", EzIcons.Audio) {
                         viewModel.onEvent(MediaPlayerEvent.OpenSheet(MediaSheet.Audio))
@@ -413,18 +421,17 @@ internal fun MediaPlayerContent(
                         )
                     }
                 }
-                if (landscape && !gestureFeedback) {
+                if (video && !gestureFeedback) {
                     Row(
-                        Modifier.align(Alignment.Center)
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        Modifier.align(Alignment.Center),
+                        horizontalArrangement = Arrangement.spacedBy(if (landscape) 40.dp else 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         MediaPlaybackButtons(state.playing, state.seekable, onSeekBack, onPlayPause, onSeekForward)
                     }
                     if (buffering) {
                         CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center).padding(bottom = 108.dp),
+                            modifier = Modifier.align(Alignment.Center).padding(bottom = 140.dp),
                             color = Color.White,
                         )
                     }
@@ -446,11 +453,9 @@ internal fun MediaPlayerContent(
                     fullscreen = fullscreen.takeIf { video },
                     onFullscreen = toggleFullscreen,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    landscapeSettings = if (landscape) {
-                        { LandscapeMediaSettings(actions, menuOpen && !filyOpen, changeMenu) }
-                    } else null,
-                    landscapeRowModifier = Modifier.onSizeChanged {
-                        landscapeTransportHeight = with(density) { it.height.toDp() }
+                    landscape = landscape,
+                    timelineModifier = Modifier.onSizeChanged {
+                        transportHeight = with(density) { it.height.toDp() }
                     },
                 )
             }
@@ -466,6 +471,9 @@ internal fun MediaPlayerContent(
     )
 }
 
+
+private val TopShade = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))
+private val BottomShade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))
 
 @androidx.annotation.RequiresApi(31)
 private fun sdrPictureEffect(): androidx.compose.ui.graphics.RenderEffect {

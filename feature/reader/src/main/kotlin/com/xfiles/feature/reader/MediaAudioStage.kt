@@ -72,7 +72,7 @@ internal fun MediaAudioStage(
                 Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(listOf(EzColors.Primary.copy(alpha = 0.5f), Color(0xFF120B14))),
+                        Brush.verticalGradient(listOf(Color(0xFF123A8C), Color(0xFF3B2A78), Color(0xFF0A0F22))),
                     ),
             )
         }
@@ -148,7 +148,7 @@ private fun SpinningDisc(playing: Boolean, modifier: Modifier) {
         val radius = size.minDimension / 2f
         drawCircle(
             brush = Brush.sweepGradient(
-                listOf(Color(0xFF2A2433), EzColors.Primary.copy(alpha = 0.9f), Color(0xFF2A2433), Color(0xFF15111C), Color(0xFF2A2433)),
+                listOf(Color(0xFF1D2A4A), EzColors.Primary.copy(alpha = 0.9f), Color(0xFF1D2A4A), Color(0xFF0D1428), Color(0xFF1D2A4A)),
             ),
             radius = radius,
         )

@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
 import android.graphics.Bitmap
 import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -124,7 +125,7 @@ fun ReaderScreen(
     val context = LocalContext.current
     val haptics = rememberHaptics()
     (printing as? PrintStatus.Failed)?.let { failed ->
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = onDismissPrintError,
             title = { Text(failed.title) },
             text = { Text(failed.message) },
@@ -152,6 +153,12 @@ fun ReaderScreen(
     val progress = remember(chromeVm, documentKey) { documentKey?.let { ViewerProgress(chromeVm.progress, it) } }
     LaunchedEffect(documentKey) { chromeVm.onEvent(ReaderUiEvent.DocumentChanged(documentKey)) }
     val onEvent: (ReaderUiEvent) -> Unit = chromeVm::onEvent
+    val view = LocalView.current
+    val keepAwake = ui.pdfKeepAwake && ready?.preview is FilePreview.Pdf
+    DisposableEffect(view, keepAwake) {
+        if (keepAwake) view.keepScreenOn = true
+        onDispose { if (keepAwake) view.keepScreenOn = false }
+    }
     val filyOpen = LocalFilyOpen.current
     LaunchedEffect(filyOpen) {
         if (filyOpen) {
@@ -296,9 +303,9 @@ fun ReaderScreen(
                 })
                 if (preview.pageCount > 1) {
                     add(ReaderAction("Page grid", EzIcons.Grid) { onEvent(ReaderUiEvent.SetGrid(!ui.showGrid)) })
-                    add(ReaderAction(if (ui.pdfTwoUp) "Single column" else "Two-page spread", if (ui.pdfTwoUp) EzIcons.SinglePage else EzIcons.TwoPages) {
-                        onEvent(ReaderUiEvent.SetGrid(false))
-                        onEvent(ReaderUiEvent.SetPdfTwoUp(!ui.pdfTwoUp))
+                    val twoPages = ui.pdfLayout == PdfLayout.TwoPages
+                    add(ReaderAction(if (twoPages) "Single column" else "Two-page spread", if (twoPages) EzIcons.SinglePage else EzIcons.TwoPages) {
+                        onEvent(ReaderUiEvent.SetPdfLayout(if (twoPages) PdfLayout.Continuous else PdfLayout.TwoPages))
                     })
                 }
             }
@@ -470,6 +477,13 @@ fun ReaderScreen(
                                 pageStyle = style
                                 progress?.save("style", style.name)
                             },
+                            layout = ui.pdfLayout,
+                            onLayout = { onEvent(ReaderUiEvent.SetPdfLayout(it)) },
+                            fitWidth = ui.pdfFitWidth,
+                            onFitWidth = { onEvent(ReaderUiEvent.SetPdfFitWidth(it)) },
+                            keepAwake = ui.pdfKeepAwake,
+                            onKeepAwake = { onEvent(ReaderUiEvent.SetPdfKeepAwake(it)) },
+                            onFind = if (pdf.searchable) ({ onEvent(ReaderUiEvent.SetPdfFind(true)) }) else null,
                         )
                     }
                     if (ui.showJump && !filyOpen) {
@@ -515,7 +529,7 @@ fun ReaderScreen(
         )
     }
     if (ui.confirmDiscard && !filyOpen) {
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = { onEvent(ReaderUiEvent.SetConfirmDiscard(false)) },
             title = { Text("Discard unsaved annotations?") },
             dismissButton = { TextButton(onClick = { onEvent(ReaderUiEvent.SetConfirmDiscard(false)) }) { Text("Keep editing") } },

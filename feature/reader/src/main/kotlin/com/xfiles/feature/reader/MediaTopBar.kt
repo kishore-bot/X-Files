@@ -1,5 +1,8 @@
 package com.xfiles.feature.reader
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import com.xfiles.design.mediaGlass
@@ -37,42 +40,31 @@ internal fun MediaTopBar(
     modifier: Modifier = Modifier,
 ) {
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
-    if (landscape) {
-        CompositionLocalProvider(LocalContentColor provides Color.White) {
-            Row(
-                modifier.fillMaxWidth()
-                    .windowInsetsPadding(insets)
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .mediaGlass(EzShapes.Pill)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onClose) { Icon(EzIcons.Back, "Back to library") }
-                Text(
-                    title,
-                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Row(
+            modifier.fillMaxWidth()
+                .windowInsetsPadding(insets)
+                .padding(horizontal = 12.dp, vertical = if (landscape) 4.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            IconButton(onClick = onClose, modifier = Modifier.size(48.dp).mediaGlass(CircleShape)) {
+                Icon(EzIcons.Back, "Back to library")
+            }
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(Modifier.mediaGlass(EzShapes.Pill), verticalAlignment = Alignment.CenterVertically) {
                 if (onFily != null) FilyButton {
                     onMenuOpen(false)
                     onFily()
                 }
+                ViewerSettings(actions, menuOpen, onMenuOpen)
             }
         }
-        return
     }
-    ReaderTopBar(
-        title = title,
-        backEnabled = true,
-        onBack = onClose,
-        onFily = onFily,
-        actions = actions,
-        settingsOpen = menuOpen,
-        onSettingsOpen = onMenuOpen,
-        modifier = modifier
-            .windowInsetsPadding(insets)
-            .padding(8.dp),
-    )
 }

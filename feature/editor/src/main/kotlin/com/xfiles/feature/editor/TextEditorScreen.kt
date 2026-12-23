@@ -2,6 +2,8 @@
 
 package com.xfiles.feature.editor
 
+import com.xfiles.design.PrimaryActionButton
+import com.xfiles.design.EzAlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,8 +22,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.maxLengthReject
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -99,11 +99,13 @@ fun TextEditorScreen(state: EditorState, viewModel: TextEditorViewModel) {
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium,
             )
-            Button(
+            PrimaryActionButton(
+                "Save copy",
+                icon = null,
                 onClick = { save.launch(viewModel.suggestFileName()) },
-                enabled = !state.saving && state.blocked == null,
                 modifier = Modifier.padding(end = 8.dp),
-            ) { Text("Save copy") }
+                enabled = !state.saving && state.blocked == null,
+            )
         }
         val editable = !state.saving && state.blocked == null
         val toggleColors = IconButtonDefaults.iconToggleButtonColors(
@@ -212,7 +214,7 @@ fun TextEditorScreen(state: EditorState, viewModel: TextEditorViewModel) {
         )
     }
     if (confirmDiscard) {
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard unsaved changes?") },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },

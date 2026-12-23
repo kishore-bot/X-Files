@@ -2,6 +2,8 @@
 
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
+import com.xfiles.design.EzFilterChip
 import com.xfiles.design.rememberHaptics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,9 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
@@ -127,8 +127,8 @@ internal fun SpreadsheetPreview(
             }
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = freezeRow, onClick = { haptics.toggle(!freezeRow); freezeRow = !freezeRow }, label = { Text("Freeze first row") })
-            FilterChip(selected = freezeColumn, onClick = { haptics.toggle(!freezeColumn); freezeColumn = !freezeColumn }, label = { Text("Freeze first column") })
+            EzFilterChip(selected = freezeRow, onClick = { haptics.toggle(!freezeRow); freezeRow = !freezeRow }, label = { Text("Freeze first row") })
+            EzFilterChip(selected = freezeColumn, onClick = { haptics.toggle(!freezeColumn); freezeColumn = !freezeColumn }, label = { Text("Freeze first column") })
         }
         if (document.truncated) Text("Showing the rows within the preview limit.", color = palette.secondary)
         key(sheet) {
@@ -203,7 +203,7 @@ internal fun CellEditDialog(target: EditTarget, editor: CellEditor, onDismiss: (
     }
 
     val readOnly = kind == "Formula"
-    AlertDialog(
+    EzAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Cell $reference") },
         text = {
@@ -219,7 +219,7 @@ internal fun CellEditDialog(target: EditTarget, editor: CellEditor, onDismiss: (
                             label = { Text("Value") },
                             enabled = !busy,
                         )
-                        FilterChip(selected = asNumber, onClick = { asNumber = !asNumber }, label = { Text("Number") }, enabled = !busy)
+                        EzFilterChip(selected = asNumber, onClick = { asNumber = !asNumber }, label = { Text("Number") }, enabled = !busy)
                         Text("To keep your changes, choose Save edited copy in viewer settings.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }

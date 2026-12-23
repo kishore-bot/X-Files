@@ -6,7 +6,6 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +52,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xfiles.design.EzColors
-import com.xfiles.design.EzGlassDropdown
 import com.xfiles.design.EzIcons
 import com.xfiles.documents.formatPlaybackTime
 import kotlinx.coroutines.Job
@@ -81,8 +78,8 @@ internal fun MediaTransport(
     fullscreen: Boolean?,
     onFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
-    landscapeSettings: (@Composable () -> Unit)? = null,
-    landscapeRowModifier: Modifier = Modifier,
+    landscape: Boolean = false,
+    timelineModifier: Modifier = Modifier,
 ) {
     val canScrub = duration > 0L && seekable
     val shown = scrubFraction ?: if (duration > 0L) (position.toDouble() / duration).toFloat().coerceIn(0f, 1f) else 0f
@@ -92,30 +89,32 @@ internal fun MediaTransport(
     val fullscreenIcon = if (fullscreen == true) EzIcons.FullscreenExit else EzIcons.Fullscreen
     val fullscreenLabel = if (fullscreen == true) "Exit fullscreen" else "Fullscreen"
 
-    if (landscapeSettings != null) {
-        BoxWithConstraints(
+    if (fullscreen != null) {
+        // Video keeps its play buttons in the middle of the picture, so this bar holds only the timeline.
+        Row(
             modifier.fillMaxWidth()
                 .windowInsetsPadding(insets)
-                .padding(horizontal = 12.dp, vertical = 4.dp)
-                .mediaGlass(RoundedCornerShape(26.dp))
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 12.dp, vertical = if (landscape) 4.dp else 8.dp)
+                .mediaGlass(RoundedCornerShape(28.dp))
+                .padding(start = 16.dp, end = 4.dp)
+                .then(timelineModifier),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val showRemaining = maxWidth >= 360.dp
-            Row(
-                landscapeRowModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            if (landscape) {
                 PlaybackTimeLabel(formatPlaybackTime(time), Modifier.widthIn(max = 104.dp))
-                MediaSeekBar(
-                    shown, canScrub, onScrub, onScrubFinished, onScrubCancelled,
-                    modifier = Modifier.weight(1f),
-                    compact = true,
-                )
-                if (showRemaining && remaining != null) PlaybackTimeLabel(remaining, Modifier.widthIn(max = 104.dp))
-                landscapeSettings()
-                IconButton(onClick = onFullscreen) { Icon(fullscreenIcon, fullscreenLabel, tint = Color.White) }
+                MediaSeekBar(shown, canScrub, onScrub, onScrubFinished, onScrubCancelled, Modifier.weight(1f))
+                if (remaining != null) PlaybackTimeLabel(remaining, Modifier.widthIn(max = 104.dp))
+            } else {
+                Column(Modifier.weight(1f).padding(top = 10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        PlaybackTimeLabel(formatPlaybackTime(time))
+                        if (remaining != null) PlaybackTimeLabel(remaining)
+                    }
+                    MediaSeekBar(shown, canScrub, onScrub, onScrubFinished, onScrubCancelled, Modifier.fillMaxWidth())
+                }
             }
+            IconButton(onClick = onFullscreen) { Icon(fullscreenIcon, fullscreenLabel, tint = Color.White) }
         }
         return
     }
@@ -146,7 +145,6 @@ internal fun MediaTransport(
                     toggleOn = !repeatOne,
                 )
             }
-            if (fullscreen != null) RoundButton(fullscreenIcon, fullscreenLabel, onFullscreen)
         }
     }
 }
@@ -165,22 +163,6 @@ internal fun MediaPlaybackButtons(
 }
 
 @Composable
-internal fun LandscapeMediaSettings(actions: List<ReaderAction>, open: Boolean, onOpen: (Boolean) -> Unit) {
-    Box {
-        IconButton(onClick = { onOpen(!open) }) { Icon(EzIcons.Settings, "Player settings", tint = Color.White) }
-        EzGlassDropdown(expanded = open, onDismissRequest = { onOpen(false) }) {
-            actions.forEach { action ->
-                DropdownMenuItem(
-                    text = { Text(action.label) },
-                    leadingIcon = { Icon(action.icon, contentDescription = null) },
-                    onClick = { onOpen(false); action.onClick() },
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun PlaybackTimeLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
@@ -194,7 +176,6 @@ private fun MediaSeekBar(
     onScrubFinished: () -> Unit,
     onScrubCancelled: () -> Unit,
     modifier: Modifier,
-    compact: Boolean = false,
 ) {
     val haptics = rememberMediaHaptics()
     val scope = rememberCoroutineScope()
@@ -245,30 +226,22 @@ private fun MediaSeekBar(
         interactionSource = interactions,
         modifier = modifier.semantics { contentDescription = "Seek" },
         thumb = {
-            if (compact) {
-                Box(Modifier.size(12.dp).background(Color.White.copy(alpha = if (enabled) 1f else 0.45f), CircleShape))
-            } else {
-                SliderDefaults.Thumb(interactions, colors = colors, enabled = enabled)
-            }
+            Box(Modifier.size(18.dp).background(Color.White.copy(alpha = if (enabled) 1f else 0.45f), CircleShape))
         },
         track = { slider ->
-            if (compact) {
-                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
-                    val radius = CornerRadius(size.height / 2f)
-                    val length = size.width * slider.value
-                    drawRoundRect(Color.White.copy(alpha = if (enabled) 0.36f else 0.18f), cornerRadius = radius)
-                    if (enabled && length > 0f) {
-                        val start = if (layoutDirection == LayoutDirection.Rtl) size.width - length else 0f
-                        drawRoundRect(
-                            EzColors.PrimaryLight,
-                            topLeft = Offset(start, 0f),
-                            size = Size(length, size.height),
-                            cornerRadius = radius,
-                        )
-                    }
+            Canvas(Modifier.fillMaxWidth().height(5.dp)) {
+                val radius = CornerRadius(size.height / 2f)
+                val length = size.width * slider.value
+                drawRoundRect(Color.White.copy(alpha = if (enabled) 0.36f else 0.18f), cornerRadius = radius)
+                if (enabled && length > 0f) {
+                    val start = if (layoutDirection == LayoutDirection.Rtl) size.width - length else 0f
+                    drawRoundRect(
+                        EzColors.PrimaryLight,
+                        topLeft = Offset(start, 0f),
+                        size = Size(length, size.height),
+                        cornerRadius = radius,
+                    )
                 }
-            } else {
-                SliderDefaults.Track(slider, colors = colors, enabled = enabled)
             }
         },
     )

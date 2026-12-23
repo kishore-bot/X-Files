@@ -1,5 +1,8 @@
 package com.xfiles.feature.tidy
 
+import com.xfiles.design.PrimaryActionButton
+import com.xfiles.design.EzAlertDialog
+import com.xfiles.design.EzFilterChip
 import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -17,10 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,7 +47,6 @@ import com.xfiles.design.EzColors
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzSectionHeader
 import com.xfiles.design.EzTopBar
-import com.xfiles.design.EzShapes
 import com.xfiles.design.HapticOnChange
 import com.xfiles.design.glassBar
 import com.xfiles.design.glassCard
@@ -112,9 +111,8 @@ fun TidyUpScreen(viewModel: TidyViewModel, onBack: () -> Unit, onOpen: (TidyFile
         }
     }
     pendingDelete?.let { file ->
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = { pendingDelete = null },
-            shape = EzShapes.Dialog,
             title = { Text("Delete this duplicate?") },
             text = {
                 Text(
@@ -153,7 +151,7 @@ private fun Intro(hasFolders: Boolean, onScan: () -> Unit) = StatusCard(
     } else {
         "Add folders in the library first. Tidy up looks through the folders you chose there."
     },
-) { if (hasFolders) Button(onClick = onScan) { Text("Scan folders") } }
+) { if (hasFolders) PrimaryActionButton("Scan folders", EzIcons.Search, onScan) }
 
 @Composable
 private fun Results(report: TidyReport, onOpen: (TidyFile) -> Unit, onShare: (TidyFile) -> Unit, onDelete: ((TidyFile) -> Unit)?) {
@@ -173,7 +171,7 @@ private fun Results(report: TidyReport, onOpen: (TidyFile) -> Unit, onShare: (Ti
             item(key = "chips") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(TidySection.entries.filter { it == TidySection.All || (counts[it] ?: 0) > 0 }, key = { it.name }) { s ->
-                        FilterChip(
+                        EzFilterChip(
                             selected = section == s,
                             onClick = { section = s },
                             label = { Text(if (s == TidySection.All) s.label else "${s.label} ${counts[s]}") },

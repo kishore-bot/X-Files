@@ -1,5 +1,11 @@
 package com.xfiles.feature.tools
 
+import com.xfiles.design.PrimaryActionButton
+import com.xfiles.design.mediaGlass
+import com.xfiles.design.EzShapes
+import com.xfiles.design.EzColors
+import com.xfiles.design.EzSwitch
+import com.xfiles.design.EzFilterChip
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -27,11 +33,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -95,7 +98,7 @@ internal fun ScanCamera(processing: ScanProcessing, pages: Int, onPage: (File, P
     if (!permitted) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
             Text("Xfiles needs the camera to scan pages. Pictures stay on this phone.")
-            Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+            PrimaryActionButton("Allow camera", EzIcons.Camera, { ask.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth())
             TextButton(onClick = onDone) { Text("Back") }
         }
         return
@@ -181,7 +184,7 @@ internal fun ScanCamera(processing: ScanProcessing, pages: Int, onPage: (File, P
         Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(3f / 4f)) {
         AndroidView({ previewView }, Modifier.fillMaxSize())
         outline?.let { quad ->
-            val tint = if (status == AutoCaptureState.Holding || status == AutoCaptureState.Take) Color(0xFF4CAF50) else Color(0xFFFFC107)
+            val tint = if (status == AutoCaptureState.Holding || status == AutoCaptureState.Take) EzColors.PrimaryLight else Color.White
             Canvas(Modifier.fillMaxSize()) {
                 val path = Path().apply {
                     quad.corners.forEachIndexed { index, point ->
@@ -190,12 +193,15 @@ internal fun ScanCamera(processing: ScanProcessing, pages: Int, onPage: (File, P
                     }
                     close()
                 }
-                drawPath(path, tint.copy(alpha = 0.25f))
+                drawPath(path, tint.copy(alpha = 0.18f))
                 drawPath(path, tint, style = Stroke(width = 3.dp.toPx()))
             }
         }
         }
-        Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.45f)).padding(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(10.dp).mediaGlass(EzShapes.Large).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDone) { Icon(EzIcons.Back, "Done scanning", tint = Color.White) }
                 Text(
@@ -212,16 +218,16 @@ internal fun ScanCamera(processing: ScanProcessing, pages: Int, onPage: (File, P
                     color = Color.White,
                 )
                 Text("Auto", color = Color.White)
-                Switch(checked = auto && !full, onCheckedChange = { auto = it }, enabled = !full, modifier = Modifier.padding(start = 8.dp))
+                EzSwitch(checked = auto && !full, onCheckedChange = { auto = it }, enabled = !full, modifier = Modifier.padding(start = 8.dp))
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ScanFilter.entries.forEach { option ->
-                    FilterChip(selected = filter == option, onClick = { choose(option) }, label = { Text(option.label, color = Color.White) })
+                    EzFilterChip(selected = filter == option, onClick = { choose(option) }, label = { Text(option.label) }, onMedia = true)
                 }
             }
         }
         Row(
-            Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.45f)).padding(20.dp),
+            Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(10.dp).mediaGlass(EzShapes.Large).padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {

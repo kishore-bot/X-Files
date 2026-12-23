@@ -1,5 +1,7 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzAlertDialog
+import com.xfiles.design.EzSlider
 import com.xfiles.design.rememberHaptics
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -27,13 +29,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -153,7 +153,7 @@ internal fun PdfPageSlider(page: Int, pageCount: Int, enabled: Boolean, onSeek: 
         val inset = with(density) { 24.dp.toPx() }
         val fraction = shown / (pageCount - 1f)
         val centerX = inset + fraction * (trackPx - 2 * inset)
-        Slider(
+        EzSlider(
             value = dragging ?: page.toFloat(),
             onValueChange = { dragging = it },
             onValueChangeFinished = {
@@ -190,7 +190,7 @@ internal fun PdfPageSlider(page: Int, pageCount: Int, enabled: Boolean, onSeek: 
 internal fun PdfJumpDialog(page: Int, pageCount: Int, onJump: (Int) -> Unit, onDismiss: () -> Unit) {
     val text = rememberTextFieldState(initialText = (page + 1).toString())
     val target = text.text.toString().trim().toIntOrNull()?.takeIf { it in 1..pageCount }
-    AlertDialog(
+    EzAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Go to page") },
         text = {

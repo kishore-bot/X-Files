@@ -1,5 +1,7 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.PrimaryActionButton
+import com.xfiles.design.EzAlertDialog
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableLongStateOf
@@ -60,8 +62,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -235,7 +235,7 @@ internal fun PresentationPreview(document: StructuredDocument, slideEditor: Slid
         )
     }
     ui.pendingUrl?.let { url ->
-        AlertDialog(
+        EzAlertDialog(
             onDismissRequest = { vm.onEvent(SlideEvent.DismissWebLink) },
             title = { Text("Open this link?") },
             text = { Text(url, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
@@ -707,13 +707,15 @@ private fun SlideSorter(slides: List<PreviewSlide>, editor: SlideEditor, onDismi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 if (busy) Text("Applying changes", color = EzColors.TextSecondary)
-                Button(
+                PrimaryActionButton(
+                    "Apply order",
+                    icon = null,
                     onClick = {
                         val keep = order.toList()
                         runEdit(scope, { busy = it }, { error = it }, onEdited) { editor.reorder(keep) }
                     },
                     enabled = changed && !busy,
-                ) { Text("Apply order") }
+                )
             }
         }
     }

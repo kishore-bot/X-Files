@@ -115,6 +115,8 @@ class MainActivity : ComponentActivity() {
     private val pdfTools by viewModels<PdfToolsViewModel>()
     private val convert by viewModels<ConvertViewModel>()
     @Inject lateinit var tidy: TidyService
+    @Inject lateinit var reminders: com.xfiles.fily.FilyReminders
+    @Inject lateinit var memory: com.xfiles.fily.FilyMemory
     @Inject lateinit var sharing: com.xfiles.core.documents.DocumentSharing
     @Inject lateinit var filySource: com.xfiles.android.appfunctions.FilyDocumentsSource
     private val pendingOpen = MutableStateFlow<Uri?>(null)
@@ -141,15 +143,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val allowPip = !appLock.enabled
             SideEffect { mediaPip.allowed = allowPip }
-            if (appLock.locked) LockScreen(appLock::unlock) { moveTaskToBack(true) }
-            if (!appLock.opened) return@setContent
             val theme by appearance.theme.collectAsStateWithLifecycle()
-            val haptics by appearance.haptics.collectAsStateWithLifecycle()
             val darkTheme = when (theme) {
                 ThemePreference.System -> isSystemInDarkTheme()
                 ThemePreference.Dark -> true
                 ThemePreference.Light -> false
             }
+            if (appLock.locked) EzTheme(darkTheme) { LockScreen(appLock::unlock) { moveTaskToBack(true) } }
+            if (!appLock.opened) return@setContent
+            val haptics by appearance.haptics.collectAsStateWithLifecycle()
             val initialRoutes = if (initialDocument == null) arrayOf(Route.Library) else arrayOf(Route.Library, Route.Reader)
             val stack = rememberNavBackStack(*initialRoutes)
             val navigator = remember(stack) { AppNavigator(stack, analysis, editor) }
@@ -180,12 +182,14 @@ class MainActivity : ComponentActivity() {
                     }
                     WidgetActions.FILY -> { showFily = true }
                     WidgetActions.OPEN -> openPicker.launch(arrayOf("*/*"))
+                    WidgetActions.REMINDERS -> { showFily = false; navigator.show(Route.Reminders) }
                     WidgetActions.TOOLS -> {
                         pdfTools.open(null)
                         navigator.show(Route.Tools)
                     }
                 }
             }
+            AskForNotifications()
             val note by pendingNote.collectAsStateWithLifecycle()
             LaunchedEffect(note, appLock.locked) {
                 if (appLock.locked) return@LaunchedEffect
@@ -263,7 +267,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { sharedLink = null },
                         )
                     }
-                    val onLibrary = navigator.top in setOf(Route.Library, Route.Settings, Route.About, Route.Tools, Route.Tidy, Route.CompressZip, Route.ExtractArchive)
+                    val onLibrary = navigator.top in setOf(Route.Library, Route.Settings, Route.About, Route.Reminders, Route.Tools, Route.Tidy, Route.CompressZip, Route.ExtractArchive)
                     val background = if (onLibrary) Modifier.libraryBackground() else Modifier.readerBackground()
                     val inPip by mediaPip.isInPictureInPicture.collectAsStateWithLifecycle()
                     // Picture-in-Picture: a plain black edge-to-edge window, no glass or inset padding.
@@ -315,6 +319,14 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 entry<Route.About> { AboutScreen(onBack = navigator::back) }
+                                entry<Route.Reminders> {
+                                    com.xfiles.feature.library.RemindersScreen(
+                                        reminders = reminders,
+                                        memory = memory,
+                                        onOpen = { navigator.openDocument(Uri.parse(it)) },
+                                        onBack = navigator::back,
+                                    )
+                                }
                                 entry<Route.Codes> {
                                     com.xfiles.feature.tools.CodeScanner(navigator::back, active = !appLock.locked)
                                 }
@@ -324,6 +336,7 @@ class MainActivity : ComponentActivity() {
                                         onAppLock = appLock::configure,
                                         onBack = navigator::back,
                                         onAbout = { navigator.show(Route.About) },
+                                        onReminders = { navigator.show(Route.Reminders) },
                                         theme = theme,
                                         haptics = haptics,
                                         onTheme = appearance::setTheme,
@@ -346,6 +359,21 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** Asks to show notifications when the user adds a reminder, the first time it matters. */
+    @Composable
+    private fun AskForNotifications() {
+        val dates by reminders.all.collectAsStateWithLifecycle()
+        var known by rememberSaveable { mutableStateOf(dates.size) }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        LaunchedEffect(dates.size) {
+            val added = dates.size > known
+            known = dates.size
+            if (!added || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+            val permission = android.Manifest.permission.POST_NOTIFICATIONS
+            if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(permission)
         }
     }
 

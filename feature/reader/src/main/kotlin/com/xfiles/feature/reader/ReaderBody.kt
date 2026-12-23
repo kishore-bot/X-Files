@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzFilterChip
 import androidx.compose.runtime.getValue
 import android.graphics.Bitmap
 import android.graphics.drawable.AnimatedImageDrawable
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -296,8 +296,8 @@ private fun MarkdownPreview(
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (LocalViewerChrome.current.visible || source || html == null) {
             Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = !source, onClick = { source = false }, label = { Text("Preview") })
-                FilterChip(selected = source, onClick = { source = true }, label = { Text("Source") })
+                EzFilterChip(selected = !source, onClick = { source = false }, label = { Text("Preview") })
+                EzFilterChip(selected = source, onClick = { source = true }, label = { Text("Source") })
             }
         }
         Box(Modifier.weight(1f)) {

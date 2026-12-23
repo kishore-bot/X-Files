@@ -46,123 +46,162 @@ struct LibraryScreen: View {
         return section == .recent ? matching.sorted { ($0.openedAt ?? .distantPast) > ($1.openedAt ?? .distantPast) } : matching
     }
 
+    // Kept in small typed parts: as one chain, the Swift compiler gives up on it.
     var body: some View {
         NavigationStack(path: $route) {
-            VStack(spacing: 0) {
-                if section == .tools {
-                    toolCards
-                } else if model.loading {
-                    Spacer()
-                    ProgressView("Loading library")
-                    Spacer()
-                } else {
-                    fileList
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { GlassWallpaper() }
-            .sensoryFeedback(.impact(weight: .light), trigger: panel) { old, new in
-                haptics && old != new && new == .fily
-            }
-            .navigationTitle(section == .tools ? "Tools" : "Xfiles")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 2) {
-                        if section != .tools {
-                            Menu {
-                                Picker("File type", selection: $kind) {
-                                    Label("All files", systemImage: "tray").tag(nil as DocumentKind?)
-                                    ForEach(DocumentKind.allCases, id: \.self) { item in
-                                        Label(item.title, systemImage: item.symbol).tag(Optional(item))
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: kind == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
-                                    .frame(width: 40, height: 40)
-                            }
-                            .accessibilityLabel("Filter file types")
-                            Button { panel = .fily } label: {
-                                Image(systemName: "mic.fill")
-                                    .font(.system(size: 17, weight: .medium))
-                                    .frame(width: 38, height: 40)
-                            }
-                            .accessibilityLabel("Open Fily")
-                            Button { panel = .fily } label: {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .frame(width: 40, height: 40)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .overlay(Circle().stroke(.white.opacity(0.72), lineWidth: 1))
-                                    .shadow(color: .blue.opacity(0.2), radius: 7, y: 3)
-                            }
-                            .accessibilityLabel("Ask Fily")
-                        }
-                        Menu {
-                            Button("Search contents", systemImage: "magnifyingglass") { panel = .contents }
-                            Button("Document tools", systemImage: "wrench.and.screwdriver") { toolPreset = nil; panel = .tools }
-                            Button("Scan document", systemImage: "doc.viewfinder") { panel = .scanner }
-                            Button("QR and barcode scanner", systemImage: "qrcode.viewfinder") { panel = .codes }
-                            Button("Find duplicates", systemImage: "doc.on.doc") { panel = .duplicates }
-                            Button("Ask Fily", systemImage: "sparkles") { panel = .fily }
-                            Button("Settings", systemImage: "gearshape") { panel = .settings }
-                        } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40) }
-                            .accessibilityLabel("More actions")
+            screenWithPanels
+                .alert("Xfiles", isPresented: showsMessage) {
+                    Button("OK", role: .cancel) { model.message = nil }
+                } message: { Text(model.message ?? "") }
+                .confirmationDialog("Remove imported copy?", isPresented: confirmsRemoval,
+                                    titleVisibility: .visible, presenting: deleteCandidate) { record in
+                    Button("Remove from Xfiles", role: .destructive) {
+                        deleteCandidate = nil
+                        Task { await model.remove(record.id) }
                     }
-                    .buttonStyle(.plain)
-                    .xfilesGlass(in: Capsule())
+                } message: { record in
+                    Text("The imported copy of \(record.name) will be removed. The original file stays in Files.")
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    if model.importCount > 0 {
-                        ProgressView("Importing files").padding(12).xfilesGlass(in: Capsule())
-                    }
-                    dock
-                }
-            }
+        }
+    }
+
+    private var showsMessage: Binding<Bool> {
+        Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })
+    }
+
+    private var confirmsRemoval: Binding<Bool> {
+        Binding(get: { deleteCandidate != nil }, set: { if !$0 { deleteCandidate = nil } })
+    }
+
+    private var screenWithPanels: some View {
+        screen
             .navigationDestination(for: ReadDestination.self) { destination in
                 ReaderScreen(id: destination.id, library: model, startPage: destination.page)
             }
-            .sheet(item: $panel, onDismiss: handleFilyDismissal) { selected in
-                switch selected {
-                case .settings: SettingsScreen(appearance: $appearance)
-                case .contents: ContentSearch(library: model) { route.append($0) }
-                case .tools: DocumentTools(library: model, initial: nil, preset: toolPreset) { route.append($0) }
-                case .scanner: DocumentScanner(library: model) { route.append($0) }
-                case .codes: CodeScanner()
-                case .duplicates: DuplicateFiles(library: model)
-                case .fily:
-                    FilyScreen(library: model, selected: nil, openFile: { route.append($0) }, goToPage: nil,
-                               openDestination: { destinationAfterDismissal = $0 })
-                }
-            }
+            .sheet(item: $panel, onDismiss: handleFilyDismissal) { selected in panelContent(selected) }
             .task { await model.reload() }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
-                switch result {
-                case .success(let urls): receive(urls)
-                case .failure(let error): model.message = error.localizedDescription
-                }
-            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: true,
+                          onCompletion: finishImport)
             .onOpenURL { if $0.isFileURL { receive([$0]) } }
-            .alert("Xfiles", isPresented: Binding(
-                get: { model.message != nil },
-                set: { if !$0 { model.message = nil } }
-            )) {
-                Button("OK", role: .cancel) { model.message = nil }
-            } message: { Text(model.message ?? "") }
-            .confirmationDialog("Remove imported copy?", isPresented: Binding(
-                get: { deleteCandidate != nil },
-                set: { if !$0 { deleteCandidate = nil } }
-            ), titleVisibility: .visible, presenting: deleteCandidate) { record in
-                Button("Remove from Xfiles", role: .destructive) {
-                    deleteCandidate = nil
-                    Task { await model.remove(record.id) }
-                }
-            } message: { record in
-                Text("The imported copy of \(record.name) will be removed. The original file stays in Files.")
+    }
+
+    private var screen: some View {
+        sectionContent
+            .navigationTitle(section == .tools ? "Tools" : "Xfiles")
+            .toolbar { libraryToolbar }
+            .safeAreaInset(edge: .bottom) { bottomBar }
+    }
+
+    private var sectionContent: some View {
+        VStack(spacing: 0) {
+            if section == .tools {
+                toolCards
+            } else if model.loading {
+                Spacer()
+                ProgressView("Loading library")
+                Spacer()
+            } else {
+                fileList
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { GlassWallpaper() }
+        .sensoryFeedback(.impact(weight: .light), trigger: panel) { old, new in
+            haptics && old != new && new == .fily
+        }
+    }
+
+    @ToolbarContentBuilder private var libraryToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) { toolbarControls }
+    }
+
+    private var toolbarControls: some View {
+        HStack(spacing: 2) {
+            if section != .tools {
+                filterMenu
+                filyButtons
+            }
+            moreMenu
+        }
+        .buttonStyle(.plain)
+        .xfilesGlass(in: Capsule())
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 8) {
+            if model.importCount > 0 {
+                ProgressView("Importing files").padding(12).xfilesGlass(in: Capsule())
+            }
+            dock
+        }
+    }
+
+    @ViewBuilder private func panelContent(_ selected: Panel) -> some View {
+        switch selected {
+        case .settings: SettingsScreen(appearance: $appearance)
+        case .contents: ContentSearch(library: model) { route.append($0) }
+        case .tools: DocumentTools(library: model, initial: nil, preset: toolPreset) { route.append($0) }
+        case .scanner: DocumentScanner(library: model) { route.append($0) }
+        case .codes: CodeScanner()
+        case .duplicates: DuplicateFiles(library: model)
+        case .fily:
+            FilyScreen(library: model, selected: nil, openFile: { route.append($0) }, goToPage: nil,
+                       openDestination: { destinationAfterDismissal = $0 })
+        }
+    }
+
+    private func finishImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls): receive(urls)
+        case .failure(let error): model.message = error.localizedDescription
+        }
+    }
+
+    private var filterMenu: some View {
+        Menu {
+            Picker("File type", selection: $kind) {
+                Label("All files", systemImage: "tray").tag(nil as DocumentKind?)
+                ForEach(DocumentKind.allCases, id: \.self) { item in
+                    Label(item.title, systemImage: item.symbol).tag(Optional(item))
+                }
+            }
+        } label: {
+            Image(systemName: kind == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                .frame(width: 40, height: 40)
+        }
+        .accessibilityLabel("Filter file types")
+    }
+
+    @ViewBuilder private var filyButtons: some View {
+        Button { panel = .fily } label: {
+            Image(systemName: "mic.fill")
+                .font(.system(size: 17, weight: .medium))
+                .frame(width: 38, height: 40)
+        }
+        .accessibilityLabel("Open Fily")
+        Button { panel = .fily } label: {
+            Image(systemName: "sparkles")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 40, height: 40)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.72), lineWidth: 1))
+                .shadow(color: .blue.opacity(0.2), radius: 7, y: 3)
+        }
+        .accessibilityLabel("Ask Fily")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button("Search contents", systemImage: "magnifyingglass") { panel = .contents }
+            Button("Document tools", systemImage: "wrench.and.screwdriver") { toolPreset = nil; panel = .tools }
+            Button("Scan document", systemImage: "doc.viewfinder") { panel = .scanner }
+            Button("QR and barcode scanner", systemImage: "qrcode.viewfinder") { panel = .codes }
+            Button("Find duplicates", systemImage: "doc.on.doc") { panel = .duplicates }
+            Button("Ask Fily", systemImage: "sparkles") { panel = .fily }
+            Button("Settings", systemImage: "gearshape") { panel = .settings }
+        } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40) }
+            .accessibilityLabel("More actions")
     }
 
     private struct Shortcut: Identifiable {
@@ -273,27 +312,7 @@ struct LibraryScreen: View {
         let visible = results
         if section == .library && !searchOrFilterActive {
             let recent = model.documents.filter { $0.openedAt != nil }.sorted { ($0.openedAt ?? .distantPast) > ($1.openedAt ?? .distantPast) }.prefix(8)
-            return AnyView(ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if !recent.isEmpty {
-                        HStack { Text("Recent").font(.title2.bold()); Spacer(); Button("See All") { section = .recent }.font(.headline) }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 14) { ForEach(Array(recent)) { record in libraryCard(record, featured: true) } }
-                        }
-                    }
-                    HStack { Text("Library").font(.title2.bold()); Spacer(); Image(systemName: "arrow.up.arrow.down").foregroundStyle(.secondary) }
-                    if visible.isEmpty {
-                        ContentUnavailableView { Label("No files yet", systemImage: "tray") } description: { Text("Import PDFs, photos, media, and documents from Files.") } actions: {
-                            Button("Import files") { importing = true }.buttonStyle(.borderedProminent).disabled(model.importCount > 0)
-                        }
-                    } else {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 18) {
-                            ForEach(visible) { record in libraryCard(record) }
-                        }
-                    }
-                }
-                .buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 20)
-            }.refreshable { await model.reload() })
+            return AnyView(libraryHome(visible, recent: Array(recent)))
         }
         return AnyView(List(visible) { record in
             NavigationLink(value: ReadDestination(id: record.id)) {
@@ -359,6 +378,30 @@ struct LibraryScreen: View {
                 }
             }
         })
+    }
+
+    private func libraryHome(_ visible: [DocumentRecord], recent: [DocumentRecord]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if !recent.isEmpty {
+                    HStack { Text("Recent").font(.title2.bold()); Spacer(); Button("See All") { section = .recent }.font(.headline) }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) { ForEach(recent) { record in libraryCard(record, featured: true) } }
+                    }
+                }
+                HStack { Text("Library").font(.title2.bold()); Spacer(); Image(systemName: "arrow.up.arrow.down").foregroundStyle(.secondary) }
+                if visible.isEmpty {
+                    ContentUnavailableView { Label("No files yet", systemImage: "tray") } description: { Text("Import PDFs, photos, media, and documents from Files.") } actions: {
+                        Button("Import files") { importing = true }.buttonStyle(.borderedProminent).disabled(model.importCount > 0)
+                    }
+                } else {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 18) {
+                        ForEach(visible) { record in libraryCard(record) }
+                    }
+                }
+            }
+            .buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 20)
+        }.refreshable { await model.reload() }
     }
 
     private func libraryCard(_ record: DocumentRecord, featured: Bool = false) -> some View {

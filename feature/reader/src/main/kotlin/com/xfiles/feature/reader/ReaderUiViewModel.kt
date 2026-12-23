@@ -18,7 +18,11 @@ class ReaderUiViewModel @Inject constructor(internal val progress: com.xfiles.co
         val base = ReaderUiState(documentKey = key)
         return if (key == null) base else base.copy(
             showSource = progress.read(key, "source-view") == "true",
-            pdfTwoUp = progress.read(key, "pdf-two-up") == "true",
+            pdfLayout = PdfLayout.entries.firstOrNull { it.name == progress.read(key, "pdf-layout") }
+                // Saved by versions that only had the two-page switch.
+                ?: if (progress.read(key, "pdf-two-up") == "true") PdfLayout.TwoPages else PdfLayout.Continuous,
+            pdfFitWidth = progress.read(key, "pdf-fit-width") != "false",
+            pdfKeepAwake = progress.read(key, "pdf-keep-awake") == "true",
             showGrid = progress.read(key, "pdf-grid") == "true",
             pdfZoom = (progress.read(key, "pdf-zoom")?.toIntOrNull() ?: 100).coerceIn(PDF_MIN_ZOOM, PDF_MAX_ZOOM),
         )
@@ -33,7 +37,12 @@ class ReaderUiViewModel @Inject constructor(internal val progress: com.xfiles.co
             }
             when (event) {
                 is ReaderUiEvent.SetSource -> progress.write(file, "source-view", next.showSource.toString())
-                is ReaderUiEvent.SetPdfTwoUp -> progress.write(file, "pdf-two-up", next.pdfTwoUp.toString())
+                is ReaderUiEvent.SetPdfLayout -> {
+                    progress.write(file, "pdf-layout", next.pdfLayout.name)
+                    progress.write(file, "pdf-grid", next.showGrid.toString())
+                }
+                is ReaderUiEvent.SetPdfFitWidth -> progress.write(file, "pdf-fit-width", next.pdfFitWidth.toString())
+                is ReaderUiEvent.SetPdfKeepAwake -> progress.write(file, "pdf-keep-awake", next.pdfKeepAwake.toString())
                 is ReaderUiEvent.SetGrid -> progress.write(file, "pdf-grid", next.showGrid.toString())
                 is ReaderUiEvent.SetPdfZoom -> progress.write(file, "pdf-zoom", next.pdfZoom.toString())
                 else -> Unit

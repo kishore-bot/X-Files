@@ -1,5 +1,6 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.EzFilterChip
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -143,18 +143,18 @@ private fun ReadyContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(
+        EzFilterChip(
             selected = state.form.matchCase,
             onClick = { onMatchCase(!state.form.matchCase) },
             label = { Text("Match case") },
         )
-        FilterChip(
+        EzFilterChip(
             selected = state.form.wholeWord,
             onClick = { onWholeWord(!state.form.wholeWord) },
             label = { Text("Whole word") },
         )
         if (showNumberOption) {
-            FilterChip(
+            EzFilterChip(
                 selected = state.form.includeNumberCells,
                 onClick = { onIncludeNumberCells(!state.form.includeNumberCells) },
                 label = { Text("Number cells") },

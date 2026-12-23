@@ -4,11 +4,14 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,12 +20,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,9 +72,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val PAPER_ASPECT = 1f / 1.414f
+private val PAGE_MARGIN = 8.dp
 
 /**
- * The PDF as one continuous column of pages (EzFiles' single-page view), or two pages per row when [twoUp].
+ * The PDF as one continuous column of pages (EzFiles' single-page view), two pages per row, or one page on
+ * screen at a time, by [layout]. Without [fitWidth] a page is no taller than the screen at 100% zoom.
  * Pages render as they come into view through [loadPage]. Scrolling reports the most visible page, and
  * [jump] carries explicit page navigation from controls and search.
  * Pinch zooms in steps and reports through [onZoom].
@@ -79,7 +87,8 @@ internal fun PdfContinuousView(
     currentPage: Int,
     jump: PdfPageJump?,
     turningPage: Boolean,
-    twoUp: Boolean,
+    layout: PdfLayout,
+    fitWidth: Boolean,
     zoom: Int,
     loadPage: suspend (Int) -> FilePreview.Pdf?,
     loadRegion: suspend (Int, PdfRasterRegion) -> Bitmap?,
@@ -92,7 +101,7 @@ internal fun PdfContinuousView(
     onZoom: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val perRow = if (twoUp) 2 else 1
+    val perRow = if (layout == PdfLayout.TwoPages) 2 else 1
     val rows = (pageCount + perRow - 1) / perRow
     val progress = LocalViewerProgress.current
     val saved = remember(progress) { progress?.read("pdf-position")?.split(':')?.mapNotNull(String::toIntOrNull).orEmpty() }
@@ -122,9 +131,9 @@ internal fun PdfContinuousView(
     fun secondPageStart(): Int = (spreadWidth() + spreadGap) / 2
 
     fun visiblePage(): Int? {
-        val layout = listState.layoutInfo
-        val row = layout.visibleItemsInfo.maxByOrNull { item ->
-            minOf(item.offset + item.size, layout.viewportEndOffset) - maxOf(item.offset, layout.viewportStartOffset)
+        val info = listState.layoutInfo
+        val row = info.visibleItemsInfo.maxByOrNull { item ->
+            minOf(item.offset + item.size, info.viewportEndOffset) - maxOf(item.offset, info.viewportStartOffset)
         }?.index ?: return null
         val first = (row * perRow).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
         val preferred = requestedJump?.page?.takeIf { movingToPage || loadingPage } ?: selectedPage
@@ -186,6 +195,16 @@ internal fun PdfContinuousView(
     BoxWithConstraints(modifier.fillMaxSize().onSizeChanged { viewportWidth = it.width }) {
         val rowWidth = maxWidth * (zoom / 100f)
         val slotWidth = (rowWidth - 8.dp * (perRow - 1)) / perRow
+        val screenHeight = (maxHeight - PAGE_MARGIN * 2).coerceAtLeast(0.dp)
+        val pageHeight = if (fitWidth) null else screenHeight * (zoom / 100f)
+        val single = layout == PdfLayout.Single
+        val screenPx = with(LocalDensity.current) { screenHeight.roundToPx() }
+        // A page taller than the screen (zoomed in, or sideways) must stop anywhere, or its end could not be read.
+        val snaps by remember(listState, single, screenPx) {
+            derivedStateOf { single && listState.layoutInfo.visibleItemsInfo.all { it.size <= screenPx + 1 } }
+        }
+        val snapping = rememberSnapFlingBehavior(listState, SnapPosition.Start)
+        val scrolling = ScrollableDefaults.flingBehavior()
         Box(
             Modifier
                 .fillMaxSize()
@@ -216,16 +235,22 @@ internal fun PdfContinuousView(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.width(rowWidth).fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                contentPadding = PaddingValues(vertical = PAGE_MARGIN),
+                flingBehavior = if (snaps) snapping else scrolling,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 items(count = rows) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        if (single) Modifier.heightIn(min = screenHeight) else Modifier,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = if (single) Alignment.CenterVertically else Alignment.Top,
+                    ) {
                         for (index in row * perRow until minOf(pageCount, (row + 1) * perRow)) {
                             PdfPageSlot(
                                 index = index,
                                 width = slotWidth,
+                                maxHeight = pageHeight,
                                 loadPage = loadPage,
                                 loadRegion = loadRegion,
                                 settlingZoom = pinch != 1f,
@@ -254,6 +279,7 @@ private fun Modifier.graphicsLayerScale(scale: Float): Modifier =
 private fun PdfPageSlot(
     index: Int,
     width: Dp,
+    maxHeight: Dp?,
     settlingZoom: Boolean,
     loadPage: suspend (Int) -> FilePreview.Pdf?,
     loadRegion: suspend (Int, PdfRasterRegion) -> Bitmap?,
@@ -291,9 +317,12 @@ private fun PdfPageSlot(
         delay(90)
         value = loadRegion(index, target)?.let { PdfPageDetail(target, it.asImageBitmap()) }
     }
+    val fitted = if (maxHeight == null) width else minOf(width, maxHeight * aspect)
     Box(
         Modifier
-            .width(width)
+            // The slot keeps its width, so two-page rows stay aligned; a narrower page sits in its middle.
+            .padding(horizontal = (width - fitted) / 2)
+            .width(fitted)
             .aspectRatio(aspect)
             .shadow(6.dp, paper)
             .clip(paper)

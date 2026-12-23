@@ -1,5 +1,6 @@
 package com.xfiles.feature.library
 
+import com.xfiles.design.EzPaper
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -146,7 +147,6 @@ internal fun FileRow(
         label = "file history outline",
     )
     val interaction = remember { MutableInteractionSource() }
-    var menuOpen by remember { mutableStateOf(false) }
     Row(
         RowGutter.then(modifier)
             .fillMaxWidth()
@@ -201,55 +201,46 @@ internal fun FileRow(
         }
         if (!selecting) {
             if (actions != null) {
-                Box {
-                    GlassIconButton(
-                        icon = EzIcons.More,
-                        contentDescription = "More actions for ${file.name}",
-                        onClick = { menuOpen = true },
-                        size = 40.dp,
-                    )
-                    EzGlassDropdown(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        FileMenuItem("Open", EzIcons.Document) {
-                            menuOpen = false
-                            onOpen()
-                        }
-                        FileMenuItem("Share original", EzIcons.Share) {
-                            menuOpen = false
-                            actions.onShare()
-                        }
-                        FileMenuItem("Print", EzIcons.Print, enabled = actions.canPrint) {
-                            menuOpen = false
-                            actions.onPrint()
-                        }
-                        FileMenuItem("Create archive", EzIcons.Archive) {
-                            menuOpen = false
-                            actions.onCompress()
-                        }
-                        actions.onExtract?.let { extract ->
-                            FileMenuItem("Extract", EzIcons.Unarchive) {
-                                menuOpen = false
-                                extract()
-                            }
-                        }
-                        FileMenuItem(
-                            if (isPicked) "Unselect" else "Select for sharing",
-                            EzIcons.ListLines,
-                            enabled = isPicked || actions.selectable,
-                        ) {
-                            menuOpen = false
-                            onToggle()
-                        }
-                        actions.onRemove?.let { remove ->
-                            FileMenuItem("Remove from recents", EzIcons.Close) {
-                                menuOpen = false
-                                remove()
-                            }
-                        }
-                    }
+                FileMoreMenu(file, isPicked, actions, onOpen, onToggle) { open ->
+                    GlassIconButton(EzIcons.More, "More actions for ${file.name}", open, size = 40.dp)
                 }
             } else {
                 Icon(EzIcons.ChevronRight, null, tint = EzColors.TextSecondary)
             }
+        }
+    }
+}
+
+/** The More menu of a file row or card, anchored to its [button]. */
+@Composable
+internal fun FileMoreMenu(
+    file: FileEntry,
+    isPicked: Boolean,
+    actions: FileRowActions,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+    button: @Composable (open: () -> Unit) -> Unit,
+) {
+    var menuOpen by remember(file.uri) { mutableStateOf(false) }
+    fun choose(action: () -> Unit): () -> Unit = {
+        menuOpen = false
+        action()
+    }
+    Box {
+        button { menuOpen = true }
+        EzGlassDropdown(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            FileMenuItem("Open", EzIcons.Document, onClick = choose(onOpen))
+            FileMenuItem("Share original", EzIcons.Share, onClick = choose(actions.onShare))
+            FileMenuItem("Print", EzIcons.Print, enabled = actions.canPrint, onClick = choose(actions.onPrint))
+            FileMenuItem("Create archive", EzIcons.Archive, onClick = choose(actions.onCompress))
+            actions.onExtract?.let { FileMenuItem("Extract", EzIcons.Unarchive, onClick = choose(it)) }
+            FileMenuItem(
+                if (isPicked) "Unselect" else "Select for sharing",
+                EzIcons.ListLines,
+                enabled = isPicked || actions.selectable,
+                onClick = choose(onToggle),
+            )
+            actions.onRemove?.let { FileMenuItem("Remove from recents", EzIcons.Close, onClick = choose(it)) }
         }
     }
 }
@@ -289,12 +280,7 @@ internal fun FileThumbnail(file: FileEntry) {
         }
         return
     }
-    val context = LocalContext.current
-    val sidePx = with(LocalDensity.current) { ThumbnailSize.roundToPx() }
-    val preview by produceState<ImageBitmap?>(LibraryThumbnails.cached(file, sidePx)?.asImageBitmap(), file.uri, file.modifiedAt, sidePx) {
-        value = (LibraryThumbnails.cached(file, sidePx)
-            ?: LibraryThumbnails.load(context.contentResolver, file, sidePx))?.asImageBitmap()
-    }
+    val preview = rememberThumbnail(file, with(LocalDensity.current) { ThumbnailSize.roundToPx() })
     Box(
         Modifier.size(ThumbnailSize).clip(ThumbnailShape).background(EzColors.PageOutline.copy(alpha = 0.3f)),
         contentAlignment = Alignment.Center,
@@ -314,6 +300,18 @@ internal fun FileThumbnail(file: FileEntry) {
             }
         }
     }
+}
+
+/** The preview of [file], decoded for [sidePx] pixels; null while it loads or when none can be made. */
+@Composable
+internal fun rememberThumbnail(file: FileEntry, sidePx: Int): ImageBitmap? {
+    if (!LibraryThumbnails.supports(file.kind)) return null
+    val context = LocalContext.current
+    val preview by produceState<ImageBitmap?>(LibraryThumbnails.cached(file, sidePx)?.asImageBitmap(), file.uri, file.modifiedAt, sidePx) {
+        value = (LibraryThumbnails.cached(file, sidePx)
+            ?: LibraryThumbnails.load(context.contentResolver, file, sidePx))?.asImageBitmap()
+    }
+    return preview
 }
 
 internal val ThumbnailShape = RoundedCornerShape(12.dp)
@@ -372,29 +370,31 @@ internal fun LibraryCategory.typeColors(): Pair<Color, Color>? = when (this) {
 
 @Composable
 internal fun ContentMatchRow(hit: LibrarySearchHit, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val highlight = EzColors.Selected
-    val styled = remember(hit, highlight) {
+    val styled = remember(hit) {
         buildAnnotatedString {
             append(hit.snippet)
             for (range in hit.matches) {
                 val start = range.first.coerceIn(0, hit.snippet.length)
                 val end = (range.last + 1).coerceIn(start, hit.snippet.length)
-                if (start < end) addStyle(SpanStyle(background = highlight), start, end)
+                if (start < end) addStyle(SpanStyle(background = EzColors.SearchMatch, color = EzPaper.Text), start, end)
             }
         }
     }
     val interaction = remember { MutableInteractionSource() }
-    Column(
+    Row(
         modifier
             .fillMaxWidth()
             .pressScale(interaction, 0.985f)
             .glassCard(EzShapes.Card, 0.5f)
             .clickable(interaction, indication = null, onClick = onClick)
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(hit.file.name, style = MaterialTheme.typography.titleSmall, color = EzColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(styled, style = MaterialTheme.typography.bodyMedium, color = EzColors.TextSecondary)
+        FileThumbnail(hit.file)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(hit.file.name, style = MaterialTheme.typography.titleSmall, color = EzColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(styled, style = MaterialTheme.typography.bodyMedium, color = EzColors.TextSecondary)
+        }
     }
 }
 
