@@ -245,7 +245,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
 
     val statusColor by animateColorAsState(
         targetValue = dot,
-        animationSpec = if (LocalReducedMotion.current) snap() else EzMotion.fastEffects(),
+        animationSpec = if (LocalReducedMotion.current) snap() else EzMotion.smooth(),
         label = "filyStatus",
     )
 
