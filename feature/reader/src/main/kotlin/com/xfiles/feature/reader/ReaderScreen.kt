@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -152,6 +153,12 @@ fun ReaderScreen(
     val progress = remember(chromeVm, documentKey) { documentKey?.let { ViewerProgress(chromeVm.progress, it) } }
     LaunchedEffect(documentKey) { chromeVm.onEvent(ReaderUiEvent.DocumentChanged(documentKey)) }
     val onEvent: (ReaderUiEvent) -> Unit = chromeVm::onEvent
+    val view = LocalView.current
+    val keepAwake = ui.pdfKeepAwake && ready?.preview is FilePreview.Pdf
+    DisposableEffect(view, keepAwake) {
+        if (keepAwake) view.keepScreenOn = true
+        onDispose { if (keepAwake) view.keepScreenOn = false }
+    }
     val filyOpen = LocalFilyOpen.current
     LaunchedEffect(filyOpen) {
         if (filyOpen) {
@@ -296,9 +303,9 @@ fun ReaderScreen(
                 })
                 if (preview.pageCount > 1) {
                     add(ReaderAction("Page grid", EzIcons.Grid) { onEvent(ReaderUiEvent.SetGrid(!ui.showGrid)) })
-                    add(ReaderAction(if (ui.pdfTwoUp) "Single column" else "Two-page spread", if (ui.pdfTwoUp) EzIcons.SinglePage else EzIcons.TwoPages) {
-                        onEvent(ReaderUiEvent.SetGrid(false))
-                        onEvent(ReaderUiEvent.SetPdfTwoUp(!ui.pdfTwoUp))
+                    val twoPages = ui.pdfLayout == PdfLayout.TwoPages
+                    add(ReaderAction(if (twoPages) "Single column" else "Two-page spread", if (twoPages) EzIcons.SinglePage else EzIcons.TwoPages) {
+                        onEvent(ReaderUiEvent.SetPdfLayout(if (twoPages) PdfLayout.Continuous else PdfLayout.TwoPages))
                     })
                 }
             }
@@ -470,6 +477,12 @@ fun ReaderScreen(
                                 pageStyle = style
                                 progress?.save("style", style.name)
                             },
+                            layout = ui.pdfLayout,
+                            onLayout = { onEvent(ReaderUiEvent.SetPdfLayout(it)) },
+                            fitWidth = ui.pdfFitWidth,
+                            onFitWidth = { onEvent(ReaderUiEvent.SetPdfFitWidth(it)) },
+                            keepAwake = ui.pdfKeepAwake,
+                            onKeepAwake = { onEvent(ReaderUiEvent.SetPdfKeepAwake(it)) },
                         )
                     }
                     if (ui.showJump && !filyOpen) {

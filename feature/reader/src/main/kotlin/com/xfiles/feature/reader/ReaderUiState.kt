@@ -7,6 +7,9 @@ const val PDF_MIN_ZOOM = 50
 const val PDF_MAX_ZOOM = 300
 const val PDF_ZOOM_STEP = 25
 
+/** How the PDF pages are laid out. [Single] keeps one page on screen at a time. */
+enum class PdfLayout(val label: String) { Single("Single"), Continuous("Continuous"), TwoPages("Two pages") }
+
 /**
  * The reader screen's own UI state: panels, modes and the action button for the open document. Immutable;
  * every change is a copy made by [ReaderUiViewModel].
@@ -26,9 +29,12 @@ data class ReaderUiState(
     val showPageStyle: Boolean = false,
     /** The toolbar settings popup is expanded. */
     val actionsOpen: Boolean = false,
-    /** PDF continuous view: two pages side by side (false = one column). */
-    val pdfTwoUp: Boolean = false,
-    /** PDF zoom in percent, from [PDF_MIN_ZOOM] to [PDF_MAX_ZOOM]; 100 fits a page to the width. */
+    val pdfLayout: PdfLayout = PdfLayout.Continuous,
+    /** At 100% zoom a page fills the width; off, the whole page fits the screen. */
+    val pdfFitWidth: Boolean = true,
+    /** The screen stays on while this PDF is open. */
+    val pdfKeepAwake: Boolean = false,
+    /** PDF zoom in percent, from [PDF_MIN_ZOOM] to [PDF_MAX_ZOOM]; 100 is the size [pdfFitWidth] asks for. */
     val pdfZoom: Int = 100,
     val visiblePdfPage: Int? = null,
 )
@@ -50,7 +56,10 @@ sealed interface ReaderUiEvent {
     data class SetGrid(val shown: Boolean) : ReaderUiEvent
     data class SetPageStyleSheet(val shown: Boolean) : ReaderUiEvent
     data class SetActionsOpen(val open: Boolean) : ReaderUiEvent
-    data class SetPdfTwoUp(val shown: Boolean) : ReaderUiEvent
+    /** Choosing a layout leaves the page grid. */
+    data class SetPdfLayout(val layout: PdfLayout) : ReaderUiEvent
+    data class SetPdfFitWidth(val on: Boolean) : ReaderUiEvent
+    data class SetPdfKeepAwake(val on: Boolean) : ReaderUiEvent
     data class SetPdfZoom(val percent: Int) : ReaderUiEvent
     data class SetVisiblePdfPage(val page: Int?) : ReaderUiEvent
 }
@@ -70,7 +79,9 @@ internal fun ReaderUiState.reduce(event: ReaderUiEvent): ReaderUiState = when (e
     is ReaderUiEvent.SetGrid -> copy(showGrid = event.shown)
     is ReaderUiEvent.SetPageStyleSheet -> copy(showPageStyle = event.shown, actionsOpen = false)
     is ReaderUiEvent.SetActionsOpen -> copy(actionsOpen = event.open)
-    is ReaderUiEvent.SetPdfTwoUp -> copy(pdfTwoUp = event.shown)
+    is ReaderUiEvent.SetPdfLayout -> copy(pdfLayout = event.layout, showGrid = false)
+    is ReaderUiEvent.SetPdfFitWidth -> copy(pdfFitWidth = event.on)
+    is ReaderUiEvent.SetPdfKeepAwake -> copy(pdfKeepAwake = event.on)
     is ReaderUiEvent.SetVisiblePdfPage -> copy(visiblePdfPage = event.page)
     is ReaderUiEvent.SetPdfZoom -> copy(pdfZoom = event.percent.coerceIn(PDF_MIN_ZOOM, PDF_MAX_ZOOM))
 }

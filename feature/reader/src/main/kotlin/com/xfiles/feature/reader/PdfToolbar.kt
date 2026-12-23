@@ -67,15 +67,18 @@ internal fun PdfToolbar(
     onEngage: () -> Unit = {},
     pageStyle: PageStyle = PageStyle.Original,
     onPageStyle: (PageStyle) -> Unit = {},
+    layout: PdfLayout = PdfLayout.Continuous,
+    onLayout: (PdfLayout) -> Unit = {},
+    fitWidth: Boolean = true,
+    onFitWidth: (Boolean) -> Unit = {},
+    keepAwake: Boolean = false,
+    onKeepAwake: (Boolean) -> Unit = {},
 ) {
     val haptics = rememberHaptics()
     val previous = if (page > 0) page - 1 else null
     val next = if (page < pageCount - 1) page + 1 else null
     var showPages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showSettings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var layout by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Continuous") }
-    var keepAwake by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var fitWidth by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     val filyOpen = LocalFilyOpen.current
     LaunchedEffect(filyOpen, settingsOpen) {
         if (filyOpen || settingsOpen) showPages = false
@@ -128,8 +131,8 @@ internal fun PdfToolbar(
                 Text("PDF settings", style = MaterialTheme.typography.headlineSmall)
                 Text("Page layout", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Single", "Continuous", "Two pages").forEach { option ->
-                        androidx.compose.material3.FilterChip(selected = layout == option, onClick = { layout = option }, label = { Text(option) })
+                    PdfLayout.entries.forEach { option ->
+                        androidx.compose.material3.FilterChip(selected = layout == option, onClick = { onLayout(option) }, label = { Text(option.label) })
                     }
                 }
                 Text("Page color", style = MaterialTheme.typography.titleMedium)
@@ -140,9 +143,9 @@ internal fun PdfToolbar(
                 }
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Scroll direction", Modifier.weight(1f)); Text("Vertical", color = MaterialTheme.colorScheme.secondary) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Fit to width", Modifier.weight(1f)); Switch(fitWidth, { fitWidth = it }) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Keep screen awake", Modifier.weight(1f)); Switch(keepAwake, { keepAwake = it }) }
-                TextButton(onClick = { layout = "Continuous"; fitWidth = true; keepAwake = false; onPageStyle(PageStyle.Original) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Reset to defaults") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Fit to width", Modifier.weight(1f)); Switch(fitWidth, onFitWidth) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Keep screen awake", Modifier.weight(1f)); Switch(keepAwake, onKeepAwake) }
+                TextButton(onClick = { onLayout(PdfLayout.Continuous); onFitWidth(true); onKeepAwake(false); onPageStyle(PageStyle.Original) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Reset to defaults") }
             }
         }
     }

@@ -69,45 +69,10 @@ struct LibraryScreen: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 2) {
                         if section != .tools {
-                            Menu {
-                                Picker("File type", selection: $kind) {
-                                    Label("All files", systemImage: "tray").tag(nil as DocumentKind?)
-                                    ForEach(DocumentKind.allCases, id: \.self) { item in
-                                        Label(item.title, systemImage: item.symbol).tag(Optional(item))
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: kind == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
-                                    .frame(width: 40, height: 40)
-                            }
-                            .accessibilityLabel("Filter file types")
-                            Button { panel = .fily } label: {
-                                Image(systemName: "mic.fill")
-                                    .font(.system(size: 17, weight: .medium))
-                                    .frame(width: 38, height: 40)
-                            }
-                            .accessibilityLabel("Open Fily")
-                            Button { panel = .fily } label: {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .frame(width: 40, height: 40)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .overlay(Circle().stroke(.white.opacity(0.72), lineWidth: 1))
-                                    .shadow(color: .blue.opacity(0.2), radius: 7, y: 3)
-                            }
-                            .accessibilityLabel("Ask Fily")
+                            filterMenu
+                            filyButtons
                         }
-                        Menu {
-                            Button("Search contents", systemImage: "magnifyingglass") { panel = .contents }
-                            Button("Document tools", systemImage: "wrench.and.screwdriver") { toolPreset = nil; panel = .tools }
-                            Button("Scan document", systemImage: "doc.viewfinder") { panel = .scanner }
-                            Button("QR and barcode scanner", systemImage: "qrcode.viewfinder") { panel = .codes }
-                            Button("Find duplicates", systemImage: "doc.on.doc") { panel = .duplicates }
-                            Button("Ask Fily", systemImage: "sparkles") { panel = .fily }
-                            Button("Settings", systemImage: "gearshape") { panel = .settings }
-                        } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40) }
-                            .accessibilityLabel("More actions")
+                        moreMenu
                     }
                     .buttonStyle(.plain)
                     .xfilesGlass(in: Capsule())
@@ -163,6 +128,53 @@ struct LibraryScreen: View {
                 Text("The imported copy of \(record.name) will be removed. The original file stays in Files.")
             }
         }
+    }
+
+    private var filterMenu: some View {
+        Menu {
+            Picker("File type", selection: $kind) {
+                Label("All files", systemImage: "tray").tag(nil as DocumentKind?)
+                ForEach(DocumentKind.allCases, id: \.self) { item in
+                    Label(item.title, systemImage: item.symbol).tag(Optional(item))
+                }
+            }
+        } label: {
+            Image(systemName: kind == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                .frame(width: 40, height: 40)
+        }
+        .accessibilityLabel("Filter file types")
+    }
+
+    @ViewBuilder private var filyButtons: some View {
+        Button { panel = .fily } label: {
+            Image(systemName: "mic.fill")
+                .font(.system(size: 17, weight: .medium))
+                .frame(width: 38, height: 40)
+        }
+        .accessibilityLabel("Open Fily")
+        Button { panel = .fily } label: {
+            Image(systemName: "sparkles")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 40, height: 40)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.72), lineWidth: 1))
+                .shadow(color: .blue.opacity(0.2), radius: 7, y: 3)
+        }
+        .accessibilityLabel("Ask Fily")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button("Search contents", systemImage: "magnifyingglass") { panel = .contents }
+            Button("Document tools", systemImage: "wrench.and.screwdriver") { toolPreset = nil; panel = .tools }
+            Button("Scan document", systemImage: "doc.viewfinder") { panel = .scanner }
+            Button("QR and barcode scanner", systemImage: "qrcode.viewfinder") { panel = .codes }
+            Button("Find duplicates", systemImage: "doc.on.doc") { panel = .duplicates }
+            Button("Ask Fily", systemImage: "sparkles") { panel = .fily }
+            Button("Settings", systemImage: "gearshape") { panel = .settings }
+        } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40) }
+            .accessibilityLabel("More actions")
     }
 
     private struct Shortcut: Identifiable {
@@ -273,27 +285,7 @@ struct LibraryScreen: View {
         let visible = results
         if section == .library && !searchOrFilterActive {
             let recent = model.documents.filter { $0.openedAt != nil }.sorted { ($0.openedAt ?? .distantPast) > ($1.openedAt ?? .distantPast) }.prefix(8)
-            return AnyView(ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if !recent.isEmpty {
-                        HStack { Text("Recent").font(.title2.bold()); Spacer(); Button("See All") { section = .recent }.font(.headline) }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 14) { ForEach(Array(recent)) { record in libraryCard(record, featured: true) } }
-                        }
-                    }
-                    HStack { Text("Library").font(.title2.bold()); Spacer(); Image(systemName: "arrow.up.arrow.down").foregroundStyle(.secondary) }
-                    if visible.isEmpty {
-                        ContentUnavailableView { Label("No files yet", systemImage: "tray") } description: { Text("Import PDFs, photos, media, and documents from Files.") } actions: {
-                            Button("Import files") { importing = true }.buttonStyle(.borderedProminent).disabled(model.importCount > 0)
-                        }
-                    } else {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 18) {
-                            ForEach(visible) { record in libraryCard(record) }
-                        }
-                    }
-                }
-                .buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 20)
-            }.refreshable { await model.reload() })
+            return AnyView(libraryHome(visible, recent: Array(recent)))
         }
         return AnyView(List(visible) { record in
             NavigationLink(value: ReadDestination(id: record.id)) {
@@ -359,6 +351,30 @@ struct LibraryScreen: View {
                 }
             }
         })
+    }
+
+    private func libraryHome(_ visible: [DocumentRecord], recent: [DocumentRecord]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if !recent.isEmpty {
+                    HStack { Text("Recent").font(.title2.bold()); Spacer(); Button("See All") { section = .recent }.font(.headline) }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) { ForEach(recent) { record in libraryCard(record, featured: true) } }
+                    }
+                }
+                HStack { Text("Library").font(.title2.bold()); Spacer(); Image(systemName: "arrow.up.arrow.down").foregroundStyle(.secondary) }
+                if visible.isEmpty {
+                    ContentUnavailableView { Label("No files yet", systemImage: "tray") } description: { Text("Import PDFs, photos, media, and documents from Files.") } actions: {
+                        Button("Import files") { importing = true }.buttonStyle(.borderedProminent).disabled(model.importCount > 0)
+                    }
+                } else {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 18) {
+                        ForEach(visible) { record in libraryCard(record) }
+                    }
+                }
+            }
+            .buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 20)
+        }.refreshable { await model.reload() }
     }
 
     private func libraryCard(_ record: DocumentRecord, featured: Bool = false) -> some View {
