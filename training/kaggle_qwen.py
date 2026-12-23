@@ -1,66 +1,108 @@
-# Train Fily on Qwen3-0.6B and Qwen3-1.7B together on Kaggle.
-# Settings: Accelerator "GPU T4 x2", Internet on. Input: a PRIVATE dataset with train.jsonl and validation.jsonl.
-# Paste each "# %%" cell. To keep it running with the browser closed, use Save Version -> Save & Run All.
+"""Fily on Qwen3: the recipe that made the shipped 700M model (fily-700-train), with only the base changed.
 
-# %% 1. Code, libraries and data
-import glob, json, os, shutil, subprocess, sys
-BRANCH = "qwen-training-base"          # change to "dev-deploy" once the pull request is merged
-os.chdir("/kaggle/working")
-if not os.path.exists("/kaggle/temp/X-Files"):
-    subprocess.run(["git", "clone", "--depth", "1", "--branch", BRANCH,
-                    "https://github.com/kishore-bot/X-Files.git", "/kaggle/temp/X-Files"], check=True)
-os.chdir("/kaggle/temp/X-Files/training")
-subprocess.run("pip install -q transformers==5.23.0 peft==0.21.3 accelerate==1.15.0 jsonschema sentencepiece", shell=True, check=True)
-subprocess.run("pip uninstall -y -q torchao", shell=True, check=True)
-os.makedirs("data/qwen", exist_ok=True)
-for name in ("train.jsonl", "validation.jsonl"):
-    found = glob.glob(f"/kaggle/input/**/{name}", recursive=True)
-    assert len(found) == 1, f"Expected one {name} in the attached dataset, found {found}"
-    shutil.copy(found[0], f"data/qwen/{name}")
+Kaggle script, GPU T4 x2, Internet on. Input: the private fily-700-data dataset (train/validation.jsonl,
+train_gpu.py, train_tpu.py). Set SIZE to 0.6B or 1.7B and run one session for each.
 
-# %% 2. Both base models, with the app's chat format
-SIZES = ["0.6B", "1.7B"]
-for size in SIZES:
-    subprocess.run([sys.executable, "prepare_qwen.py", size, f"/kaggle/temp/base-{size}"], check=True)
+Outputs in /kaggle/working:
+  Fily-Qwen3-<SIZE>-Q8_0.gguf, Fily-Qwen3-<SIZE>-Q4_0.gguf   the model, two sizes
+  adapter.zip                                                the LoRA adapter, report and progress log
+"""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
 
-# %% 3. Short trial on the longest rows: proves training works and measures its speed
-def command(size, output, *extra):
-    return [sys.executable, "train.py", "--model", f"/kaggle/temp/base-{size}", "--output", output, "--rank", "16",
-            "--max-length", "2560", "--train-file", "data/qwen/train.jsonl",
-            "--validation-file", "data/qwen/validation.jsonl", *extra]
+SIZE = "0.6B"
+W, T = "/kaggle/working", "/kaggle/temp"
+os.makedirs(T, exist_ok=True)
 
-def run_both(commands):
-    """One model per GPU. Raises with the end of the log if either fails."""
-    running = {}
-    for gpu, (size, cmd) in enumerate(commands.items()):
-        log = open(f"/kaggle/working/train-{size}.log", "w")
-        running[size] = subprocess.Popen(cmd, env={**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu)},
-                                         stdout=log, stderr=subprocess.STDOUT)
-    codes = {size: p.wait() for size, p in running.items()}
-    for size, code in codes.items():
-        tail = open(f"/kaggle/working/train-{size}.log").read()[-1500:]
-        print(f"== {size}: exit {code}\n{tail}")
-    return codes
 
-codes = run_both({s: command(s, f"runs/trial-{s}", "--smoke", "--steps", "20") for s in SIZES})
-assert not any(codes.values()), "The trial failed; read the log above before training."
+def run(cmd):
+    print("+", cmd, flush=True)
+    subprocess.run(cmd, shell=True, check=True)
 
-# %% 4. Real training: one full pass, or as much as fits in HOURS
-HOURS = 9.0                            # Kaggle ends a session at 12 hours
-plan = {}
-for s in SIZES:
-    trial = json.load(open(f"runs/trial-{s}/report.json"))
-    seconds = trial["log"][-1]["seconds"] / trial["steps"]
-    full = (trial["training_examples"] + 3) // 4
-    steps = min(full, int(HOURS * 3600 / seconds))
-    plan[s] = command(s, f"runs/fily-qwen-{s}", "--steps", str(steps))
-    print(f"{s}: {steps} of {full} steps, at most {steps * seconds / 3600:.1f} h")
-codes = run_both(plan)
 
-# %% 5. Save whichever finished; download the zips from the Output panel
-for s in SIZES:
-    if codes[s] == 0:
-        shutil.make_archive(f"/kaggle/working/fily-qwen-{s}", "zip", f"runs/fily-qwen-{s}")
-        report = json.load(open(f"runs/fily-qwen-{s}/report.json"))
-        print(s, "validation loss", report["baseline_validation_loss"], "->", report["final_validation_loss"])
-assert not any(codes.values()), "A model failed; its log is in the Output panel."
+def fetch(url, path):
+    print("download", url, flush=True)
+    with urllib.request.urlopen(url, timeout=900) as r, open(path, "wb") as f:
+        shutil.copyfileobj(r, f)
+
+
+run("nvidia-smi; nproc; free -g; df -h /kaggle/working /kaggle/temp")
+run(f"{sys.executable} -m pip uninstall -y -q torchao")
+run(f"{sys.executable} -m pip install -q transformers==5.23.0 peft==0.21.3 accelerate==1.15.0 sentencepiece gguf huggingface_hub")
+
+source = os.path.dirname(glob.glob("/kaggle/input/**/train.jsonl", recursive=True)[0])
+data = f"{T}/data"
+shutil.copytree(source, data, dirs_exist_ok=True)
+
+from huggingface_hub import snapshot_download
+
+base = snapshot_download(f"Qwen/Qwen3-{SIZE}", local_dir=f"{T}/base")
+# FilyPrompt.render sends plain ChatML. Qwen's own template rewrites tool turns and inserts <think> blocks.
+CHATML = ("{% for m in messages %}<|im_start|>{{ m['role'] }}\n{{ m['content'] }}<|im_end|>\n{% endfor %}"
+          "{% if add_generation_prompt %}<|im_start|>assistant\n{% endif %}")
+with open(f"{base}/chat_template.jinja", "w", newline="\n") as f:
+    f.write(CHATML)
+
+from transformers import AutoTokenizer
+
+turns = [{"role": r, "content": r[0]} for r in ("system", "user", "assistant", "tool")]
+expected = "".join(f"<|im_start|>{t['role']}\n{t['content']}<|im_end|>\n" for t in turns) + "<|im_start|>assistant\n"
+rendered = AutoTokenizer.from_pretrained(base).apply_chat_template(turns, tokenize=False, add_generation_prompt=True)
+assert rendered == expected, rendered
+
+# The trainer names LFM2's layers, and its token limit was measured with LFM2's tokenizer.
+trainer = open(f"{data}/train_gpu.py", encoding="utf-8").read()
+for old, new in (("from train_tpu import TARGETS, examples",
+                  "from train_tpu import examples\n\nTARGETS = ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj']"),
+                 ("MAX_LENGTH = 1536", "MAX_LENGTH = 2560")):
+    assert trainer.count(old) == 1, old
+    trainer = trainer.replace(old, new)
+with open(f"{data}/train_gpu.py", "w", encoding="utf-8") as f:
+    f.write(trainer)
+
+import torch
+
+GPUS = torch.cuda.device_count()
+assert GPUS >= 1, "no GPU attached"
+# Half the micro-batch and twice the accumulation of the 700M run: the same tokens per step in less memory.
+run(f"cd {data} && {sys.executable} -m torch.distributed.run --nproc_per_node {GPUS} train_gpu.py --model {base} --data {data} "
+    f"--output {T}/run --epochs 2 --lr 2e-4 --rank 32 --tokens 2048 --accumulation {8 // GPUS}")
+
+# Save the adapter before exporting, so a failed export doesn't lose the training.
+for checkpoint in glob.glob(f"{T}/run/checkpoint-*"):
+    shutil.rmtree(checkpoint)
+shutil.copy(f"{data}/manifest.json", f"{T}/run/data-manifest.json")
+shutil.make_archive(f"{W}/adapter", "zip", f"{T}/run")
+
+# Merge on the CPU and export with llama.cpp b12377 (the build the app's worker uses).
+from peft import PeftModel
+from transformers import AutoModelForCausalLM
+
+model = AutoModelForCausalLM.from_pretrained(base, dtype=torch.float32, attn_implementation="eager")
+model = PeftModel.from_pretrained(model, f"{T}/run").merge_and_unload(safe_merge=True)
+assert all(torch.isfinite(p).all().item() for p in model.parameters()), "non-finite merged weights"
+model.to(torch.float16).save_pretrained(f"{T}/merged", safe_serialization=True)
+AutoTokenizer.from_pretrained(base).save_pretrained(f"{T}/merged")
+shutil.copy(f"{base}/chat_template.jinja", f"{T}/merged/chat_template.jinja")
+del model
+
+fetch("https://github.com/ggml-org/llama.cpp/releases/download/b12377/llama-b12377-bin-ubuntu-x64.tar.gz", f"{T}/bin.tgz")
+fetch("https://github.com/ggml-org/llama.cpp/archive/refs/tags/b12377.tar.gz", f"{T}/src.tgz")
+for name in ("bin.tgz", "src.tgz"):
+    with tarfile.open(f"{T}/{name}") as t:
+        t.extractall(f"{T}/llama", filter="data")
+quantize = glob.glob(f"{T}/llama/**/llama-quantize", recursive=True)[0]
+converter = glob.glob(f"{T}/llama/**/convert_hf_to_gguf.py", recursive=True)[0]
+run(f"chmod +x {os.path.dirname(quantize)}/*")
+os.environ["LD_LIBRARY_PATH"] = os.path.dirname(quantize) + ":" + os.environ.get("LD_LIBRARY_PATH", "")
+run(f"{sys.executable} -m pip install -q {os.path.dirname(converter)}/gguf-py")
+f16 = f"{T}/Fily-F16.gguf"
+run(f"{sys.executable} {converter} {T}/merged --outtype f16 --outfile {f16} --model-name \"Fily Qwen3 {SIZE}\"")
+for kind in ("Q8_0", "Q4_0"):
+    run(f"{quantize} {f16} {W}/Fily-Qwen3-{SIZE}-{kind}.gguf {kind} 4")
+print("Done", os.listdir(W), flush=True)
