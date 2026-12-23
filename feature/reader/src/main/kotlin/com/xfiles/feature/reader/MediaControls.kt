@@ -1,6 +1,5 @@
 package com.xfiles.feature.reader
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
@@ -13,7 +12,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -39,7 +37,7 @@ internal enum class VideoScale(val label: String, val scale: ContentScale) {
 }
 
 /**
- * A round player button: white and large for play/pause, translucent otherwise. [toggleOn] makes a switch
+ * A round glass player button, larger for play/pause. [toggleOn] makes a switch
  * (repeat) give the toggle cue; without it the button gives the ordinary tick.
  */
 @Composable
@@ -55,9 +53,9 @@ internal fun RoundButton(
     val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
-            .size(if (large) 56.dp else 48.dp)
+            .size(if (large) 72.dp else 52.dp)
             .pressScale(interaction, 0.91f)
-            .then(if (large) Modifier.clip(CircleShape).background(Color.White) else Modifier.mediaGlass(CircleShape))
+            .mediaGlass(CircleShape)
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = label) {
                 if (toggleOn != null) haptics.toggle(toggleOn) else haptics.tick()
                 onClick()
@@ -67,8 +65,8 @@ internal fun RoundButton(
         Icon(
             icon,
             contentDescription = label,
-            tint = (if (large) Color.Black else Color.White).copy(alpha = if (enabled) 1f else 0.4f),
-            modifier = Modifier.size(if (large) 30.dp else 22.dp),
+            tint = Color.White.copy(alpha = if (enabled) 1f else 0.4f),
+            modifier = Modifier.size(if (large) 38.dp else 25.dp),
         )
     }
 }

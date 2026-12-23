@@ -483,6 +483,7 @@ fun ReaderScreen(
                             onFitWidth = { onEvent(ReaderUiEvent.SetPdfFitWidth(it)) },
                             keepAwake = ui.pdfKeepAwake,
                             onKeepAwake = { onEvent(ReaderUiEvent.SetPdfKeepAwake(it)) },
+                            onFind = if (pdf.searchable) ({ onEvent(ReaderUiEvent.SetPdfFind(true)) }) else null,
                         )
                     }
                     if (ui.showJump && !filyOpen) {

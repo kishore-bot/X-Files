@@ -85,7 +85,7 @@ fun MacrobenchmarkScope.scrollSheetFixture() {
 
 fun MacrobenchmarkScope.showPdfFind() {
     requireObject(By.pkg(PACKAGE).desc("Viewer settings"), "viewer settings").click()
-    requireObject(By.pkg(PACKAGE).desc("Find in PDF"), "find action").click()
+    requireObject(By.pkg(PACKAGE).text("Find in PDF"), "find action").click()
     requireObject(By.pkg(PACKAGE).clazz("android.widget.EditText"), "PDF find field")
 }
 

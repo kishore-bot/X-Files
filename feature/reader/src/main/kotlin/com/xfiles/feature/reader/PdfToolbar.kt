@@ -2,6 +2,8 @@
 
 package com.xfiles.feature.reader
 
+import com.xfiles.design.glass
+import com.xfiles.design.EzShapes
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import android.graphics.Bitmap
@@ -73,6 +75,8 @@ internal fun PdfToolbar(
     onFitWidth: (Boolean) -> Unit = {},
     keepAwake: Boolean = false,
     onKeepAwake: (Boolean) -> Unit = {},
+    /** Opens find; null when the PDF has no text to search. */
+    onFind: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val previous = if (page > 0) page - 1 else null
@@ -84,46 +88,33 @@ internal fun PdfToolbar(
         if (filyOpen || settingsOpen) showPages = false
     }
     EzControlBar(modifier) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { haptics.tick(); previous?.let(onPage) }, enabled = previous != null) {
-                    Icon(EzIcons.ChevronLeft, "Previous page")
-                }
-                Row(
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClickLabel = "Go to page") {
-                            haptics.tick()
-                            onEngage()
-                            onJump()
-                        }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("${page + 1} / $pageCount", style = MaterialTheme.typography.labelLarge)
-                    Icon(EzIcons.DropDown, null)
-                }
-                IconButton(onClick = { haptics.tick(); next?.let(onPage) }, enabled = next != null) {
-                    Icon(EzIcons.ChevronRight, "Next page")
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = { haptics.tick(); onZoom(zoom - PDF_ZOOM_STEP) },
-                    enabled = !grid && zoom > PDF_MIN_ZOOM,
-                ) { Icon(EzIcons.Minus, "Zoom out") }
-                Text("$zoom%", style = MaterialTheme.typography.labelLarge)
-                IconButton(
-                    onClick = { haptics.tick(); onZoom(zoom + PDF_ZOOM_STEP) },
-                    enabled = !grid && zoom < PDF_MAX_ZOOM,
-                ) { Icon(EzIcons.Plus, "Zoom in") }
-                if (pageCount > 1 && !grid) {
-                    IconButton(onClick = { onEngage(); showPages = true }) { Icon(EzIcons.ListLines, "Page thumbnails") }
-                }
-                IconButton(onClick = { onEngage(); showSettings = true }) { Icon(EzIcons.Settings, "PDF settings") }
+        if (pageCount > 1 && !grid) {
+            IconButton(onClick = { onEngage(); showPages = true }) { Icon(EzIcons.Grid, "Page thumbnails") }
+        }
+        IconButton(onClick = { haptics.tick(); previous?.let(onPage) }, enabled = previous != null) {
+            Icon(EzIcons.ChevronLeft, "Previous page")
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .heightIn(min = 40.dp)
+                    .glass(EzShapes.Pill, 0.3f)
+                    .clickable(onClickLabel = "Go to page") {
+                        haptics.tick()
+                        onEngage()
+                        onJump()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("${page + 1} / $pageCount", style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
+        IconButton(onClick = { haptics.tick(); next?.let(onPage) }, enabled = next != null) {
+            Icon(EzIcons.ChevronRight, "Next page")
+        }
+        if (onFind != null) IconButton(onClick = { haptics.tick(); onEngage(); onFind() }) { Icon(EzIcons.Search, "Find in PDF") }
+        IconButton(onClick = { onEngage(); showSettings = true }) { Icon(EzIcons.Tune, "PDF settings") }
     }
     if (showSettings && !filyOpen && !settingsOpen) {
         EzControlSheet({ showSettings = false }) {
@@ -142,6 +133,18 @@ internal fun PdfToolbar(
                     }
                 }
                 HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Zoom", Modifier.weight(1f))
+                    IconButton(
+                        onClick = { haptics.tick(); onZoom(zoom - PDF_ZOOM_STEP) },
+                        enabled = !grid && zoom > PDF_MIN_ZOOM,
+                    ) { Icon(EzIcons.Minus, "Zoom out") }
+                    Text("$zoom%", style = MaterialTheme.typography.labelLarge)
+                    IconButton(
+                        onClick = { haptics.tick(); onZoom(zoom + PDF_ZOOM_STEP) },
+                        enabled = !grid && zoom < PDF_MAX_ZOOM,
+                    ) { Icon(EzIcons.Plus, "Zoom in") }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Scroll direction", Modifier.weight(1f)); Text("Vertical", color = MaterialTheme.colorScheme.secondary) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Fit to width", Modifier.weight(1f)); Switch(fitWidth, onFitWidth) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Keep screen awake", Modifier.weight(1f)); Switch(keepAwake, onKeepAwake) }
