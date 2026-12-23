@@ -45,10 +45,8 @@ import com.xfiles.core.documents.PrintRequest
 import com.xfiles.core.documents.launchSystemPrint
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.xfiles.design.EzTheme
 import com.xfiles.design.EzMotion
 import com.xfiles.design.LocalEzPalette
@@ -284,14 +282,13 @@ class MainActivity : ComponentActivity() {
                     // Vote for the display's top refresh rate while Xfiles is on screen (120/144 Hz panels).
                     Box(Modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High).then(chrome)) {
                         val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
-                        val travel = with(LocalDensity.current) { 32.dp.roundToPx() }
                         val skipMotion = reducedMotion || inPip
                         NavDisplay(
                             backStack = stack,
                             onBack = navigator::back,
-                            transitionSpec = { EzMotion.horizontal(forward, travel, skipMotion || mediaOnTop) },
-                            popTransitionSpec = { EzMotion.horizontal(-forward, travel, skipMotion) },
-                            predictivePopTransitionSpec = { EzMotion.horizontal(-forward, travel, skipMotion) },
+                            transitionSpec = { EzMotion.screenPush(forward, skipMotion || mediaOnTop) },
+                            popTransitionSpec = { EzMotion.screenPop(forward, skipMotion) },
+                            predictivePopTransitionSpec = { EzMotion.screenPop(forward, skipMotion) },
                             entryProvider = entryProvider {
                                 entry<Route.Library> {
                                     LibraryRoute(
