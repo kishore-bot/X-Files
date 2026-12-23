@@ -2,7 +2,9 @@ package com.xfiles.feature.assistant
 
 import android.content.Context
 import com.xfiles.fily.AssistantAccess
+import com.xfiles.fily.FilyMemory
 import com.xfiles.fily.FilyPreferences
+import com.xfiles.fily.FilyReminders
 import com.xfiles.fily.ReaderControl
 import dagger.Module
 import dagger.Provides
@@ -36,6 +38,15 @@ internal object AssistantAccessModule {
     @Provides
     @Singleton
     fun assistantAccess(preferences: FilyPreferences): AssistantAccess = AssistantAccess(preferences)
+
+    /** The user's reminders and notes: Fily adds them, Settings lists them and the daily check reads them. */
+    @Provides
+    @Singleton
+    fun filyReminders(preferences: FilyPreferences): FilyReminders = FilyReminders(preferences)
+
+    @Provides
+    @Singleton
+    fun filyMemory(preferences: FilyPreferences): FilyMemory = FilyMemory(preferences)
 
     /** Fily's controls for the open PDF. Shared by the process; the overlay attaches its target while open. */
     @Provides

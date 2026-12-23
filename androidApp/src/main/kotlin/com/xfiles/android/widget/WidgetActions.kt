@@ -24,6 +24,8 @@ object WidgetActions {
     const val OPEN = "open"
     /** Opens the Tools screen (app shortcut). */
     const val TOOLS = "tools"
+    /** Opens the reminders screen (reminder notification). */
+    const val REMINDERS = "reminders"
     /** Opens a new text note prefilled with [EXTRA_NOTE_TITLE] and [EXTRA_NOTE_TEXT] (Android AppFunctions). */
     const val NOTE = "note"
     const val EXTRA_NOTE_TITLE = "xfiles.note.title"

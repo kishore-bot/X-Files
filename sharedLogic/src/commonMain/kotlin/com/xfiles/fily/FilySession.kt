@@ -42,6 +42,8 @@ class FilySession(
     private val log: (String) -> Unit = {},
     /** What Fily is doing now ("Reading Falcon meeting notes…"), shown while the model works. */
     private val progress: (String) -> Unit = {},
+    /** The user's reminders and notes; null where they aren't offered. */
+    private val personal: FilyPersonal? = null,
 ) {
     /** Completed exchanges, oldest first; each starts with the user's turn. */
     private val history = ArrayList<List<FilyTurn>>()
@@ -101,6 +103,7 @@ class FilySession(
         if (pdfSaveQuestion.matches(request.trim())) {
             return screen.pdfSaveStatus?.reply ?: "I don't have a confirmed PDF save for the current screen."
         }
+        personalReply(request)?.let { return it }
         QuickCommands.parse(request, screen.readerCapabilities, screen.pageCount)?.let { return quick(request, it) }
         val show = showSection
         QuickCommands.librarySection(request)?.takeIf { show != null }?.let { section ->
@@ -244,6 +247,20 @@ class FilySession(
         error("unreachable")
     }
 
+    /** Reminders and notes, answered without the model. */
+    private suspend fun personalReply(request: String): String? {
+        val personal = personal ?: return null
+        val day = ExpiryDates.epochDay(today()) ?: return null
+        val app = appState?.invoke()
+        val documentId = if (app != null) app.openDocumentId else openDocumentId
+        val open = documentId?.let { OpenFile(it, tools.nameOf(tools.alias(it)) ?: app?.openFileName ?: "this file") }
+        val reply = personal.answer(request, open, day, access.contentAccess.value, tools, progress) ?: return null
+        offered = emptyList()
+        log("Built-in: reminders and notes")
+        // Not kept in the model's history: the notes and dates are the user's own, and it wasn't trained on these turns.
+        return reply
+    }
+
     /**
      * The open-file recipes: a date, amount or contact pulled from the best-matching sentence, or the key
      * points of the file (or of the part the question names). Null hands the question to the model.
@@ -339,6 +356,7 @@ class FilySession(
         history.clear()
         offered = emptyList()
         lastAction = null
+        personal?.clear()
     }
 
     private fun recordResult(tool: String, result: String): JsonObject? {
