@@ -86,9 +86,11 @@ size, SHA-256, URL) is updated so phones download the new Fily.
 
 ## Trying a Qwen3 base
 
-`kaggle_qwen.py` trains Qwen3-0.6B and Qwen3-1.7B side by side, one per T4. `prepare_qwen.py` downloads each
-base and replaces its chat template with the plain ChatML that `FilyPrompt.render` sends. Prepare the same base
-on this PC before exporting, and set the label so the files are named after the right size:
+`kaggle_qwen.py` repeats the recipe of the shipped 700M model with a Qwen3 base and exports the GGUF files on Kaggle.
+Run it once for each `SIZE`. It needs the private `fily-700-data` dataset, which also holds the trainer.
+
+To train or export a Qwen3 base on this PC instead, prepare it first. `prepare_qwen.py` replaces its chat template with
+the plain ChatML that `FilyPrompt.render` sends. Set the label so the files are named after the right size:
 
 ```powershell
 python prepare_qwen.py 0.6B "$HOME\Downloads\Qwen3-0.6B"
