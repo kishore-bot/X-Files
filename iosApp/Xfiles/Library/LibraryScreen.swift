@@ -46,87 +46,114 @@ struct LibraryScreen: View {
         return section == .recent ? matching.sorted { ($0.openedAt ?? .distantPast) > ($1.openedAt ?? .distantPast) } : matching
     }
 
+    // Kept in small typed parts: as one chain, the Swift compiler gives up on it.
     var body: some View {
         NavigationStack(path: $route) {
-            VStack(spacing: 0) {
-                if section == .tools {
-                    toolCards
-                } else if model.loading {
-                    Spacer()
-                    ProgressView("Loading library")
-                    Spacer()
-                } else {
-                    fileList
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { GlassWallpaper() }
-            .sensoryFeedback(.impact(weight: .light), trigger: panel) { old, new in
-                haptics && old != new && new == .fily
-            }
-            .navigationTitle(section == .tools ? "Tools" : "Xfiles")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 2) {
-                        if section != .tools {
-                            filterMenu
-                            filyButtons
-                        }
-                        moreMenu
+            screenWithPanels
+                .alert("Xfiles", isPresented: showsMessage) {
+                    Button("OK", role: .cancel) { model.message = nil }
+                } message: { Text(model.message ?? "") }
+                .confirmationDialog("Remove imported copy?", isPresented: confirmsRemoval,
+                                    titleVisibility: .visible, presenting: deleteCandidate) { record in
+                    Button("Remove from Xfiles", role: .destructive) {
+                        deleteCandidate = nil
+                        Task { await model.remove(record.id) }
                     }
-                    .buttonStyle(.plain)
-                    .xfilesGlass(in: Capsule())
+                } message: { record in
+                    Text("The imported copy of \(record.name) will be removed. The original file stays in Files.")
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    if model.importCount > 0 {
-                        ProgressView("Importing files").padding(12).xfilesGlass(in: Capsule())
-                    }
-                    dock
-                }
-            }
+        }
+    }
+
+    private var showsMessage: Binding<Bool> {
+        Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })
+    }
+
+    private var confirmsRemoval: Binding<Bool> {
+        Binding(get: { deleteCandidate != nil }, set: { if !$0 { deleteCandidate = nil } })
+    }
+
+    private var screenWithPanels: some View {
+        screen
             .navigationDestination(for: ReadDestination.self) { destination in
                 ReaderScreen(id: destination.id, library: model, startPage: destination.page)
             }
-            .sheet(item: $panel, onDismiss: handleFilyDismissal) { selected in
-                switch selected {
-                case .settings: SettingsScreen(appearance: $appearance)
-                case .contents: ContentSearch(library: model) { route.append($0) }
-                case .tools: DocumentTools(library: model, initial: nil, preset: toolPreset) { route.append($0) }
-                case .scanner: DocumentScanner(library: model) { route.append($0) }
-                case .codes: CodeScanner()
-                case .duplicates: DuplicateFiles(library: model)
-                case .fily:
-                    FilyScreen(library: model, selected: nil, openFile: { route.append($0) }, goToPage: nil,
-                               openDestination: { destinationAfterDismissal = $0 })
-                }
-            }
+            .sheet(item: $panel, onDismiss: handleFilyDismissal) { selected in panelContent(selected) }
             .task { await model.reload() }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
-                switch result {
-                case .success(let urls): receive(urls)
-                case .failure(let error): model.message = error.localizedDescription
-                }
-            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: true,
+                          onCompletion: finishImport)
             .onOpenURL { if $0.isFileURL { receive([$0]) } }
-            .alert("Xfiles", isPresented: Binding(
-                get: { model.message != nil },
-                set: { if !$0 { model.message = nil } }
-            )) {
-                Button("OK", role: .cancel) { model.message = nil }
-            } message: { Text(model.message ?? "") }
-            .confirmationDialog("Remove imported copy?", isPresented: Binding(
-                get: { deleteCandidate != nil },
-                set: { if !$0 { deleteCandidate = nil } }
-            ), titleVisibility: .visible, presenting: deleteCandidate) { record in
-                Button("Remove from Xfiles", role: .destructive) {
-                    deleteCandidate = nil
-                    Task { await model.remove(record.id) }
-                }
-            } message: { record in
-                Text("The imported copy of \(record.name) will be removed. The original file stays in Files.")
+    }
+
+    private var screen: some View {
+        sectionContent
+            .navigationTitle(section == .tools ? "Tools" : "Xfiles")
+            .toolbar { libraryToolbar }
+            .safeAreaInset(edge: .bottom) { bottomBar }
+    }
+
+    private var sectionContent: some View {
+        VStack(spacing: 0) {
+            if section == .tools {
+                toolCards
+            } else if model.loading {
+                Spacer()
+                ProgressView("Loading library")
+                Spacer()
+            } else {
+                fileList
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { GlassWallpaper() }
+        .sensoryFeedback(.impact(weight: .light), trigger: panel) { old, new in
+            haptics && old != new && new == .fily
+        }
+    }
+
+    @ToolbarContentBuilder private var libraryToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) { toolbarControls }
+    }
+
+    private var toolbarControls: some View {
+        HStack(spacing: 2) {
+            if section != .tools {
+                filterMenu
+                filyButtons
+            }
+            moreMenu
+        }
+        .buttonStyle(.plain)
+        .xfilesGlass(in: Capsule())
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 8) {
+            if model.importCount > 0 {
+                ProgressView("Importing files").padding(12).xfilesGlass(in: Capsule())
+            }
+            dock
+        }
+    }
+
+    @ViewBuilder private func panelContent(_ selected: Panel) -> some View {
+        switch selected {
+        case .settings: SettingsScreen(appearance: $appearance)
+        case .contents: ContentSearch(library: model) { route.append($0) }
+        case .tools: DocumentTools(library: model, initial: nil, preset: toolPreset) { route.append($0) }
+        case .scanner: DocumentScanner(library: model) { route.append($0) }
+        case .codes: CodeScanner()
+        case .duplicates: DuplicateFiles(library: model)
+        case .fily:
+            FilyScreen(library: model, selected: nil, openFile: { route.append($0) }, goToPage: nil,
+                       openDestination: { destinationAfterDismissal = $0 })
+        }
+    }
+
+    private func finishImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls): receive(urls)
+        case .failure(let error): model.message = error.localizedDescription
         }
     }
 
