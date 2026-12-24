@@ -42,6 +42,9 @@ data class FilyAbout(
     val onRemoveModel: () -> Unit,
     /** The speech language picker; null hides it (for example below Android 13, where the list is unknown). */
     val languages: FilyLanguages? = null,
+    /** Thinking before harder answers; null hides the switch when the model can't. */
+    val thinking: Boolean? = null,
+    val onThinking: (Boolean) -> Unit = {},
 )
 
 /** Fily's speech language: what the on-device recognizer offers, the saved pick, and how to change it. */

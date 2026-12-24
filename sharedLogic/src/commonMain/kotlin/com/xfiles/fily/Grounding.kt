@@ -22,15 +22,39 @@ internal object Grounding {
     fun hasPageCitation(reply: String): Boolean = PAGE_MENTION.containsMatchIn(reply)
 
     /** Checks lexical support, with exact page metadata for citations. */
-    fun check(reply: String, evidence: List<DocumentEvidence>): String {
+    fun check(reply: String, evidence: List<DocumentEvidence>): String = check(reply, evidence, thought = "")
+
+    /**
+     * As above, for an answer that came with a [thought]. A figure that isn't in the file is accepted when the
+     * thought works it out from figures that are, and a sum the model got wrong is corrected in the answer.
+     */
+    fun check(reply: String, evidence: List<DocumentEvidence>, thought: String): String {
         val excerpts = evidence.filter { it.text.isNotBlank() }
         if (excerpts.isEmpty()) return NOT_FOUND
         if (reply == NOT_FOUND) return reply
+        val known = numbers(excerpts.joinToString("\n") { it.text })
+        val sums = ThoughtSums.find(thought, known)
+        // A wrong result that is also a figure in the file is left alone: it may be there as itself.
+        val corrected = sums.filter { it.stated != it.correct && ThoughtSums.canonical(it.stated) !in known }.fold(reply, ::correct)
+        return supported(corrected, excerpts, sums.map { ThoughtSums.canonical(it.correct) }.toSet())
+    }
 
+    /** Puts the right result in place of the wrong one, but never touches a page number. */
+    private fun correct(reply: String, sum: CheckedSum): String {
+        val pages = PAGE_MENTION.findAll(reply).map { it.range }.toList()
+        val wrong = ThoughtSums.canonical(sum.stated)
+        return NUMBER.replace(reply) { found ->
+            if (ThoughtSums.canonical(found.value) == wrong && pages.none { found.range.first in it }) sum.correct else found.value
+        }
+    }
+
+    private fun supported(reply: String, excerpts: List<DocumentEvidence>, workedOut: Set<String>): String {
         val mentions = PAGE_MENTION.findAll(reply).toList()
         val content = PAGE_MENTION.replace(reply, "")
-        val words = keyWords(content)
-        val numbers = numbers(content)
+        val stated = numbers(content)
+        // "Minus", "difference" and the like describe the sum; the file has no reason to say them.
+        val words = if (stated.any { it in workedOut }) keyWords(content) - ARITHMETIC else keyWords(content)
+        val numbers = stated - workedOut
         val documents = excerpts.groupBy { it.documentId }
         val supportedDocuments = documents.values.filter { supports(it, words, numbers) }
         if (supportedDocuments.isEmpty()) return NOT_FOUND
@@ -38,10 +62,8 @@ internal object Grounding {
         val pages = mentions.flatMap { mentionedPages(it.groupValues[1]) ?: return NOT_FOUND }.toSet()
         if (pages.isNotEmpty()) {
             val matchingDocuments = supportedDocuments.filter { document ->
-                pages.all { page ->
-                    val rows = document.filter { it.page == page }
-                    rows.isNotEmpty() && supports(rows, words, numbers)
-                }
+                if (pages.size == 1) supports(document.filter { it.page in pages }, words, numbers)
+                else supportsTogether(document, pages, words, numbers)
             }
             return if (matchingDocuments.size == 1) reply else NOT_FOUND
         }
@@ -51,6 +73,14 @@ internal object Grounding {
         val page = supportingPages.keys.singleOrNull() ?: return reply
         return reply.trimEnd().trimEnd('.') + " (page $page)."
     }
+
+    /** "(pages 1, 2)": the cited pages hold the whole answer between them, and each one holds some of it. */
+    private fun supportsTogether(document: List<DocumentEvidence>, pages: Set<Int>, words: List<String>, numbers: Set<String>): Boolean =
+        supports(document.filter { it.page in pages }, words, numbers) && pages.all { page ->
+            val text = document.filter { it.page == page }.joinToString("\n") { it.text }
+            val known = keyWords(text).toHashSet()
+            words.any { it in known } || numbers(text).any { it in numbers }
+        }
 
     private fun mentionedPages(text: String): List<Int>? {
         val pages = mutableListOf<Int>()
@@ -68,6 +98,7 @@ internal object Grounding {
     }
 
     private fun supports(excerpts: List<DocumentEvidence>, words: List<String>, requiredNumbers: Set<String>): Boolean {
+        if (excerpts.isEmpty()) return false
         val text = excerpts.joinToString("\n") { it.text }
         if (!numbers(text).containsAll(requiredNumbers)) return false
         if (words.size < MIN_WORDS_TO_JUDGE) return true
@@ -76,7 +107,7 @@ internal object Grounding {
     }
 
     private fun numbers(text: String): Set<String> =
-        NUMBER.findAll(text).map { it.value.replace(",", "") }.toSet()
+        NUMBER.findAll(text).map { ThoughtSums.canonical(it.value) }.toSet()
 
     private fun keyWords(text: String): List<String> = WORD.findAll(text.lowercase())
         .map { it.value }
@@ -84,6 +115,13 @@ internal object Grounding {
         .map { it.take(6) }
         .distinct()
         .toList()
+
+    /** Six-letter heads, as [keyWords] cuts them. */
+    private val ARITHMETIC = setOf(
+        "rupees", "dollar", "euros", "pounds", "minus", "plus", "leaves", "leavin", "differ", "combin", "total", "calcul",
+        "both", "increa", "decrea", "higher", "lower", "overal", "extra", "come", "comes", "gives", "giving", "adding", "added",
+        "subtra", "less", "expens", "cheape", "making", "altoge", "togeth", "remain",
+    )
 
     private val STOP = setOf(
         "this", "that", "with", "from", "have", "your", "file", "document", "there", "their", "which",
