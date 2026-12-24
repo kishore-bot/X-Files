@@ -27,6 +27,7 @@ internal object Grounding {
     /**
      * As above, for an answer that came with a [thought]. A figure that isn't in the file is accepted when the
      * thought works it out from figures that are, and a sum the model got wrong is corrected in the answer.
+     * A wrong page is corrected too, when the file supports the answer on another one.
      */
     fun check(reply: String, evidence: List<DocumentEvidence>, thought: String): String {
         val excerpts = evidence.filter { it.text.isNotBlank() }
@@ -52,26 +53,52 @@ internal object Grounding {
         val mentions = PAGE_MENTION.findAll(reply).toList()
         val content = PAGE_MENTION.replace(reply, "")
         val stated = numbers(content)
+        val sums = if (SAYS_SUM.containsMatchIn(content)) {
+            workedOut + ThoughtSums.among(stated, numbers(excerpts.joinToString("\n") { it.text }))
+        } else {
+            workedOut
+        }
         // "Minus", "difference" and the like describe the sum; the file has no reason to say them.
-        val words = if (stated.any { it in workedOut }) keyWords(content) - ARITHMETIC else keyWords(content)
-        val numbers = stated - workedOut
+        val words = if (stated.any { it in sums }) keyWords(content) - ARITHMETIC else keyWords(content)
+        val numbers = stated - sums
         val documents = excerpts.groupBy { it.documentId }
         val supportedDocuments = documents.values.filter { supports(it, words, numbers) }
         if (supportedDocuments.isEmpty()) return NOT_FOUND
 
         val pages = mentions.flatMap { mentionedPages(it.groupValues[1]) ?: return NOT_FOUND }.toSet()
         if (pages.isNotEmpty()) {
-            val matchingDocuments = supportedDocuments.filter { document ->
-                if (pages.size == 1) supports(document.filter { it.page in pages }, words, numbers)
-                else supportsTogether(document, pages, words, numbers)
-            }
-            return if (matchingDocuments.size == 1) reply else NOT_FOUND
+            val matchingDocuments = supportedDocuments.filter { supportsOn(it, pages, words, numbers) }
+            if (matchingDocuments.size == 1) return reply
+            val document = supportedDocuments.singleOrNull() ?: return NOT_FOUND
+            val mention = mentions.singleOrNull() ?: return NOT_FOUND
+            val right = supportingPages(document, pages, words, numbers) ?: return NOT_FOUND
+            return reply.replaceRange(mention.range, if (right.size == 1) "page ${right[0]}" else "pages ${right.joinToString()}")
         }
         val document = supportedDocuments.singleOrNull() ?: return reply
         val supportingPages = document.filter { it.page != null }.groupBy { it.page }
             .filterValues { supports(it, words, numbers) }
         val page = supportingPages.keys.singleOrNull() ?: return reply
         return reply.trimEnd().trimEnd('.') + " (page $page)."
+    }
+
+    private fun supportsOn(document: List<DocumentEvidence>, pages: Set<Int>, words: List<String>, numbers: Set<String>): Boolean =
+        if (pages.size == 1) supports(document.filter { it.page in pages }, words, numbers)
+        else supportsTogether(document, pages, words, numbers)
+
+    /**
+     * The page that supports an answer, or else the two that do together: those [cited] first, then those that
+     * share the most words with it.
+     */
+    private fun supportingPages(document: List<DocumentEvidence>, cited: Set<Int>, words: List<String>, numbers: Set<String>): List<Int>? {
+        val known = document.filter { it.page != null }.groupBy { it.page!! }
+            .mapValues { (_, passages) -> keyWords(passages.joinToString("\n") { it.text }).toHashSet() }
+        val pages = known.keys.sorted()
+        val pairs = pages.flatMapIndexed { index, first -> pages.drop(index + 1).map { listOf(first, it) } }
+        return sequenceOf(pages.map(::listOf), pairs).firstNotNullOfOrNull { choices ->
+            choices.filter { supportsOn(document, it.toSet(), words, numbers) }.maxWithOrNull(
+                compareBy<List<Int>>({ choice -> choice.count { it in cited } }, { choice -> words.count { word -> choice.any { word in known.getValue(it) } } }),
+            )
+        }
     }
 
     /** "(pages 1, 2)": the cited pages hold the whole answer between them, and each one holds some of it. */
@@ -115,6 +142,12 @@ internal object Grounding {
         .map { it.take(6) }
         .distinct()
         .toList()
+
+    /** An answer that says it is a sum may state one that only its own figures show. */
+    private val SAYS_SUM = Regex(
+        """\b(total|combin\w*|differen\w*|more|less|higher|lower|remain\w*|sum|together|altogether|add\w*|increas\w*|decreas\w*|longer|shorter|extra|left)\b""",
+        RegexOption.IGNORE_CASE,
+    )
 
     /** Six-letter heads, as [keyWords] cuts them. */
     private val ARITHMETIC = setOf(

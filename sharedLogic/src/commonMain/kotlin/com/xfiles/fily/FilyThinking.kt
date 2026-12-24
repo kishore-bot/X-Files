@@ -1,5 +1,7 @@
 package com.xfiles.fily
 
+import kotlin.math.abs
+
 /**
  * A short thought before the answer, for document questions a small model gets wrong when it answers at
  * once: comparisons, sums, "why" and "how", and two facts in one question. The prompt opens the thought, and
@@ -53,6 +55,7 @@ internal object ThoughtSums {
     )
     private val figure = Regex(FIGURE)
     private val sign = Regex("""\s([+\-−–])\s""")
+    private val plain = Regex("""\d+(?:\.\d{1,4})?""")
     private val decimal = Regex("""\d+\.\d+""")
     private val lakhs = Regex("""^\d{1,2}(,\d\d)+,\d{3}""")
     /** Four decimal places, held as a whole number so money adds up exactly. */
@@ -78,6 +81,22 @@ internal object ThoughtSums {
         if (total < 0) total = -total
         CheckedSum(stated, if (scaled(stated) == total) stated else written(total, stated, operands.any(lakhs::containsMatchIn)))
     }.toList()
+
+    /**
+     * The figures in [stated] that aren't in [known] but are the sum or the difference of two that are. Single
+     * digits are left out: they add up to each other too easily.
+     */
+    fun among(stated: Set<String>, known: Set<String>): Set<String> {
+        val figures = stated.filter(plain::matches).mapNotNull { number -> scaled(number)?.let { number to it } }
+        val operands = figures.filter { (number, value) -> number in known && value >= 10 * SCALE }.map { it.second }
+        return figures.filter { (number, value) ->
+            number !in known && operands.indices.any { first ->
+                (first + 1..operands.lastIndex).any { second ->
+                    value == operands[first] + operands[second] || value == abs(operands[first] - operands[second])
+                }
+            }
+        }.map { it.first }.toSet()
+    }
 
     private fun scaled(number: String): Long? {
         val plain = number.replace(",", "")
