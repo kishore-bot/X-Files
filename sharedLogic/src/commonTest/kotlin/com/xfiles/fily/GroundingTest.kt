@@ -12,13 +12,32 @@ class GroundingTest {
     )
 
     @Test
-    fun rejectsUnsupportedAndMisattributedPages() {
-        for (reply in listOf(
-            "The monthly rent is 900 dollars (page 8).",
-            "The monthly rent is 900 dollars (page eight).",
-            "The monthly rent is 900 dollars (page 2).",
-            "The monthly rent is 900 dollars (pages 4, 8).",
-        )) assertEquals(Grounding.NOT_FOUND, Grounding.check(reply, evidence), reply)
+    fun correctsAWrongPageWhenTheFileSupportsTheAnswer() {
+        for (cited in listOf("page 8", "page eight", "page 2", "pages 4, 8")) {
+            assertEquals(
+                "The monthly rent is 900 dollars (page 4).",
+                Grounding.check("The monthly rent is 900 dollars ($cited).", evidence),
+                cited,
+            )
+        }
+        assertEquals(
+            "The deposit is 500 dollars and the monthly rent is 900 dollars (pages 2, 4).",
+            Grounding.check("The deposit is 500 dollars and the monthly rent is 900 dollars (page 4).", evidence),
+        )
+    }
+
+    @Test
+    fun rejectsWhatNoPageSupports() {
+        for (reply in listOf("The monthly rent is 950 dollars (page 4).", "The cleaning fee is refundable (page 2).")) {
+            assertEquals(Grounding.NOT_FOUND, Grounding.check(reply, evidence), reply)
+        }
+    }
+
+    @Test
+    fun acceptsASumTheAnswerShowsAndRejectsAWrongOne() {
+        val right = "The deposit of 500 dollars and the monthly rent of 900 dollars total 1,400 dollars (pages 2, 4)."
+        assertEquals(right, Grounding.check(right, evidence))
+        assertEquals(Grounding.NOT_FOUND, Grounding.check(right.replace("1,400", "1,500"), evidence))
     }
 
     @Test
