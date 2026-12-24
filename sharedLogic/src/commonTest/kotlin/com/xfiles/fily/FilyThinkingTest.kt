@@ -32,9 +32,9 @@ class FilyThinkingTest {
     @Test
     fun splitsTheThoughtFromTheAnswer() {
         val answer = """{"kind":"reply","text":"Yes.","citations":[]}"""
-        assertEquals(FilyThinking.Thought("2 + 2 = 4.", answer), FilyThinking.split("<think>\n2 + 2 = 4.\n</think>\n\n$answer"))
-        assertNull(FilyThinking.split("<think>\nstill going"))
-        assertNull(FilyThinking.split("<think>\nok\n</think>\n\n{\"kind\":\"reply\",\"te"))
+        assertEquals(FilyThinking.Thought("2 + 2 = 4.", answer), FilyThinking.split("2 + 2 = 4.\n</think>\n\n$answer"))
+        assertNull(FilyThinking.split("still going"))
+        assertNull(FilyThinking.split("ok\n</think>\n\n{\"kind\":\"reply\",\"te"))
         assertNull(FilyThinking.split(answer))
     }
 
@@ -72,7 +72,7 @@ class FilyThinkingTest {
         val session = session(
             think = { prompt, _ ->
                 prompts += prompt
-                "<think>\nsecret 900 - 500 = 400.\n</think>\n\n{\"kind\":\"reply\",\"text\":\"The rent is 400 dollars more than the deposit. (page 1)\",\"citations\":[\"doc_1\"]}"
+                "secret 900 - 500 = 400.\n</think>\n\n{\"kind\":\"reply\",\"text\":\"The rent is 400 dollars more than the deposit. (page 1)\",\"citations\":[\"doc_1\"]}"
             },
         )
         repeat(2) {
@@ -85,7 +85,7 @@ class FilyThinkingTest {
     @Test
     fun anUnfinishedThoughtFallsBackToADirectAnswer() = runTest {
         val direct = """{"kind":"reply","text":"The rent is 900 dollars. (page 1)","citations":["doc_1"]}"""
-        for (unfinished in listOf("<think>\nstill going", null)) {
+        for (unfinished in listOf("still going", null)) {
             assertEquals("The rent is 900 dollars. (page 1)", session(think = { _, _ -> unfinished }, direct).ask("why is the rent high?"))
         }
     }

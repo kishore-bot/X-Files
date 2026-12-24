@@ -330,7 +330,8 @@ fn generate(
         }
         bytes.extend(vocab.token_to_piece(token, false, None));
         generated.push(token);
-        if !grammar.is_empty() && serde_json::from_slice::<serde_json::Value>(&bytes).is_ok() {
+        // A whole object ends the answer. A bare number does not: a thought may begin with one.
+        if !grammar.is_empty() && serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&bytes).is_ok() {
             break;
         }
         next.clear();
