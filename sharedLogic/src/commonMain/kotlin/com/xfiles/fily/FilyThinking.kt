@@ -2,14 +2,18 @@ package com.xfiles.fily
 
 /**
  * A short thought before the answer, for document questions a small model gets wrong when it answers at
- * once: comparisons, sums, "why" and "how", and two facts in one question. The model writes
- * "<think>…</think>" and then its usual JSON in one generation, so the document is read only once.
+ * once: comparisons, sums, "why" and "how", and two facts in one question. The prompt opens the thought, and
+ * the model finishes it and writes its usual JSON in one generation, so the document is read only once.
  * The thought is never shown, spoken, remembered or logged; [Grounding] uses it to check the arithmetic.
  */
 internal object FilyThinking {
     data class Thought(val thought: String, val answer: String)
 
-    private const val OPEN = "<think>"
+    /**
+     * Ends the prompt. The model was trained with this given, not written: spelling the tag itself, it picks
+     * other tokens for it and thinks worse (105 instead of 113 right on the held-out questions).
+     */
+    const val OPENING = "<think>\n"
     private const val CLOSE = "</think>"
 
     private val worthThinking = listOf(
@@ -30,10 +34,10 @@ internal object FilyThinking {
     fun split(raw: String): Thought? {
         val text = raw.trim()
         val end = text.indexOf(CLOSE)
-        if (!text.startsWith(OPEN) || end == -1) return null
+        if (end == -1) return null
         val answer = text.substring(end + CLOSE.length).trim()
         if (!answer.startsWith("{") || !answer.endsWith("}")) return null
-        return Thought(text.substring(OPEN.length, end).trim(), answer)
+        return Thought(text.substring(0, end).trim(), answer)
     }
 }
 

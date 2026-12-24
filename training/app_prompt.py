@@ -173,8 +173,8 @@ def grammar(tools):
 
 
 def thinking_grammar():
-    """FilyGrammar.thinking: a short thought, then a reply or a question back, in one generation."""
-    return (r'root ::= "<think>\n" [^<]+ "</think>\n\n{\"kind\":" ( reply | clarify ) "}"' + "\n"
+    """FilyGrammar.thinking: after "<think>\\n" ends the prompt, the rest of the thought, then a reply or a question back."""
+    return (r'root ::= [^<]+ "</think>\n\n{\"kind\":" ( reply | clarify ) "}"' + "\n"
             + grammar([]).split("\n", 1)[1])
 
 

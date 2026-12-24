@@ -7,11 +7,11 @@ package com.xfiles.fily
  */
 internal object FilyGrammar {
     /**
-     * A short thought, then an answer or a question back; no tools, because the file has been read. "<think>"
-     * is part of the grammar, not of the prompt, so no part of the output is valid JSON by itself.
+     * The rest of a thought opened by [FilyThinking.OPENING], then an answer or a question back; no tools,
+     * because the file has been read.
      */
     val thinking: String by lazy {
-        """root ::= "<think>\n" [^<]+ "</think>\n\n{\"kind\":" ( reply | clarify ) "}"""" + "\n" +
+        """root ::= [^<]+ "</think>\n\n{\"kind\":" ( reply | clarify ) "}"""" + "\n" +
             forTools(emptyList()).substringAfter('\n')
     }
 

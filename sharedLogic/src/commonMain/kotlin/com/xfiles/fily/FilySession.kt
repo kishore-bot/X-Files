@@ -220,7 +220,7 @@ class FilySession(
             val prompt = FilyPrompt.render(system, listOf(state) + earlier + exchange)
             val thought = if (thinks && step == 0 && evidence.isNotEmpty()) {
                 progress("Thinking it through…")
-                think()?.invoke(prompt, FilyGrammar.thinking)?.let(FilyThinking::split)
+                think()?.invoke(prompt + FilyThinking.OPENING, FilyGrammar.thinking)?.let(FilyThinking::split)
             } else {
                 null
             }
