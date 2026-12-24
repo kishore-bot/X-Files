@@ -172,7 +172,14 @@ def grammar(tools):
     return "\n".join(lines) + "\n"
 
 
+def thinking_grammar():
+    """FilyGrammar.thinking: a short thought, then a reply or a question back, in one generation."""
+    return (r'root ::= "<think>\n" [^<]+ "</think>\n\n{\"kind\":" ( reply | clarify ) "}"' + "\n"
+            + grammar([]).split("\n", 1)[1])
+
+
 _grammar_source = (FILY / "FilyGrammar.kt").read_text(encoding="utf-8")
 for _line in grammar(["x"]).splitlines():
     if not _line.startswith(("root", "name")):
         assert _line in _grammar_source, f"FilyGrammar.kt changed: {_line}"
+assert thinking_grammar().split("\n", 1)[0] in _grammar_source, "FilyGrammar.thinking changed"

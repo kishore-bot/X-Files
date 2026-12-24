@@ -15,7 +15,7 @@ use llama_cpp_2::sampling::LlamaSampler;
 use llama_cpp_2::token::LlamaToken;
 use llama_cpp_2::{LlamaStateSeqFlags, SeqState};
 
-use crate::reuse::reusable_len;
+use crate::reuse::{head_bytes, reusable_len};
 use crate::{Completion, FilyError};
 
 const CONTEXT_TOKENS: usize = 4096;
@@ -124,8 +124,8 @@ fn run(
     }
 }
 
-/// The saved stable prefix: its tokens and the sequence state right after they were decoded.
-struct Prefix {
+/// Saved prompt text: its tokens and the sequence state right after they were decoded.
+struct Saved {
     tokens: Vec<LlamaToken>,
     state: SeqState,
 }
@@ -135,7 +135,11 @@ struct Prefix {
 /// starts a new, empty cache.
 struct Kv {
     tokens: Vec<LlamaToken>,
-    prefix: Option<Prefix>,
+    /// The start every prompt shares, saved when the model loads.
+    prefix: Option<Saved>,
+    /// The latest prompt up to its state turn. A follow-up question about the same file on the same
+    /// page starts with it, so only what comes after is read again.
+    head: Option<Saved>,
 }
 
 fn run_with_model(
@@ -159,14 +163,14 @@ fn run_with_model(
     let mut context = model.new_context(backend, params).map_err(|error| error.to_string())?;
     let vocab = model.vocab();
     let prefix_tokens = vocab.tokenize(stable_prefix.as_bytes(), false, true);
-    let mut kv = Kv { tokens: Vec::new(), prefix: None };
+    let mut kv = Kv { tokens: Vec::new(), prefix: None, head: None };
     if !prefix_tokens.is_empty() && prefix_tokens.len() < CONTEXT_TOKENS / 2 {
         decode(&mut context, &prefix_tokens, 0, cancelled).map_err(String::from)?;
         kv.tokens = prefix_tokens.clone();
         kv.prefix = context
             .state_seq_get(0, LlamaStateSeqFlags::empty())
             .ok()
-            .map(|state| Prefix { tokens: prefix_tokens, state });
+            .map(|state| Saved { tokens: prefix_tokens, state });
     }
     if started.send(Ok(())).is_err() {
         return Ok(());
@@ -201,12 +205,20 @@ fn serve(
 
 /// Empties the cache, then restores the saved prefix when that works.
 fn reset(context: &mut LlamaContext<'_>, kv: &mut Kv) {
+    kv.tokens = restore(context, kv.prefix.as_ref());
+}
+
+/// Replaces the context's content with `saved`. Returns the tokens it now holds, none if that failed.
+fn restore(context: &mut LlamaContext<'_>, saved: Option<&Saved>) -> Vec<LlamaToken> {
     context.clear_kv_cache();
-    kv.tokens.clear();
-    if let Some(prefix) = &kv.prefix {
-        if context.state_seq_set(&prefix.state, 0).is_ok() {
-            kv.tokens = prefix.tokens.clone();
+    match saved {
+        Some(saved) if context.state_seq_set(&saved.state, 0).is_ok() => saved.tokens.clone(),
+        Some(_) => {
+            // A failed restore may have written part of the state.
+            context.clear_kv_cache();
+            Vec::new()
         }
+        None => Vec::new(),
     }
 }
 
@@ -221,8 +233,14 @@ fn prepare(context: &mut LlamaContext<'_>, kv: &mut Kv, tokens: &[LlamaToken]) -
         kv.tokens.truncate(reuse);
         return reuse;
     }
-    // Some layers (recurrent state) cannot drop a tail. Start again from the saved prefix when it
-    // is a head of this prompt, otherwise from an empty cache.
+    // Some layers (recurrent state) cannot drop a tail. Start again from the longest saved text this
+    // prompt begins with, otherwise from an empty cache.
+    if let Some(head) = kv.head.as_ref().filter(|head| reusable_len(&head.tokens, tokens) == head.tokens.len()) {
+        kv.tokens = restore(context, Some(head));
+        if !kv.tokens.is_empty() {
+            return kv.tokens.len();
+        }
+    }
     reset(context, kv);
     let head = reusable_len(&kv.tokens, tokens);
     if head < kv.tokens.len() {
@@ -271,8 +289,22 @@ fn generate(
     let reused = prepare(context, kv, &tokens);
     let fresh = &tokens[reused..];
     let prefill_start = Instant::now();
-    decode(context, fresh, reused, cancelled)?;
-    kv.tokens.extend_from_slice(fresh);
+    // Read up to the end of the state turn, save that, then read the rest.
+    let head = head_bytes(prompt).map_or(0, |end| {
+        let head = vocab.tokenize(&prompt.as_bytes()[..end], false, true);
+        if tokens.len() > head.len() && tokens.starts_with(&head) { head.len() } else { 0 }
+    });
+    if head > reused {
+        decode(context, &tokens[reused..head], reused, cancelled)?;
+        kv.tokens.extend_from_slice(&tokens[reused..head]);
+        kv.head = context
+            .state_seq_get(0, LlamaStateSeqFlags::empty())
+            .ok()
+            .map(|state| Saved { tokens: tokens[..head].to_vec(), state });
+    }
+    let read = head.max(reused);
+    decode(context, &tokens[read..], read, cancelled)?;
+    kv.tokens.extend_from_slice(&tokens[read..]);
     let prefill_ms = prefill_start.elapsed().as_millis() as u64;
 
     let mut sampler = if grammar.is_empty() {

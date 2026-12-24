@@ -10,7 +10,13 @@ data class ModelFile(val name: String, val bytes: Long, val sha256: String)
  * published as assets of a GitHub release, [RELEASE_URL] + file name, and stored in the app's
  * private data folder.
  */
-enum class AssistantModel(val label: String, val folder: String, val files: List<ModelFile>) {
+enum class AssistantModel(
+    val label: String,
+    val folder: String,
+    val files: List<ModelFile>,
+    /** Trained to write a short thought before an answer ([FilyThinking]). */
+    val thinks: Boolean = false,
+) {
     Fily(
         "Fily assistant model", "fily-v11",
         listOf(ModelFile("Fily-EzFiles-700M-Q8_0.gguf", 791_570_176, "f4ef55b8a42ef4df4b1a53e6007a4c707019b18eb23e42d3d9f163ea12c33eff")),

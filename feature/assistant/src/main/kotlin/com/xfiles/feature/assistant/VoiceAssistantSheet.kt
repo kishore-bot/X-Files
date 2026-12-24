@@ -115,7 +115,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
         }
     }
     // Load the model while the user is still speaking, so a question doesn't wait for it.
-    LaunchedEffect(enabled) { if (enabled) viewModel.warmUp() }
+    LaunchedEffect(enabled) { if (enabled) viewModel.warmUp(session) }
     val recognition by recognizer.state.collectAsStateWithLifecycle()
     val pack by recognizer.pack.collectAsStateWithLifecycle()
     val packBusy = pack is SpeechPack.Downloading || pack is SpeechPack.Scheduled

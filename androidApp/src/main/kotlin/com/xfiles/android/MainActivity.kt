@@ -669,6 +669,7 @@ class MainActivity : ComponentActivity() {
         val install by voice.install.collectAsStateWithLifecycle()
         val support by voice.speechLanguages.collectAsStateWithLifecycle()
         val picked by voice.speechLanguage.collectAsStateWithLifecycle()
+        val thinking by voice.thinking.collectAsStateWithLifecycle()
         return com.xfiles.feature.library.FilyAbout(
             enabled = enabled,
             contentAccess = contents,
@@ -690,6 +691,8 @@ class MainActivity : ComponentActivity() {
                 },
                 onRefresh = voice::refreshSpeechLanguages,
             ),
+            thinking = thinking.takeIf { voice.canThink },
+            onThinking = voice::setThinking,
         )
     }
 

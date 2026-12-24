@@ -17,4 +17,5 @@ data class SpeechLanguageSupport(
 /** Keys of the Fily preferences (the same store as the assistant's switches). */
 object FilyPrefKeys {
     const val SPEECH_LANGUAGE = "speech_language_v1"
+    const val THINKING = "thinking_v1"
 }

@@ -69,14 +69,31 @@ class FilyInference : AutoCloseable {
         return false
     }
 
-    suspend fun complete(prompt: String, grammar: String): FilyGeneration {
+    /** Like [complete], with room for a thought before the answer. Null when the prompt leaves too little room. */
+    suspend fun think(prompt: String, grammar: String): FilyGeneration? = try {
+        complete(prompt, grammar, MAX_THINKING_TOKENS)
+    } catch (_: ReadException.LimitExceeded) {
+        null
+    }
+
+    /**
+     * Reads the start of the next prompt ahead of time, so the first question waits less. The engine keeps what
+     * it read ([head] ends where a kept head ends); the one token it then writes is thrown away.
+     */
+    suspend fun readAhead(head: String) {
+        complete(head + "<|im_start|>", "", 1)
+    }
+
+    suspend fun complete(prompt: String, grammar: String): FilyGeneration = complete(prompt, grammar, MAX_TOKENS)
+
+    private suspend fun complete(prompt: String, grammar: String, maxTokens: Int): FilyGeneration {
         val config = checkNotNull(configuration) { "Fily model is not loaded" }
         val active = checkNotNull(model) { "Fily model is not loaded" }
         val queuedAt = SystemClock.elapsedRealtime()
-        if (!config.preferGpu) return withContext(lane) { generate(active, prompt, grammar, queuedAt) }
+        if (!config.preferGpu) return withContext(lane) { generate(active, prompt, grammar, maxTokens, queuedAt) }
 
         // Not a child of this call: a hung native call cannot be cancelled, so it is left behind.
-        val call = CoroutineScope(lane).async { generate(active, prompt, grammar, queuedAt) }
+        val call = CoroutineScope(lane).async { generate(active, prompt, grammar, maxTokens, queuedAt) }
         val gpuAnswer = try {
             withTimeoutOrNull(GPU_RESPONSE_TIMEOUT_MS) { call.await() }
         } catch (error: ReadException.LimitExceeded) {
@@ -95,7 +112,7 @@ class FilyInference : AutoCloseable {
         openCpu(config)
         val cpu = checkNotNull(model)
         val fallbackQueuedAt = SystemClock.elapsedRealtime()
-        return withContext(lane) { generate(cpu, prompt, grammar, fallbackQueuedAt) }
+        return withContext(lane) { generate(cpu, prompt, grammar, maxTokens, fallbackQueuedAt) }
     }
 
     /** Stops the request in flight. Idle calls are ignored so they cannot cancel the next request. */
@@ -147,7 +164,7 @@ class FilyInference : AutoCloseable {
         lane = newLane()
     }
 
-    private fun generate(engine: FilyModel, prompt: String, grammar: String, queuedAt: Long): FilyGeneration {
+    private fun generate(engine: FilyModel, prompt: String, grammar: String, maxTokens: Int, queuedAt: Long): FilyGeneration {
         running.set(engine)
         val tracing = Trace.isEnabled()
         if (tracing) {
@@ -155,7 +172,7 @@ class FilyInference : AutoCloseable {
             Trace.beginSection("XfilesFilyGenerate")
         }
         try {
-            val output = engine.complete(prompt, grammar, MAX_TOKENS.toUInt())
+            val output = engine.complete(prompt, grammar, maxTokens.toUInt())
             if (tracing) {
                 Trace.setCounter("XfilesFilyFirstTokenMs", output.firstTokenMs.toLong())
                 Trace.setCounter("XfilesFilyPrefillTokens", output.prefillTokens.toLong())
@@ -192,6 +209,8 @@ class FilyInference : AutoCloseable {
         /** Far above a normal answer (a few seconds) but short enough not to look frozen for long. */
         const val GPU_RESPONSE_TIMEOUT_MS = 30_000L
         const val MAX_TOKENS = 128
+        /** The engine's own limit: about 75 tokens of thought in practice, then an answer. */
+        const val MAX_THINKING_TOKENS = 256
 
         fun newLane(): CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
     }

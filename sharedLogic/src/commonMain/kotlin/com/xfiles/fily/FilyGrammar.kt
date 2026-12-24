@@ -6,6 +6,15 @@ package com.xfiles.fily
  * emit broken JSON; the app still validates every argument before acting.
  */
 internal object FilyGrammar {
+    /**
+     * A short thought, then an answer or a question back; no tools, because the file has been read. "<think>"
+     * is part of the grammar, not of the prompt, so no part of the output is valid JSON by itself.
+     */
+    val thinking: String by lazy {
+        """root ::= "<think>\n" [^<]+ "</think>\n\n{\"kind\":" ( reply | clarify ) "}"""" + "\n" +
+            forTools(emptyList()).substringAfter('\n')
+    }
+
     fun forTools(tools: List<String>): String {
         val kinds = buildList {
             if (tools.isNotEmpty()) add("tool")

@@ -12,9 +12,28 @@ pub fn reusable_len<T: PartialEq>(cached: &[T], next: &[T]) -> usize {
     common_prefix_len(cached, next).min(next.len().saturating_sub(1))
 }
 
+const TURN_END: &str = "<|im_end|>\n";
+
+/// Where the second turn of a ChatML prompt ends, in bytes: after the system text and the app's state,
+/// before anything the conversation adds. `None` when nothing follows it.
+pub fn head_bytes(prompt: &str) -> Option<usize> {
+    let end = prompt.match_indices(TURN_END).nth(1)?.0 + TURN_END.len();
+    (end < prompt.len()).then_some(end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_head_ends_after_the_state_turn() {
+        let head = "<|im_start|>system\nrules<|im_end|>\n<|im_start|>user\nAPP_STATE={}<|im_end|>\n";
+        let prompt = format!("{head}<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\n");
+        assert_eq!(head_bytes(&prompt), Some(head.len()));
+        assert_eq!(head_bytes(head), None);
+        assert_eq!(head_bytes("<|im_start|>system\nrules<|im_end|>\n"), None);
+        assert_eq!(head_bytes(""), None);
+    }
 
     #[test]
     fn common_prefix_stops_at_the_first_difference() {

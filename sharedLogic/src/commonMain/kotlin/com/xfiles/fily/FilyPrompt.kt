@@ -121,8 +121,18 @@ object FilyPrompt {
 
     /** ChatML as the training chat template renders it, ending with the assistant's open turn. */
     fun render(system: String, turns: List<FilyTurn>): String = buildString {
-        append("<|im_start|>system\n").append(system).append("<|im_end|>\n")
-        for (turn in turns) append("<|im_start|>").append(turn.role.wire).append('\n').append(turn.content).append("<|im_end|>\n")
+        appendTurn("system", system)
+        for (turn in turns) appendTurn(turn.role.wire, turn.content)
         append("<|im_start|>assistant\n")
+    }
+
+    /** The start of [render] up to the end of the [state] turn; the engine keeps it between questions. */
+    fun head(system: String, state: FilyTurn): String = buildString {
+        appendTurn("system", system)
+        appendTurn(state.role.wire, state.content)
+    }
+
+    private fun StringBuilder.appendTurn(role: String, content: String) {
+        append("<|im_start|>").append(role).append('\n').append(content).append("<|im_end|>\n")
     }
 }
