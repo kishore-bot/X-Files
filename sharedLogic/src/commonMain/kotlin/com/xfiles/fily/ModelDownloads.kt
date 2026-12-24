@@ -18,8 +18,9 @@ enum class AssistantModel(
     val thinks: Boolean = false,
 ) {
     Fily(
-        "Fily assistant model", "fily-v11",
-        listOf(ModelFile("Fily-EzFiles-700M-Q8_0.gguf", 791_570_176, "f4ef55b8a42ef4df4b1a53e6007a4c707019b18eb23e42d3d9f163ea12c33eff")),
+        "Fily assistant model", "fily-v12",
+        listOf(ModelFile("Fily-Think-700M-Q8_0.gguf", 791_570_176, "ceb4f539dcbf8845574627e9cf56f8cbc035228b54e0734adae533d04174ddeb")),
+        thinks = true,
     ),
     ;
 
@@ -27,7 +28,7 @@ enum class AssistantModel(
 
     companion object {
         /** Release assets: each file is downloaded from this URL plus its name. */
-        const val RELEASE_URL = "https://github.com/kishore-bot/X-Files/releases/download/models-v4/"
+        const val RELEASE_URL = "https://github.com/kishore-bot/X-Files/releases/download/models-think-1/"
     }
 }
 
