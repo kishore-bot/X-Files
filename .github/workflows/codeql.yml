@@ -21,24 +21,13 @@ concurrency:
 jobs:
   java-kotlin:
     name: Analyze (java-kotlin)
-    # The LazyMatrix Maven checkout needs a deploy key. Fork PRs still get the other scans.
+    # Fork PRs get the other scans.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      CMAKE_VERSION: "3.22.1"
     steps:
       - uses: actions/checkout@v7
         with:
-          persist-credentials: false
-
-      - name: Check out pinned LazyMatrix Maven files
-        uses: actions/checkout@v7
-        with:
-          repository: kishore-bot/xfiles-maven
-          ref: d8a5eae29b47000dca495ed9605c2f4405307d05
-          path: .ci-maven
-          ssh-key: ${{ secrets.LAZYMATRIX_MAVEN_SSH_KEY }}
           persist-credentials: false
 
       - uses: actions/setup-java@v6
@@ -58,7 +47,7 @@ jobs:
           sdk_platform="$compile_sdk"
           if [[ "$minor_api" != 0 ]]; then sdk_platform="$compile_sdk.$minor_api"; fi
           yes | "$sdk" --licenses > /dev/null || true
-          "$sdk" --install "platforms;android-$sdk_platform" "ndk;$ndk_version" "cmake;$CMAKE_VERSION" > /dev/null
+          "$sdk" --install "platforms;android-$sdk_platform" "ndk;$ndk_version" > /dev/null
           ndk="$ANDROID_HOME/ndk/$ndk_version"
           {
             echo "ANDROID_NDK_HOME=$ndk"
@@ -66,9 +55,7 @@ jobs:
             echo "ANDROID_NDK=$ndk"
             echo "ANDROID_NDK_LATEST_HOME=$ndk"
             echo "NDK_HOME=$ndk"
-            echo "LIBCLANG_PATH=$ndk/toolchains/llvm/prebuilt/linux-x86_64/lib"
           } >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/cmake/$CMAKE_VERSION/bin" >> "$GITHUB_PATH"
 
       - name: Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
@@ -86,8 +73,6 @@ jobs:
           build-mode: manual
 
       - name: Build Android for analysis
-        env:
-          ORG_GRADLE_PROJECT_lazyMatrixLocalRepo: ${{ github.workspace }}/.ci-maven
         run: >
           ./gradlew --no-configuration-cache --no-build-cache --no-daemon
           -Pkotlin.compiler.execution.strategy=in-process :androidApp:assembleDevDebug

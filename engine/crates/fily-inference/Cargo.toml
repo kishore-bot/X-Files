@@ -5,9 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[features]
-android-opencl = ["llama-cpp-2/opencl"]
-
-[target.'cfg(all(target_os = "android", target_pointer_width = "64"))'.dependencies]
-llama-cpp-2 = { version = "=0.1.161", default-features = false, features = ["android-static-stdcxx"] }
-serde_json = "1"
+[target.'cfg(all(target_os = "android", target_arch = "aarch64"))'.dependencies]
+# ML2 after 0.2.1, with faster Q8_0 and Q4_0 prompts
+ml2-decoder = { git = "https://github.com/kishore-bot/ML2-Engine", rev = "333d7546bdf1fdcb8e901aadbc3210b730729cb0" }

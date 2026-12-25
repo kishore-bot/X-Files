@@ -78,7 +78,8 @@ val Licences: List<Licence> = listOf(
     Licence("quick-xml and pulldown-cmark", "MIT License"),
     Licence("flate2, miniz_oxide and crc32fast", "MIT or Apache License 2.0"),
     Licence("RustCrypto aes, cbc, sha1, sha2, md-5 and rc4; getrandom, zeroize, serde_json and libc", "MIT or Apache License 2.0"),
-    Licence("llama.cpp and ggml, through the llama-cpp-2 crate (on-device Fily engine)", "MIT License; llama-cpp-2 is MIT or Apache License 2.0"),
+    Licence("ML2 Engine (on-device Fily engine)", "Apache License 2.0; parts follow ggml and llama.cpp, MIT License"),
+    Licence("LazyMatrix (spreadsheet grid)", "Apache License 2.0"),
     Licence("Fily model, fine-tuned from Liquid AI LFM2-700M", "LFM Open License 1.0"),
     Licence("Cloud Firestore (configured Android builds)", "Apache License 2.0; Firebase service terms apply"),
 )

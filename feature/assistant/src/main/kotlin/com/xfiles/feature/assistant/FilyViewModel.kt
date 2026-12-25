@@ -218,16 +218,13 @@ class FilyViewModel @Inject internal constructor(
         }
     }
 
-    /**
-     * Loads the model on the CPU unless it is already loaded. The GPU is not used: on phones its load and
-     * first answer took far longer than the CPU, and a slow or wrong GPU answer stalled every request.
-     */
+    /** Loads the model unless it is already loaded. */
     private suspend fun ensureModel(): Unit = loading.withLock {
         if (install.value != ModelInstall.Installed) throw ModelMissing()
         val folder = downloads.folder(AssistantModel.Fily) ?: throw ModelMissing()
         val path = File(folder, AssistantModel.Fily.files.single().name).absolutePath
         if (!inference.isLoaded(path)) {
-            withContext(Dispatchers.IO) { inference.load(path, preferGpu = false, FilyPrompt.STABLE_PREFIX) }
+            withContext(Dispatchers.IO) { inference.load(path, FilyPrompt.STABLE_PREFIX) }
         }
     }
 

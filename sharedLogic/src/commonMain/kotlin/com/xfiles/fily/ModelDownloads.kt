@@ -12,8 +12,8 @@ data class ModelFile(val name: String, val bytes: Long, val sha256: String)
  */
 enum class AssistantModel(val label: String, val folder: String, val files: List<ModelFile>) {
     Fily(
-        "Fily assistant model", "fily-v11",
-        listOf(ModelFile("Fily-EzFiles-700M-Q8_0.gguf", 791_570_176, "f4ef55b8a42ef4df4b1a53e6007a4c707019b18eb23e42d3d9f163ea12c33eff")),
+        "Fily assistant model", "fily-v11-q4",
+        listOf(ModelFile("Fily-EzFiles-700M-Q4_K_M.gguf", 468_631_968, "c60d88de71f4a2886bd3fcad6e4c847031d456330d9fcd4520513bb41730c129")),
     ),
     ;
 

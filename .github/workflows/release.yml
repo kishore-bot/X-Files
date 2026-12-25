@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: write
-  packages: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -22,8 +21,6 @@ concurrency:
 
 env:
   NDK_VERSION: "29.0.14206865"
-  CMAKE_VERSION: "3.22.1"
-  # Not ANDROID_PLATFORM: llama.cpp's build script reads that name as an API level.
   SDK_PLATFORM_PACKAGE: "platforms;android-37.2"
 
 jobs:
@@ -32,15 +29,6 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
-
-      - name: Check out pinned LazyMatrix Maven files
-        uses: actions/checkout@v7
-        with:
-          repository: kishore-bot/xfiles-maven
-          ref: d8a5eae29b47000dca495ed9605c2f4405307d05
-          path: .ci-maven
-          ssh-key: ${{ secrets.LAZYMATRIX_MAVEN_SSH_KEY }}
-          persist-credentials: false
 
       - name: Version from the tag
         id: version
@@ -66,7 +54,7 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$sdk" ] || sdk=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           yes | "$sdk" --licenses > /dev/null || true
-          "$sdk" --install "$SDK_PLATFORM_PACKAGE" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" "build-tools;36.0.0" > /dev/null
+          "$sdk" --install "$SDK_PLATFORM_PACKAGE" "ndk;$NDK_VERSION" "build-tools;36.0.0" > /dev/null
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/ndk"
           # The image presets its default NDK in these variables; point every one at the pinned NDK.
           ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
@@ -113,47 +101,31 @@ jobs:
             echo "::warning::Firestore reporting is disabled. XFILES_GOOGLE_SERVICES_JSON_BASE64 is missing."
           fi
 
-      - name: Build the release APKs and the Play Store bundle
+      - name: Build the release APK and the Play Store bundle
         env:
-          ORG_GRADLE_PROJECT_lazyMatrixLocalRepo: ${{ github.workspace }}/.ci-maven
           XFILES_KEYSTORE_PASSWORD: ${{ secrets.XFILES_KEYSTORE_PASSWORD }}
           XFILES_KEY_ALIAS: ${{ secrets.XFILES_KEY_ALIAS }}
           XFILES_KEY_PASSWORD: ${{ secrets.XFILES_KEY_PASSWORD }}
         run: |
-          # llama.cpp's bindings need libclang (bindgen) and CMake; the NDK and SDK provide both.
-          export LIBCLANG_PATH="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/lib"
-          export PATH="$ANDROID_HOME/cmake/$CMAKE_VERSION/bin:$PATH"
           ./gradlew --no-configuration-cache :sharedLogic:testAndroidHostTest :androidApp:assembleProdRelease \
-            -Pxfiles.version=${{ steps.version.outputs.name }} -Pxfiles.splitAbis
-          # AGP refuses to bundle while ABI splits are on (issuetracker.google.com/402800800), so build the
-          # .aab in its own run without them. Drop the per-split shrunk resources so the bundle sees only its own.
-          # The .aab carries every ABI anyway; Play splits it per device. xfiles.playStore points
-          # "Check for updates" at Google Play: an app on Play may not update itself from GitHub.
-          rm -rf androidApp/build/intermediates/shrunk_resources_proto_format
+            -Pxfiles.version=${{ steps.version.outputs.name }}
+          # The .aab is its own run because xfiles.playStore points "Check for updates" at Google Play:
+          # an app on Play may not update itself from GitHub.
           ./gradlew --no-configuration-cache :androidApp:bundleProdRelease \
             -Pxfiles.version=${{ steps.version.outputs.name }} -Pxfiles.playStore
 
-      - name: Name and checksum the APKs
+      - name: Name and checksum the files
         run: |
           set -o pipefail
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           mkdir -p release-assets
           shopt -s nullglob
           apks=(androidApp/build/outputs/apk/prod/release/*.apk)
-          if [ ${#apks[@]} -eq 0 ]; then echo "No release APKs were built." >&2; exit 1; fi
-          for src in "${apks[@]}"; do
-            # androidApp-prod-<abi>-release.apk, where <abi> is arm64-v8a, x86_64 or universal.
-            base=$(basename "$src"); mid=${base#*-prod-}; mid=${mid%-release.apk}
-            case "$mid" in
-              universal) abis="arm64-v8a x86_64" ;;
-              arm64-v8a|x86_64) abis="$mid" ;;
-              *) echo "Unexpected APK name: $base" >&2; exit 1 ;;
-            esac
-            bash scripts/verify-ffmpeg-apk.sh "$src" "$abis"
-            "$apksigner" verify "$src"
-            cp "$src" "release-assets/Xfiles-${{ steps.version.outputs.name }}-${mid}.apk"
-          done
-          # The Play Store bundle: a single signed .aab carrying every ABI.
+          if [ ${#apks[@]} -ne 1 ]; then echo "Expected exactly one release APK, found ${#apks[@]}." >&2; exit 1; fi
+          bash scripts/verify-ffmpeg-apk.sh "${apks[0]}"
+          "$apksigner" verify "${apks[0]}"
+          cp "${apks[0]}" "release-assets/Xfiles-${{ steps.version.outputs.name }}-arm64-v8a.apk"
+          # The Play Store bundle: a single signed .aab.
           aabs=(androidApp/build/outputs/bundle/prodRelease/*.aab)
           if [ ${#aabs[@]} -ne 1 ]; then echo "Expected exactly one release bundle, found ${#aabs[@]}." >&2; exit 1; fi
           jarsigner -verify "${aabs[0]}" >/dev/null

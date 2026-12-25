@@ -12,9 +12,6 @@ publish.workspace = true
 # lib: lets the Rust integration tests call the exported API directly.
 crate-type = ["cdylib", "staticlib", "lib"]
 
-[features]
-fily-opencl = ["fily-inference/android-opencl"]
-
 [dependencies]
 fily-inference = { path = "../fily-inference" }
 document-core.workspace = true

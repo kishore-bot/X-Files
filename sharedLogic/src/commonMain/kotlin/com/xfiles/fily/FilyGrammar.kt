@@ -1,9 +1,10 @@
 package com.xfiles.fily
 
 /**
- * A llama.cpp grammar (GBNF) for Fily's answers: exactly the three compact shapes it was trained to
- * produce, and only the tools offered in this prompt. The model can then no longer invent a tool or
- * emit broken JSON; the app still validates every argument before acting.
+ * A grammar for Fily's answers, in llama.cpp's GBNF notation: exactly the three compact shapes it was
+ * trained to produce, and only the tools offered in this prompt. The model can then no longer invent a
+ * tool or emit broken JSON; the app still validates every argument before acting. The engine's grammar.rs
+ * reads only the notation used here, so extend it there first.
  */
 internal object FilyGrammar {
     fun forTools(tools: List<String>): String {

@@ -8,8 +8,8 @@ plugins {
 }
 
 val ffmpegDir: File = rootProject.layout.projectDirectory.dir(".cache/ffmpeg-7.1.2").asFile
-val abis = listOf("arm64-v8a", "x86_64")
-val rustTargets = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
+val abis = listOf("arm64-v8a")
+val rustTargets = mapOf("arm64-v8a" to "aarch64-linux-android")
 
 android {
     namespace = "androidx.media3.decoder.ffmpeg"
@@ -48,7 +48,7 @@ val copyFfmpegLibs = tasks.register<Copy>("copyFfmpegLibs") {
 val rustCrateDir: File = layout.projectDirectory.dir("rust").asFile
 val ndkDir: File = androidComponents.sdkComponents.ndkDirectory.get().asFile
 val buildFfmpegJni = tasks.register("buildFfmpegJni") {
-    description = "Builds the Rust FFmpeg JNI bridge for every ABI that has FFmpeg."
+    description = "Builds the Rust FFmpeg JNI bridge when FFmpeg is built."
     group = "build"
 }
 for (abi in abis) {
