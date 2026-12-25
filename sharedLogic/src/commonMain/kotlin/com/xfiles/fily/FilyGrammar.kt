@@ -1,11 +1,21 @@
 package com.xfiles.fily
 
 /**
- * A llama.cpp grammar (GBNF) for Fily's answers: exactly the three compact shapes it was trained to
- * produce, and only the tools offered in this prompt. The model can then no longer invent a tool or
- * emit broken JSON; the app still validates every argument before acting.
+ * A grammar for Fily's answers, in llama.cpp's GBNF notation: exactly the three compact shapes it was
+ * trained to produce, and only the tools offered in this prompt. The model can then no longer invent a
+ * tool or emit broken JSON; the app still validates every argument before acting. The engine's grammar.rs
+ * reads only the notation used here, so extend it there first.
  */
 internal object FilyGrammar {
+    /**
+     * The rest of a thought opened by [FilyThinking.OPENING], then an answer or a question back; no tools,
+     * because the file has been read.
+     */
+    val thinking: String by lazy {
+        """root ::= [^<]+ "</think>\n\n{\"kind\":" ( reply | clarify ) "}"""" + "\n" +
+            forTools(emptyList()).substringAfter('\n')
+    }
+
     fun forTools(tools: List<String>): String {
         val kinds = buildList {
             if (tools.isNotEmpty()) add("tool")

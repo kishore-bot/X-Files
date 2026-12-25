@@ -7,8 +7,7 @@ pub struct FilyCompletion {
     pub tokens: u32,
     pub first_token_ms: u64,
     pub elapsed_ms: u64,
-    pub gpu: bool,
-    /// Prompt tokens decoded for this request; the rest came from the KV cache.
+    /// Prompt tokens decoded for this request; the rest were kept from the previous one.
     pub prefill_tokens: u32,
     pub reused_tokens: u32,
     pub prefill_ms: u64,
@@ -20,8 +19,8 @@ pub struct FilyModel(FilyEngine);
 #[uniffi::export]
 impl FilyModel {
     #[uniffi::constructor]
-    pub fn new(path: String, prefer_gpu: bool, prefix: String) -> Result<Arc<Self>, crate::ReadError> {
-        FilyEngine::load(path, prefer_gpu, prefix)
+    pub fn new(path: String, prefix: String) -> Result<Arc<Self>, crate::ReadError> {
+        FilyEngine::load(path, prefix)
             .map(|engine| Arc::new(Self(engine)))
             .map_err(|detail| crate::ReadError::Internal { detail })
     }
@@ -32,7 +31,6 @@ impl FilyModel {
             tokens: result.tokens,
             first_token_ms: result.first_token_ms,
             elapsed_ms: result.elapsed_ms,
-            gpu: result.gpu,
             prefill_tokens: result.prefill_tokens,
             reused_tokens: result.reused_tokens,
             prefill_ms: result.prefill_ms,

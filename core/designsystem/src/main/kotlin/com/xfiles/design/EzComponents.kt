@@ -361,6 +361,7 @@ fun EzDialog(
         Column(
             Modifier
                 .widthIn(min = 280.dp, max = 560.dp)
+                .settleIn(fromScale = 0.92f)
                 .glassPanel(EzShapes.Dialog)
                 .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
         ) {

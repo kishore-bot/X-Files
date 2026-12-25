@@ -44,6 +44,11 @@ class FilySession(
     private val progress: (String) -> Unit = {},
     /** The user's reminders and notes; null where they aren't offered. */
     private val personal: FilyPersonal? = null,
+    /**
+     * Like [complete], with room for a thought before the answer; null while the model can't think or the user
+     * switched it off. Returns null when the prompt leaves no room, so the direct answer is used instead.
+     */
+    private val think: () -> (suspend (prompt: String, grammar: String) -> String?)? = { null },
 ) {
     /** Completed exchanges, oldest first; each starts with the user's turn. */
     private val history = ArrayList<List<FilyTurn>>()
@@ -94,6 +99,18 @@ class FilySession(
                 },
             )
         }
+
+    /**
+     * The part of the next question's prompt that is known before it is asked: the rules, the tools a question
+     * about the open file gets, and what is on screen. Null with no file open or without content access.
+     */
+    fun promptHead(): String? {
+        val screen = screen
+        if (screen.selectedDocumentId == null || !access.enabled.value || !access.contentAccess.value) return null
+        val system = FilyPrompt.system(ToolSelector.select(TYPICAL_QUESTION, screen, tools.supported))
+        val state = FilyPrompt.appState(enabled = true, contentAllowed = true, today = today(), screen = screen)
+        return FilyPrompt.head(system, FilyTurn(FilyRole.User, state))
+    }
 
     /** Returns the text to show and speak. */
     suspend fun ask(request: String): String {
@@ -167,7 +184,9 @@ class FilySession(
         val open = screen.selectedDocumentId
         // Fixed recipes first: the app finds dates, amounts, contacts and key points itself, which a
         // small model does unreliably, and answers at once. Anything else goes to the model below.
-        val kind = FilyAnswers.kind(request)
+        // They find one value, so "how much more is X than Y" goes to the model when it can think it through.
+        val thinks = open != null && FilyThinking.suits(request) && ToolSelector.readsOpenFile(request, screen) && think() != null
+        val kind = if (thinks) AnswerKind.Other else FilyAnswers.kind(request)
         if (access.contentAccess.value) {
             if (open != null && ToolSelector.readsOpenFile(request, screen)) {
                 answerFromOpenFile(request, open, kind)?.let { return it }
@@ -198,8 +217,15 @@ class FilySession(
             val current = this.screen
             val state = FilyTurn(FilyRole.User, FilyPrompt.appState(access.enabled.value, access.contentAccess.value, today(), current))
             val earlier = history.takeLast(MAX_HISTORY_EXCHANGES).flatten()
-            progress(if (exchange.any { it.role == FilyRole.Tool }) "Writing the answer…" else "Thinking…")
-            val raw =complete(FilyPrompt.render(system, listOf(state) + earlier + exchange), grammar).trim()
+            val prompt = FilyPrompt.render(system, listOf(state) + earlier + exchange)
+            val thought = if (thinks && step == 0 && evidence.isNotEmpty()) {
+                progress("Thinking it through…")
+                think()?.invoke(prompt + FilyThinking.OPENING, FilyGrammar.thinking)?.let(FilyThinking::split)
+            } else {
+                null
+            }
+            if (thought == null) progress(if (exchange.any { it.role == FilyRole.Tool }) "Writing the answer…" else "Thinking…")
+            val raw = thought?.answer ?: complete(prompt, grammar).trim()
             val response = parseModelResponse(raw)
             exchange += FilyTurn(FilyRole.Assistant, raw)
             val toolName = response.toolName
@@ -207,7 +233,7 @@ class FilySession(
                 val spoken = spokenTextFor(response)
                 if (response.kind == "reply" && (requestedEvidence || Grounding.hasPageCitation(spoken))) {
                     exchange.removeAt(exchange.lastIndex)
-                    val checked = Grounding.check(spoken, evidence)
+                    val checked = Grounding.check(spoken, evidence, thought?.thought.orEmpty())
                     // An answer the file doesn't support is replaced by what the file does say, when part of it matches.
                     val said = if (checked == Grounding.NOT_FOUND) fileSays(request, evidence) ?: checked else checked
                     return finish(exchange, AfterTool.Say(said))
@@ -502,6 +528,7 @@ class FilySession(
         /** Listed files told to the model: enough for "the third one", few enough to keep the prompt short. */
         const val MAX_LISTED = 5
         const val SUMMARY_REQUEST = "summarise this"
+        const val TYPICAL_QUESTION = "what does it say"
         const val MAX_NAME_CHARS = 60
         const val OFF_REPLY = "Fily is turned off. Switch on \"Fily and assistants\" in About Xfiles to use me."
         val COMMAND_HINTS = listOf(

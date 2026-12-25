@@ -46,7 +46,7 @@ sympy==1.13.1
 tokenizers==0.23.3
 torch @ file:///C:/Users/kisho/Downloads/LFM2/torch-2.6.0%2Bcu124-cp313-cp313-win_amd64.whl#sha256=519330eef09534acad8110b6f423d2fe58c1d8e9ada999ed077a637a0021f908
 tqdm==4.70.1
-transformers==5.23.0
+transformers==5.25.0
 truststore==0.10.5
 typer==0.29.1
 typing-inspection==0.4.5

@@ -1,5 +1,9 @@
 package com.xfiles.feature.reader
 
+import com.xfiles.design.pressScale
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import com.xfiles.design.EzAlertDialog
 import android.content.Context
 import android.net.Uri
@@ -269,11 +273,13 @@ private fun ArchiveRow(node: ArchiveNode, showPath: Boolean, onOpen: () -> Unit,
     val context = androidx.compose.ui.platform.LocalContext.current
     val entry = node.entry
     val encrypted = entry?.encrypted == true
+    val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier
             .fillMaxWidth()
+            .pressScale(interaction, 0.98f)
             .glassCard()
-            .clickable(onClick = onOpen)
+            .clickable(interaction, LocalIndication.current, onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

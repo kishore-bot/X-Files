@@ -10,10 +10,17 @@ data class ModelFile(val name: String, val bytes: Long, val sha256: String)
  * published as assets of a GitHub release, [RELEASE_URL] + file name, and stored in the app's
  * private data folder.
  */
-enum class AssistantModel(val label: String, val folder: String, val files: List<ModelFile>) {
+enum class AssistantModel(
+    val label: String,
+    val folder: String,
+    val files: List<ModelFile>,
+    /** Trained to write a short thought before an answer ([FilyThinking]). */
+    val thinks: Boolean = false,
+) {
     Fily(
-        "Fily assistant model", "fily-v11",
-        listOf(ModelFile("Fily-EzFiles-700M-Q8_0.gguf", 791_570_176, "f4ef55b8a42ef4df4b1a53e6007a4c707019b18eb23e42d3d9f163ea12c33eff")),
+        "Fily assistant model", "fily-v13",
+        listOf(ModelFile("Fily-700M-v5-Q8_0.gguf", 791_570_176, "96b1d76ac42afdb07b753b7b12d591771866430df399d84be14a1a0ccd796fba")),
+        thinks = true,
     ),
     ;
 
@@ -21,7 +28,7 @@ enum class AssistantModel(val label: String, val folder: String, val files: List
 
     companion object {
         /** Release assets: each file is downloaded from this URL plus its name. */
-        const val RELEASE_URL = "https://github.com/kishore-bot/X-Files/releases/download/models-v4/"
+        const val RELEASE_URL = "https://github.com/kishore-bot/X-Files/releases/download/models-v5/"
     }
 }
 

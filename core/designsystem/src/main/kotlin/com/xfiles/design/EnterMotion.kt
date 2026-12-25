@@ -1,5 +1,6 @@
 package com.xfiles.design
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,6 +10,33 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+
+/**
+ * Settles content in when it first appears, and again whenever [key] changes: it fades in while rising by [lift]
+ * and growing from [fromScale]. With [onFirst] off, the first appearance is still, for screens that slide in anyway.
+ */
+@Composable
+fun Modifier.settleIn(key: Any? = Unit, lift: Dp = 0.dp, fromScale: Float = 1f, onFirst: Boolean = true): Modifier {
+    val reduced = LocalReducedMotion.current
+    val seen = remember { booleanArrayOf(false) }
+    val progress = remember(key) {
+        val still = reduced || (!onFirst && !seen[0])
+        seen[0] = true
+        Animatable(if (still) 1f else 0f, visibilityThreshold = 0.001f)
+    }
+    LaunchedEffect(progress, reduced) {
+        if (reduced) progress.snapTo(1f) else if (progress.value < 1f) progress.animateTo(1f, EzMotion.smooth())
+    }
+    val rise = with(LocalDensity.current) { lift.toPx() }
+    return graphicsLayer {
+        val shown = progress.value
+        val scale = fromScale + (1f - fromScale) * shown
+        alpha = shown
+        translationY = (1f - shown) * rise
+        scaleX = scale
+        scaleY = scale
+    }
+}
 
 /**
  * Fades and lifts an item in when it first appears, staggered by [index] (24 ms apart, capped so long lists

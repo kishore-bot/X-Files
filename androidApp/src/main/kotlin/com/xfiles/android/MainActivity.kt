@@ -1,5 +1,6 @@
 package com.xfiles.android
 
+import androidx.compose.ui.Alignment
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
@@ -45,10 +46,8 @@ import com.xfiles.core.documents.PrintRequest
 import com.xfiles.core.documents.launchSystemPrint
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.xfiles.design.EzTheme
 import com.xfiles.design.EzMotion
 import com.xfiles.design.LocalEzPalette
@@ -284,14 +283,23 @@ class MainActivity : ComponentActivity() {
                     // Vote for the display's top refresh rate while Xfiles is on screen (120/144 Hz panels).
                     Box(Modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High).then(chrome)) {
                         val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
-                        val travel = with(LocalDensity.current) { 32.dp.roundToPx() }
                         val skipMotion = reducedMotion || inPip
                         NavDisplay(
                             backStack = stack,
                             onBack = navigator::back,
-                            transitionSpec = { EzMotion.horizontal(forward, travel, skipMotion || mediaOnTop) },
-                            popTransitionSpec = { EzMotion.horizontal(-forward, travel, skipMotion) },
-                            predictivePopTransitionSpec = { EzMotion.horizontal(-forward, travel, skipMotion) },
+                            transitionSpec = { EzMotion.screenPush(forward, skipMotion || mediaOnTop) },
+                            popTransitionSpec = {
+                                // Closing a document or a draft releases it at once, so there is nothing left to slide off.
+                                val released = initialState.entries.any {
+                                    it.contentKey == Route.Reader.toString() || it.contentKey == Route.Editor.toString()
+                                }
+                                if (released) EzMotion.screenReturn(forward, skipMotion) else EzMotion.screenPop(forward, skipMotion)
+                            },
+                            predictivePopTransitionSpec = {
+                                if (mediaOnTop) EzMotion.screenReturn(forward, skipMotion) else EzMotion.screenSwipeBack(forward, skipMotion)
+                            },
+                            // Keeps the clipped screen against its own edge; this alignment is not mirrored for us.
+                            contentAlignment = if (forward > 0) Alignment.TopStart else Alignment.TopEnd,
                             entryProvider = entryProvider {
                                 entry<Route.Library> {
                                     LibraryRoute(
@@ -661,6 +669,7 @@ class MainActivity : ComponentActivity() {
         val install by voice.install.collectAsStateWithLifecycle()
         val support by voice.speechLanguages.collectAsStateWithLifecycle()
         val picked by voice.speechLanguage.collectAsStateWithLifecycle()
+        val thinking by voice.thinking.collectAsStateWithLifecycle()
         return com.xfiles.feature.library.FilyAbout(
             enabled = enabled,
             contentAccess = contents,
@@ -682,6 +691,8 @@ class MainActivity : ComponentActivity() {
                 },
                 onRefresh = voice::refreshSpeechLanguages,
             ),
+            thinking = thinking.takeIf { voice.canThink },
+            onThinking = voice::setThinking,
         )
     }
 

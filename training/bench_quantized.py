@@ -1,10 +1,14 @@
 """Comparable local CPU benchmarks; these are not Android measurements."""
 import argparse
 import json
+import os
 import subprocess
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
+
+
+LABEL = os.environ.get("FILY_LABEL", "350M")  # file-name tag for the model size, for example 0.6B or 1.7B
 
 
 def main():
@@ -15,10 +19,10 @@ def main():
     exe=ROOT/"tools/llama-b12377/bin/llama-bench.exe"
     reports=[]
     kinds=["F16","Q8_0","Q4_K_M","Q4_0"]
-    if (dest/"Fily-EzFiles-350M-Q4_K_M-I.gguf").exists():
+    if (dest/f"Fily-EzFiles-{LABEL}-Q4_K_M-I.gguf").exists():
         kinds.append("Q4_K_M-I")
     for kind in kinds:
-        model=dest/f"Fily-EzFiles-350M-{kind}.gguf"
+        model=dest/f"Fily-EzFiles-{LABEL}-{kind}.gguf"
         command=[str(exe),"-m",str(model),"-p","256","-n","64","-r","3","-t","4","-ngl","0","-o","json"]
         result=subprocess.run(command,capture_output=True,text=True,errors="replace",creationflags=0x08000000)
         (dest/f"bench-{kind}.stderr.log").write_text(result.stderr,encoding="utf-8")

@@ -69,6 +69,11 @@ class FilyViewModel @Inject internal constructor(
     val speechLanguage: StateFlow<String?> = mutableSpeechLanguage.asStateFlow()
     private val mutableSpeechLanguages = MutableStateFlow(SpeechLanguageSupport())
     val speechLanguages: StateFlow<SpeechLanguageSupport> = mutableSpeechLanguages.asStateFlow()
+    private val mutableThinking = MutableStateFlow(preferences.get(FilyPrefKeys.THINKING) != "off")
+    /** Whether Fily thinks before answering harder document questions; only offered when [canThink]. */
+    val thinking: StateFlow<Boolean> = mutableThinking.asStateFlow()
+    val canThink: Boolean get() = AssistantModel.Fily.thinks
+
     /** Kept alive while the system downloads a language pack the user asked for. */
     private var languageDownloader: SpeechRecognizer? = null
 
@@ -95,7 +100,21 @@ class FilyViewModel @Inject internal constructor(
             fileNames = fileNames,
             progress = { step -> mutableUi.value.takeIf { it.working }?.let { mutableUi.value = it.copy(progress = step) } },
             personal = FilyPersonal(memory, reminders),
+            think = { if (canThink && mutableThinking.value) ::thinkThrough else null },
         )
+    }
+
+    private suspend fun thinkThrough(prompt: String, grammar: String): String? {
+        ensureModel()
+        val result = inference.think(prompt, grammar) ?: return null
+        mutableGeneration.value = result
+        return result.text
+    }
+
+    /** Takes effect at the next question. */
+    fun setThinking(on: Boolean) {
+        preferences.put(FilyPrefKeys.THINKING, if (on) "on" else "off")
+        mutableThinking.value = on
     }
 
     fun setEnabled(enabled: Boolean) {
@@ -202,12 +221,14 @@ class FilyViewModel @Inject internal constructor(
     /**
      * Loads the model in the background when the Fily panel opens, so the first question doesn't wait for it.
      * Screen commands never wait for this; a failure here is retried by the question that needs the model.
+     * With a file open, it also reads the start of the prompt while the user is still speaking.
      */
-    fun warmUp() {
+    fun warmUp(session: FilySession? = null) {
         if (!access.enabled.value || install.value != ModelInstall.Installed) return
         viewModelScope.launch {
             try {
                 ensureModel()
+                if (request?.isActive != true) session?.promptHead()?.let { inference.readAhead(it) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -218,16 +239,13 @@ class FilyViewModel @Inject internal constructor(
         }
     }
 
-    /**
-     * Loads the model on the CPU unless it is already loaded. The GPU is not used: on phones its load and
-     * first answer took far longer than the CPU, and a slow or wrong GPU answer stalled every request.
-     */
+    /** Loads the model unless it is already loaded. */
     private suspend fun ensureModel(): Unit = loading.withLock {
         if (install.value != ModelInstall.Installed) throw ModelMissing()
         val folder = downloads.folder(AssistantModel.Fily) ?: throw ModelMissing()
         val path = File(folder, AssistantModel.Fily.files.single().name).absolutePath
         if (!inference.isLoaded(path)) {
-            withContext(Dispatchers.IO) { inference.load(path, preferGpu = false, FilyPrompt.STABLE_PREFIX) }
+            withContext(Dispatchers.IO) { inference.load(path, FilyPrompt.STABLE_PREFIX) }
         }
     }
 

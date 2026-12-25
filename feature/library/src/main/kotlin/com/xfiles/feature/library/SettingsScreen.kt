@@ -249,6 +249,14 @@ private fun FilyAccessSettings(fily: FilyAbout) {
                 fily.contentAccess,
                 fily.onContentAccess,
             )
+            fily.thinking?.let { thinking ->
+                SettingsSwitch(
+                    "Think before answering",
+                    "Better answers to comparisons, sums and why questions about a file. Takes a few seconds longer.",
+                    thinking,
+                    fily.onThinking,
+                )
+            }
             fily.languages?.let { languages ->
                 LaunchedEffect(languages.support.all.isEmpty()) {
                     if (languages.support.all.isEmpty()) languages.onRefresh()

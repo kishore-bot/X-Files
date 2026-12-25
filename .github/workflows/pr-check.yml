@@ -1,6 +1,6 @@
 name: PR check
 
-# Rust checks run on every PR. Trusted refs also build the Android app with the private Maven artifact.
+# Rust checks run on every PR. Trusted refs also build the Android app.
 # In the dev-deploy ruleset, require the status check "build-and-test".
 on:
   pull_request:
@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 concurrency:
   group: pr-check-${{ github.event.pull_request.number || github.ref }}
@@ -17,8 +16,6 @@ concurrency:
 
 env:
   NDK_VERSION: "29.0.14206865"
-  CMAKE_VERSION: "3.22.1"
-  # Not ANDROID_PLATFORM: llama.cpp's build script reads that name as an API level.
   SDK_PLATFORM_PACKAGE: "platforms;android-37.2"
 
 jobs:
@@ -44,15 +41,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check out pinned LazyMatrix Maven files
-        uses: actions/checkout@v7
-        with:
-          repository: kishore-bot/xfiles-maven
-          ref: d8a5eae29b47000dca495ed9605c2f4405307d05
-          path: .ci-maven
-          ssh-key: ${{ secrets.LAZYMATRIX_MAVEN_SSH_KEY }}
-          persist-credentials: false
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -63,7 +51,7 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$sdk" ] || sdk=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           yes | "$sdk" --licenses > /dev/null || true
-          "$sdk" --install "$SDK_PLATFORM_PACKAGE" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" "build-tools;36.0.0" > /dev/null
+          "$sdk" --install "$SDK_PLATFORM_PACKAGE" "ndk;$NDK_VERSION" "build-tools;36.0.0" > /dev/null
           ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
           {
             echo "ANDROID_NDK_HOME=$ndk"
@@ -71,9 +59,7 @@ jobs:
             echo "ANDROID_NDK=$ndk"
             echo "ANDROID_NDK_LATEST_HOME=$ndk"
             echo "NDK_HOME=$ndk"
-            echo "LIBCLANG_PATH=$ndk/toolchains/llvm/prebuilt/linux-x86_64/lib"
           } >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/cmake/$CMAKE_VERSION/bin" >> "$GITHUB_PATH"
 
       # rust-toolchain.toml pins the toolchain and the Android targets; rustup installs them here.
       - name: Rust toolchain
@@ -89,8 +75,6 @@ jobs:
         run: bash scripts/build-ffmpeg.sh
 
       - name: Kotlin tests and app build
-        env:
-          ORG_GRADLE_PROJECT_lazyMatrixLocalRepo: ${{ github.workspace }}/.ci-maven
         run: ./gradlew --no-configuration-cache :sharedLogic:testAndroidHostTest :androidApp:assembleDevDebug
 
       - name: Verify FFmpeg libraries in Dev Debug APK

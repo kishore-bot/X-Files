@@ -22,7 +22,7 @@ quick-xml = "0.42"
 # Pure-Rust backend (miniz_oxide): no C code in the decompression path.
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 crc32fast = "1.5"
-# No default features: the HTML renderer is not needed.
+# No default features: the command line tool is not needed.
 pulldown-cmark = { version = "0.13", default-features = false }
 # RustCrypto primitives for password-protected OOXML. Pure Rust; never hand-rolled.
 aes = { version = "0.9", features = ["zeroize"] }
@@ -39,18 +39,13 @@ jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }
 getrandom = "0.4"
 zeroize = "1"
 
+# Built for speed: every crate at 3, so link-time optimization can inline between them. Keep the default
+# target CPU: the engine picks Arm instructions at run time, and a tuned build would crash older phones.
 [profile.release]
-opt-level = "s"
-lto = true
+opt-level = 3
+lto = "fat"
 codegen-units = 1
 strip = true
 # Must stay "unwind": the FFI facade converts panics into typed errors with
 # catch_unwind. With "abort" a parser bug would terminate the host app.
 panic = "unwind"
-
-# The parsers are the hot path: built for speed, the rest for size. Measured
-# with `cargo run --release --example profile` on 2026-11-09: a 60k-row XLSX
-# read 20% faster and a 40k-paragraph DOCX 17% faster than at "s", for about
-# 0.2 MB more native code per ABI.
-[profile.release.package.document-parsers]
-opt-level = 3

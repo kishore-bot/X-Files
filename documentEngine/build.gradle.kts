@@ -1,3 +1,4 @@
+import dev.oxikt.gradle.plugin.tasks.CargoBuildTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -32,12 +33,15 @@ kotlin {
 cargo {
     packageDirectory = layout.settingsDirectory.dir("engine/crates/document-ffi")
     ndkVersion = libs.versions.ndk.get()
-    androidDebugAbis.addAll("arm64-v8a", "x86_64")
-    // Fily on the Adreno GPU through llama.cpp's OpenCL backend: -Pfily.opencl=true. Off by default because a
-    // static OpenCL build links libdocument_ffi.so to libOpenCL.so, and Pixels and emulators don't expose it to
-    // apps, so the whole engine would fail to load. Shipping it needs ggml's dynamically loaded backend
-    // (GGML_BACKEND_DL) and OpenCL headers plus the ICD loader in the NDK sysroot (see AI.md).
-    if (providers.gradleProperty("fily.opencl").orNull == "true") features.add("fily-opencl")
+    androidDebugAbis.add("arm64-v8a")
+}
+
+// Without this the plugin compiles the engine in Cargo's debug mode, even for a release APK. Its own switch,
+// -PreleaseBuild=true, would also build ABIs the app does not ship. Host libraries stay in debug mode.
+afterEvaluate {
+    tasks.withType<CargoBuildTask>().configureEach {
+        if (name.startsWith("cargoBuildAarch64Android")) release.set(true)
+    }
 }
 
 uniffi {

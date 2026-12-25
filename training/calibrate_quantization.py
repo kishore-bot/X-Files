@@ -8,6 +8,9 @@ from transformers import AutoTokenizer
 from export_quantized import ROOT,run
 
 
+LABEL = os.environ.get("FILY_LABEL", "350M")  # file-name tag for the model size, for example 0.6B or 1.7B
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--export",default="exports/fily-domain-v4")
@@ -24,10 +27,10 @@ def main():
     calibration.write_text(text,encoding="utf-8")
     tools=ROOT/"tools/llama-b12377/bin"
     matrix=dest/"importance.gguf"
-    run([str(tools/"llama-imatrix.exe"),"-m",str(dest/"Fily-EzFiles-350M-F16.gguf"),"-f",str(calibration),
+    run([str(tools/"llama-imatrix.exe"),"-m",str(dest/f"Fily-EzFiles-{LABEL}-F16.gguf"),"-f",str(calibration),
          "-o",str(matrix),"-c","512","--chunks","16","-t","4","-ngl","0","--no-ppl"],dest/"calibration.log")
-    output=dest/"Fily-EzFiles-350M-Q4_K_M-I.gguf"
-    run([str(tools/"llama-quantize.exe"),"--imatrix",str(matrix),str(dest/"Fily-EzFiles-350M-F16.gguf"),
+    output=dest/f"Fily-EzFiles-{LABEL}-Q4_K_M-I.gguf"
+    run([str(tools/"llama-quantize.exe"),"--imatrix",str(matrix),str(dest/f"Fily-EzFiles-{LABEL}-F16.gguf"),
          str(output),"Q4_K_M","4"],dest/"quantize-Q4_K_M-I.log")
     report={"calibration_source":args.train_file,"rows":len(selected),"chunks":16,"context":512,
             "calibration_sha256":hashlib.sha256(calibration.read_bytes()).hexdigest(),

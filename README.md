@@ -6,13 +6,13 @@
 
 An offline-first file library, reader, editor, and media player for Android, iPhone, and iPad.
 
-[Download](#get-it) · [Features](#features) · [iPhone and iPad](#ios) · [Fily and AI](AI.md) · [Architecture](#architecture) · [Build](#build)
+[Download](#get-it) · [Features](#features) · [iPhone and iPad](#ios) · [Fily and AI](docs/AI.md) · [Architecture](#architecture) · [Build](#build)
 
 </div>
 
 ## Get it
 
-Android 11 and later. The signed APK supports `arm64-v8a` and `x86_64`. The current source version is set in [gradle.properties](gradle.properties).
+Android 11 and later. The signed APK supports `arm64-v8a`. The current source version is set in [gradle.properties](gradle.properties).
 
 [Download the latest APK](https://github.com/kishore-bot/X-Files/releases/latest) · [All Android releases](https://github.com/kishore-bot/X-Files/releases)
 
@@ -65,7 +65,7 @@ Settings offers an app lock using Face ID, Touch ID or the device passcode. The 
 
 The native SwiftUI app targets iOS and iPadOS 17 or later. Import files from Files or open them in Xfiles to keep an owned local copy. The library provides search, bookmarks, recents, document tools, scanning, and duplicate detection. Readers include PDFKit, paged and continuous EPUB, structured Office and spreadsheet views, local media, image preview and archives. Quick Look covers eligible additional formats. Edited or extracted files can publish as separate copies.
 
-AVKit handles native playback. Choose **Use compatibility playback** for a supported local container or audio track that AVKit cannot handle. MPVKit provides compatibility playback and its own seek, language, and subtitle controls. Apple Foundation Models and voice capabilities have separate OS, device, and permission requirements. See the [AI guide](AI.md) for fallback behavior.
+AVKit handles native playback. Choose **Use compatibility playback** for a supported local container or audio track that AVKit cannot handle. MPVKit provides compatibility playback and its own seek, language, and subtitle controls. Apple Foundation Models and voice capabilities have separate OS, device, and permission requirements. See the [AI guide](docs/AI.md) for fallback behavior.
 
 The iOS implementation is available in source. Distribution, signing, and physical-device acceptance are separate release checks.
 
@@ -73,7 +73,7 @@ The iOS implementation is available in source. Distribution, signing, and physic
 
 ## Fily
 
-Fily searches authorized files, answers with source excerpts, and controls supported readers. Android uses a downloadable on-device model. iOS can use Apple Foundation Models when available. The [AI guide](AI.md) covers local retrieval, permissions, training, evaluation, and the desktop MCP server.
+Fily searches authorized files, answers with source excerpts, and controls supported readers. Android uses a downloadable on-device model. iOS can use Apple Foundation Models when available. The [AI guide](docs/AI.md) covers local retrieval, permissions, training, evaluation, and the desktop MCP server.
 
 On Android, Fily can also remind you before a document expires. Open a file and say "remind me before this expires", or say "find expiry dates" to look through your indexed files. Fily shows the date and the sentence it came from, and sets the reminder only after you say yes. Say "remember my passport is in the blue folder" and Fily keeps the note for later. Reminders and notes stay on the phone, and Settings lists them with a delete button. Dates are found by rules that read English labels, not by the model.
 
@@ -138,7 +138,7 @@ The rules validate creates and deny client reads, updates and deletes. Inspect s
 
 ### Android
 
-Use Linux or WSL, JDK 17, Android SDK 37, the configured NDK and CMake, and the pinned Rust toolchain. See the [version catalog](gradle/libs.versions.toml), [Rust toolchain](rust-toolchain.toml) and [release workflow](.github/workflows/release.yml) for exact pins.
+Use Linux or WSL, JDK 17, Android SDK 37, the configured NDK, and the pinned Rust toolchain. See the [version catalog](gradle/libs.versions.toml), [Rust toolchain](rust-toolchain.toml) and [release workflow](.github/workflows/release.yml) for exact pins.
 
 ```sh
 ANDROID_HOME=~/Android/Sdk bash scripts/build-ffmpeg.sh
@@ -146,7 +146,7 @@ ANDROID_HOME=~/Android/Sdk bash scripts/build-ffmpeg.sh
 ./gradlew :androidApp:assembleProdRelease
 ```
 
-The spreadsheet reader uses `dev.lazymatrix:lazymatrix:0.1.2`. Provide the Maven publication at `../../CustomCompose/LazyMatrix/lazymatrix/build/maven` relative to Xfiles, or set `-PlazyMatrixLocalRepo=/path/to/lazymatrix/build/maven`. For hosted Maven, use `-PlazyMatrixMavenUrl` and the `LAZYMATRIX_MAVEN_USER` and `LAZYMATRIX_MAVEN_TOKEN` environment variables. GitHub Actions obtains the pinned AAR, POM, and module metadata from the private artifact repository with the read-only `LAZYMATRIX_MAVEN_SSH_KEY`.
+The spreadsheet reader uses [LazyMatrix](https://github.com/kishore-bot/LazyMatrix) 0.1.3 from Maven Central. Fily runs on [ML2 Engine](https://github.com/kishore-bot/ML2-Engine) 0.3.0, which Cargo fetches at a pinned commit.
 
 ### iOS
 
@@ -166,14 +166,14 @@ Select the shared **Xfiles** scheme. The build compiles the Rust engine for the 
 cargo test --manifest-path engine/Cargo.toml --workspace
 ```
 
-When preparing an Android release, bump `xfiles.version` and push a matching `v<version>` tag or dispatch the release workflow with the version. The workflow uses `XFILES_KEYSTORE_BASE64`, `XFILES_KEYSTORE_PASSWORD`, `XFILES_KEY_ALIAS` and `XFILES_KEY_PASSWORD` to sign and publish. CI checks the FFmpeg libraries and alignment for both ABIs in the Dev Debug and signed APKs. The workflow files describe the CI variants and trusted artifact access. [PR check](.github/workflows/pr-check.yml) · [CodeQL](.github/workflows/codeql.yml) · [Release](.github/workflows/release.yml)
+When preparing an Android release, bump `xfiles.version` and push a matching `v<version>` tag or dispatch the release workflow with the version. The workflow uses `XFILES_KEYSTORE_BASE64`, `XFILES_KEYSTORE_PASSWORD`, `XFILES_KEY_ALIAS` and `XFILES_KEY_PASSWORD` to sign and publish. CI checks the FFmpeg libraries and alignment in the Dev Debug and signed APKs. The workflow files describe the CI variants and trusted artifact access. [PR check](.github/workflows/pr-check.yml) · [CodeQL](.github/workflows/codeql.yml) · [Release](.github/workflows/release.yml)
 
 ## Performance and acceptance
 
 - Keep provider reads and native work off the UI thread. Scope concurrent work and caches to the owning operation or document revision. Bound decoder work, intermediate buffers, native bitmap memory, and background queues. Publish only current results and release handles when the owning job exits.
 - Use [Baseline Profiles](baselineprofile) and device traces for cold and warm startup, PDF first render and scroll, folder scans, query latency during indexing, frozen sheet scrolling, and video seek-to-frame. Measure p95 latency, frame timing and peak memory on identical files and devices. Measure I/O, queue delay and native work before changing storage or concurrency.
 - Validate archives with both apps and desktop tools, including Unicode names, wrong passwords, cancellation, path safety, and low storage. Verify subtitle timing after seek, pause, speed and track changes on Media3, AVKit and MPVKit.
-- For media, cover Snapdragon, Dimensity, Exynos, Tensor, entry-level Android hardware, and the x86_64 emulator. Include older and newer iPhones and an M-series iPad. Check every language track in a multilingual fixture, HDR and SDR displays, wired and wireless routes, spatial availability and USB DAC transitions. A rate or mixer match in the UI is capability evidence. End-to-end bit-perfect output requires measurement.
+- For media, cover Snapdragon, Dimensity, Exynos, Tensor, and entry-level Android hardware. Include older and newer iPhones and an M-series iPad. Check every language track in a multilingual fixture, HDR and SDR displays, wired and wireless routes, spatial availability and USB DAC transitions. A rate or mixer match in the UI is capability evidence. End-to-end bit-perfect output requires measurement.
 - Include light and dark themes, landscape, small screens, large fonts, TalkBack, VoiceOver, and reduced motion in UI acceptance. Check PDF controls during a fling, resume after restart, cancellation of an export, and deletion or revocation of a linked folder.
 
 ## Contributing
