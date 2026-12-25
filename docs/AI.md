@@ -11,7 +11,7 @@ Fily finds authorized files, answers questions with citations when text is avail
 | Android | The app uses an LFM2-700M fine-tune through [ML2 Engine](https://github.com/kishore-bot/ML2-Engine), hosted in a Rust worker. Install the approved GGUF from Fily settings by download or local import. The one-time download is optional. Voice input requires an on-device recognizer on Android 12 or later, and spoken replies require an installed offline TTS voice. |
 | iOS and iPadOS | Local generation uses Apple Foundation Models on eligible devices with iOS 26 or later and the model available. When generation is unavailable, matching excerpts and deterministic actions remain available. Dictation requires on-device speech recognition and microphone permission. |
 
-Android checks the installed model against the approved file metadata. The model asset is `Fily-Think-700M-Q8_0.gguf`. The [model manifest](sharedLogic/src/commonMain/kotlin/com/xfiles/fily/ModelDownloads.kt) defines its size and SHA-256. [Model release](https://github.com/kishore-bot/X-Files/releases/tag/models-think-1)
+Android checks the installed model against the approved file metadata. The model asset is `Fily-700M-v5-Q8_0.gguf`. The [model manifest](sharedLogic/src/commonMain/kotlin/com/xfiles/fily/ModelDownloads.kt) defines its size and SHA-256. [Model release](https://github.com/kishore-bot/X-Files/releases/tag/models-v5)
 
 ## Retrieval and app state
 
