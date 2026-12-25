@@ -1,3 +1,4 @@
+import dev.oxikt.gradle.plugin.tasks.CargoBuildTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -33,6 +34,14 @@ cargo {
     packageDirectory = layout.settingsDirectory.dir("engine/crates/document-ffi")
     ndkVersion = libs.versions.ndk.get()
     androidDebugAbis.add("arm64-v8a")
+}
+
+// Without this the plugin compiles the engine in Cargo's debug mode, even for a release APK. Its own switch,
+// -PreleaseBuild=true, would also build ABIs the app does not ship. Host libraries stay in debug mode.
+afterEvaluate {
+    tasks.withType<CargoBuildTask>().configureEach {
+        if (name.startsWith("cargoBuildAarch64Android")) release.set(true)
+    }
 }
 
 uniffi {
