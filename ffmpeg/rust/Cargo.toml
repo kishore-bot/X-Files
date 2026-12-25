@@ -21,5 +21,8 @@ bindgen = "0.72"
 [workspace]
 
 [profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
 # The JNI entry points catch panics and turn them into error codes. "abort" would take the app down instead.
 panic = "unwind"
