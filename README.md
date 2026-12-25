@@ -146,7 +146,7 @@ ANDROID_HOME=~/Android/Sdk bash scripts/build-ffmpeg.sh
 ./gradlew :androidApp:assembleProdRelease
 ```
 
-The spreadsheet reader uses [LazyMatrix](https://github.com/kishore-bot/LazyMatrix) 0.1.3 from Maven Central. Fily runs on [ML2 Engine](https://github.com/kishore-bot/ML2-Engine) 0.3.0, which Cargo fetches at a pinned commit.
+The spreadsheet reader uses [LazyMatrix](https://github.com/kishore-bot/LazyMatrix) 0.1.4 from Maven Central. Fily runs on [ML2 Engine](https://github.com/kishore-bot/ML2-Engine) 0.4.0, which Cargo fetches at a pinned commit.
 
 ### iOS
 
