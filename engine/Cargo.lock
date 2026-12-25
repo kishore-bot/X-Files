@@ -790,13 +790,13 @@ dependencies = [
 
 [[package]]
 name = "ml2-compute"
-version = "0.3.0"
-source = "git+https://github.com/kishore-bot/ML2-Engine?rev=adc5da45425fba99191932dae93a76226aafe21c#adc5da45425fba99191932dae93a76226aafe21c"
+version = "0.4.0"
+source = "git+https://github.com/kishore-bot/ML2-Engine?rev=6fe92c38a7d586ba4c1fc72891dc3f35722553c7#6fe92c38a7d586ba4c1fc72891dc3f35722553c7"
 
 [[package]]
 name = "ml2-decoder"
-version = "0.3.0"
-source = "git+https://github.com/kishore-bot/ML2-Engine?rev=adc5da45425fba99191932dae93a76226aafe21c#adc5da45425fba99191932dae93a76226aafe21c"
+version = "0.4.0"
+source = "git+https://github.com/kishore-bot/ML2-Engine?rev=6fe92c38a7d586ba4c1fc72891dc3f35722553c7#6fe92c38a7d586ba4c1fc72891dc3f35722553c7"
 dependencies = [
  "ml2-compute",
  "ml2-hardware",
@@ -808,21 +808,21 @@ dependencies = [
 
 [[package]]
 name = "ml2-hardware"
-version = "0.3.0"
-source = "git+https://github.com/kishore-bot/ML2-Engine?rev=adc5da45425fba99191932dae93a76226aafe21c#adc5da45425fba99191932dae93a76226aafe21c"
+version = "0.4.0"
+source = "git+https://github.com/kishore-bot/ML2-Engine?rev=6fe92c38a7d586ba4c1fc72891dc3f35722553c7#6fe92c38a7d586ba4c1fc72891dc3f35722553c7"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "ml2-policy"
-version = "0.3.0"
-source = "git+https://github.com/kishore-bot/ML2-Engine?rev=adc5da45425fba99191932dae93a76226aafe21c#adc5da45425fba99191932dae93a76226aafe21c"
+version = "0.4.0"
+source = "git+https://github.com/kishore-bot/ML2-Engine?rev=6fe92c38a7d586ba4c1fc72891dc3f35722553c7#6fe92c38a7d586ba4c1fc72891dc3f35722553c7"
 
 [[package]]
 name = "ml2-tensor"
-version = "0.3.0"
-source = "git+https://github.com/kishore-bot/ML2-Engine?rev=adc5da45425fba99191932dae93a76226aafe21c#adc5da45425fba99191932dae93a76226aafe21c"
+version = "0.4.0"
+source = "git+https://github.com/kishore-bot/ML2-Engine?rev=6fe92c38a7d586ba4c1fc72891dc3f35722553c7#6fe92c38a7d586ba4c1fc72891dc3f35722553c7"
 dependencies = [
  "ml2-hardware",
 ]
