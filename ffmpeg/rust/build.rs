@@ -27,7 +27,6 @@ fn main() {
     let arch = env::var("CARGO_CFG_TARGET_ARCH").expect("cargo sets CARGO_CFG_TARGET_ARCH");
     let abi = match arch.as_str() {
         "aarch64" => "arm64-v8a",
-        "x86_64" => "x86_64",
         other => panic!("unsupported Android architecture {other}"),
     };
     let ffmpeg = ffmpeg_root().join(abi);

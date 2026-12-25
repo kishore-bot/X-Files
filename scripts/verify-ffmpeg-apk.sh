@@ -2,9 +2,8 @@
 set -euo pipefail
 
 apk=${1:?Usage: verify-ffmpeg-apk.sh APK [ABIS]}
-# The ABIs this APK is expected to carry. A universal or unsplit APK has both (the default); a per-ABI
-# split APK has only its own, so the release workflow passes that single ABI.
-abis=${2:-arm64-v8a x86_64}
+# The ABIs this APK is expected to carry.
+abis=${2:-arm64-v8a}
 entries=$(unzip -Z1 "$apk")
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
@@ -24,7 +23,6 @@ fi
 for abi in $abis; do
   case "$abi" in
     arm64-v8a) machine=AArch64 ;;
-    x86_64) machine='Advanced Micro Devices X86-64' ;;
   esac
   for library in libavcodec.so libavutil.so libswresample.so libffmpegJNI.so; do
     entry="lib/$abi/$library"

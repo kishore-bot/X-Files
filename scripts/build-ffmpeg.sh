@@ -10,7 +10,7 @@ set -euo pipefail
 
 VERSION=7.1.2
 SHA256=089bc60fb59d6aecc5d994ff530fd0dcb3ee39aa55867849a2bbc4e555f9c304
-ABIS=(arm64-v8a x86_64)
+ABIS=(arm64-v8a)
 API=30
 DECODERS=(aac mp3 mp2 ac3 eac3 truehd mlp dca vorbis opus amrnb amrwb flac alac pcm_mulaw pcm_alaw)
 
@@ -59,7 +59,6 @@ for ABI in "${ABIS[@]}"; do
   if [[ -f "$OUT/$ABI/lib/libavcodec.so" ]]; then echo "$ABI: already built"; continue; fi
   case "$ABI" in
     arm64-v8a) ARCH=aarch64; TRIPLE=aarch64-linux-android; EXTRA=(--enable-neon) ;;
-    x86_64) ARCH=x86_64; TRIPLE=x86_64-linux-android; EXTRA=(--disable-x86asm) ;;
   esac
   BUILD="$OUT/build-$ABI"
   rm -rf "$BUILD" && mkdir -p "$BUILD" && cd "$BUILD"
