@@ -7,66 +7,45 @@ import android.os.Trace
 import android.util.Log
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 data class FilyGeneration(
     val text: String,
     val tokens: Int,
     val firstTokenMs: Long,
     val elapsedMs: Long,
-    val gpu: Boolean,
-    /** Prompt tokens decoded for this request (prefill); [reusedTokens] were kept from the KV cache. */
+    /** Prompt tokens decoded for this request (prefill); [reusedTokens] were kept from the previous one. */
     val prefillTokens: Int = 0,
     val reusedTokens: Int = 0,
     val prefillMs: Long = 0,
 )
 
-/**
- * One Fily model at a time. A GPU engine that hangs past its timeout is abandoned and the CPU takes over on
- * a fresh thread, because a native call that is stuck cannot be cancelled and would hold the old thread.
- */
+/** One Fily model at a time, used by one request at a time. */
 class FilyInference : AutoCloseable {
-    @Volatile private var lane: CoroutineDispatcher = newLane()
+    private val lane = Dispatchers.IO.limitedParallelism(1)
     @Volatile private var model: FilyModel? = null
     private val running = AtomicReference<FilyModel?>()
     private var configuration: Configuration? = null
 
-    /** True when [path] is the loaded model, on whichever engine it ended up on. */
+    /** True when [path] is the loaded model. */
     fun isLoaded(path: String): Boolean = model != null && configuration?.path == path
 
-    /** Loads [path]. Returns true only when the GPU engine is in use; a GPU that fails or times out gives CPU. */
-    suspend fun load(path: String, preferGpu: Boolean, prefix: String): Boolean {
-        val request = Configuration(path, preferGpu, prefix)
-        if (configuration == request && model != null) return request.preferGpu
+    /** Loads [path] and reads [prefix], the start that every prompt shares. */
+    suspend fun load(path: String, prefix: String) {
+        val request = Configuration(path, prefix)
+        if (configuration == request && model != null) return
         closeCurrent()
-        if (!preferGpu) {
-            openCpu(request)
-            return false
-        }
-        val opening = CoroutineScope(lane).async { openModel(path, true, prefix) }
-        val gpu = try {
-            withTimeoutOrNull(GPU_LOAD_TIMEOUT_MS) { opening.await() }
-        } catch (error: CancellationException) {
-            abandon(opening)
-            throw error
-        } catch (error: Exception) {
-            null
-        }
-        if (gpu != null) {
-            model = gpu
+        var opened: FilyModel? = null
+        try {
+            model = withContext(lane) { openModel(request).also { opened = it } }
             configuration = request
-            return true
+        } catch (error: Throwable) {
+            opened?.let { orphan -> CoroutineScope(Dispatchers.IO).launch { runCatching { orphan.close() } } }
+            throw error
         }
-        abandon(opening)
-        openCpu(request)
-        return false
     }
 
     /** Like [complete], with room for a thought before the answer. Null when the prompt leaves too little room. */
@@ -78,7 +57,7 @@ class FilyInference : AutoCloseable {
 
     /**
      * Reads the start of the next prompt ahead of time, so the first question waits less. The engine keeps what
-     * it read ([head] ends where a kept head ends); the one token it then writes is thrown away.
+     * it read; the one token it then writes is thrown away.
      */
     suspend fun readAhead(head: String) {
         complete(head + "<|im_start|>", "", 1)
@@ -87,32 +66,9 @@ class FilyInference : AutoCloseable {
     suspend fun complete(prompt: String, grammar: String): FilyGeneration = complete(prompt, grammar, MAX_TOKENS)
 
     private suspend fun complete(prompt: String, grammar: String, maxTokens: Int): FilyGeneration {
-        val config = checkNotNull(configuration) { "Fily model is not loaded" }
         val active = checkNotNull(model) { "Fily model is not loaded" }
         val queuedAt = SystemClock.elapsedRealtime()
-        if (!config.preferGpu) return withContext(lane) { generate(active, prompt, grammar, maxTokens, queuedAt) }
-
-        // Not a child of this call: a hung native call cannot be cancelled, so it is left behind.
-        val call = CoroutineScope(lane).async { generate(active, prompt, grammar, maxTokens, queuedAt) }
-        val gpuAnswer = try {
-            withTimeoutOrNull(GPU_RESPONSE_TIMEOUT_MS) { call.await() }
-        } catch (error: ReadException.LimitExceeded) {
-            throw error // The CPU has the same limits; reloading there would only waste time.
-        } catch (error: ReadException.Cancelled) {
-            throw CancellationException("Fily request cancelled").apply { initCause(error) }
-        } catch (error: ReadException) {
-            null
-        }
-        if (gpuAnswer != null) return gpuAnswer
-
-        // The GPU threw or did not answer in time. Its model is freed once its call has really returned.
-        call.invokeOnCompletion { runCatching { active.close() } }
-        model = null
-        lane = newLane()
-        openCpu(config)
-        val cpu = checkNotNull(model)
-        val fallbackQueuedAt = SystemClock.elapsedRealtime()
-        return withContext(lane) { generate(cpu, prompt, grammar, maxTokens, fallbackQueuedAt) }
+        return withContext(lane) { generate(active, prompt, grammar, maxTokens, queuedAt) }
     }
 
     /** Stops the request in flight. Idle calls are ignored so they cannot cancel the next request. */
@@ -130,22 +86,11 @@ class FilyInference : AutoCloseable {
         }
     }
 
-    private suspend fun openCpu(request: Configuration) {
-        var opened: FilyModel? = null
-        try {
-            model = withContext(lane) { openModel(request.path, false, request.prefix).also { opened = it } }
-            configuration = request.copy(preferGpu = false)
-        } catch (error: Throwable) {
-            opened?.let { orphan -> CoroutineScope(Dispatchers.IO).launch { runCatching { orphan.close() } } }
-            throw error
-        }
-    }
-
-    private fun openModel(path: String, gpu: Boolean, prefix: String): FilyModel {
+    private fun openModel(request: Configuration): FilyModel {
         val tracing = Trace.isEnabled()
-        if (tracing) Trace.beginSection(if (gpu) "XfilesFilyLoadGpu" else "XfilesFilyLoadCpu")
+        if (tracing) Trace.beginSection("XfilesFilyLoad")
         try {
-            return FilyModel(path, gpu, prefix)
+            return FilyModel(request.path, request.prefix)
         } finally {
             if (tracing) Trace.endSection()
         }
@@ -156,12 +101,6 @@ class FilyInference : AutoCloseable {
         model = null
         configuration = null
         withContext(lane) { runCatching { previous.close() } }
-    }
-
-    /** A GPU load that did not finish in time: close it if it ever finishes, and move off its thread. */
-    private fun abandon(opening: Deferred<FilyModel>) {
-        opening.invokeOnCompletion { runCatching { opening.getCompleted().close() } }
-        lane = newLane()
     }
 
     private fun generate(engine: FilyModel, prompt: String, grammar: String, maxTokens: Int, queuedAt: Long): FilyGeneration {
@@ -179,13 +118,12 @@ class FilyInference : AutoCloseable {
                 Trace.setCounter("XfilesFilyReusedTokens", output.reusedTokens.toLong())
             }
             Log.i(TAG, "prefill ${output.prefillTokens} tokens (${output.prefillMs} ms), reused ${output.reusedTokens}, " +
-                "first token ${output.firstTokenMs} ms, total ${output.elapsedMs} ms, ${output.tokens} generated, gpu=${output.gpu}")
+                "first token ${output.firstTokenMs} ms, total ${output.elapsedMs} ms, ${output.tokens} generated")
             return FilyGeneration(
                 text = output.text,
                 tokens = output.tokens.toInt(),
                 firstTokenMs = output.firstTokenMs.toLong(),
                 elapsedMs = output.elapsedMs.toLong(),
-                gpu = output.gpu,
                 prefillTokens = output.prefillTokens.toInt(),
                 reusedTokens = output.reusedTokens.toInt(),
                 prefillMs = output.prefillMs.toLong(),
@@ -198,20 +136,12 @@ class FilyInference : AutoCloseable {
         }
     }
 
-    private data class Configuration(val path: String, val preferGpu: Boolean, val prefix: String)
+    private data class Configuration(val path: String, val prefix: String)
 
     private companion object {
         const val TAG = "FilyInference"
-
-        /** Far above a normal load; past this the GPU is treated as hung and the CPU loads instead. */
-        const val GPU_LOAD_TIMEOUT_MS = 30_000L
-
-        /** Far above a normal answer (a few seconds) but short enough not to look frozen for long. */
-        const val GPU_RESPONSE_TIMEOUT_MS = 30_000L
         const val MAX_TOKENS = 128
         /** The engine's own limit: about 75 tokens of thought in practice, then an answer. */
         const val MAX_THINKING_TOKENS = 256
-
-        fun newLane(): CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
     }
 }

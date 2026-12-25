@@ -5,9 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[features]
-android-opencl = ["llama-cpp-2/opencl"]
-
-[target.'cfg(all(target_os = "android", target_pointer_width = "64"))'.dependencies]
-llama-cpp-2 = { version = "=0.1.161", default-features = false, features = ["android-static-stdcxx"] }
-serde_json = "1"
+[target.'cfg(all(target_os = "android", target_arch = "aarch64"))'.dependencies]
+# ML2 0.3.0. The Maven package has no way to limit an answer to a grammar, so the Rust crate is used.
+ml2-decoder = { git = "https://github.com/kishore-bot/ML2-Engine", rev = "adc5da45425fba99191932dae93a76226aafe21c" }
