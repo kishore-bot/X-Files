@@ -188,7 +188,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            AskForNotifications()
             val note by pendingNote.collectAsStateWithLifecycle()
             LaunchedEffect(note, appLock.locked) {
                 if (appLock.locked) return@LaunchedEffect
@@ -207,6 +206,10 @@ class MainActivity : ComponentActivity() {
                     if (isWebLink(text)) sharedLink = text.trim() else navigator.openEditor("Shared text.txt", text)
                 }
             }
+            AskForNotifications(
+                onLibrary = navigator.top == Route.Library && !appLock.locked && !showFily &&
+                    openRequest == null && action == null && note == null && sharedText == null && sharedLink == null,
+            )
             val systemReducedMotion by motion.reduced.collectAsStateWithLifecycle()
             val reduceMotion by appearance.reduceMotion.collectAsStateWithLifecycle()
             val reduceTransparency by appearance.reduceTransparency.collectAsStateWithLifecycle()
@@ -370,18 +373,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Asks to show notifications when the user adds a reminder, the first time it matters. */
+    /**
+     * Asks to show notifications once, the first time the library is on screen with nothing else to do, and
+     * again when the user adds a reminder. Android itself stops asking after the second "Don't allow".
+     */
     @Composable
-    private fun AskForNotifications() {
+    private fun AskForNotifications(onLibrary: Boolean) {
         val dates by reminders.all.collectAsStateWithLifecycle()
         var known by rememberSaveable { mutableStateOf(dates.size) }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        // Older Android versions show notifications without asking.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        fun allowed() = checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        LaunchedEffect(onLibrary) {
+            if (!onLibrary || allowed()) return@LaunchedEffect
+            val settings = getSharedPreferences("notifications", MODE_PRIVATE)
+            if (settings.getBoolean("asked", false)) return@LaunchedEffect
+            settings.edit().putBoolean("asked", true).apply()
+            ask.launch(permission)
+        }
         LaunchedEffect(dates.size) {
             val added = dates.size > known
             known = dates.size
-            if (!added || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
-            val permission = android.Manifest.permission.POST_NOTIFICATIONS
-            if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(permission)
+            if (added && !allowed()) ask.launch(permission)
         }
     }
 
