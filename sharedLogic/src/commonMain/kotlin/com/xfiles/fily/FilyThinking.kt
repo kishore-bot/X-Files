@@ -25,6 +25,9 @@ internal object FilyThinking {
         """\bhow (?!(much|many|big|old|long|far)\b)\w+""",
         """\b(who|what|which|where|when)\b.*\band\b.*\b(who|what|which|where|when|whose|his|her|the|their)\b""",
         """\btotal\b.*\band\b""",
+        // "What do I pay for 3 nights" is a multiplication.
+        """\bfor (all |the )?(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) """ +
+            """(nights|days|weeks|months|years|people|persons|adults|guests|passengers|units|items|tickets|copies)\b""",
     ).map(::Regex)
 
     fun suits(question: String): Boolean {
@@ -43,18 +46,31 @@ internal object FilyThinking {
     }
 }
 
-/** A calculation written in a thought ("3,200 - 1,850 = 450"), worked out again by the app. */
-internal data class CheckedSum(val stated: String, val correct: String)
+/**
+ * A calculation written in a thought ("3,200 - 1,850 = 450"), worked out again by the app. [asked] are the
+ * figures in it that the file doesn't state as digits, such as the 3 in "for 3 nights".
+ */
+internal data class CheckedSum(val stated: String, val correct: String, val asked: Set<String> = emptySet())
 
+/** Fily's calculator: it works out +, -, ×, ÷ and % exactly, which a small model does unreliably. */
 internal object ThoughtSums {
-    private const val CURRENCY = """(?:(?:rs\.?|inr|aed|eur|usd|gbp|₹|\$|€|£)\s*)?"""
+    private const val CURRENCY = """(?:(?:rs\.?|inr|aed|eur|usd|gbp|sgd|aud|cad|₹|s?\$|€|£)\s*)?"""
     private const val FIGURE = """\d[\d,]*(?:\.\d+)?"""
-    private val sum = Regex(
-        """(?<![\d.,])$CURRENCY($FIGURE(?:\s+[+\-−–]\s+$CURRENCY$FIGURE)+)\s*=\s*$CURRENCY($FIGURE)""",
-        RegexOption.IGNORE_CASE,
+    private const val UNIT = "(?:kg|km|gb|mb|gw|mw|kwh|kw|cm|mm|ml|g|m|l|litres?|liters?|units?|days?|nights?|hours?|hrs?|" +
+        "minutes?|mins?|weeks?|months?|years?|points?|marks?|items?|people|persons?|passengers?|tablets?|" +
+        "rupees|dollars|euros|pounds|million|lakhs?|crores?)"
+    private const val TERM = """$CURRENCY$FIGURE(?:\s?%|\s?$UNIT\b)?"""
+    /** "5-10" is a range and "12/05" a date, so these signs need a space on both sides. */
+    private const val SIGN = """(?:\s+[+\-−–x/]\s+|\s*[×*÷]\s*)"""
+    private val sum = Regex("""(?<![\d.,/])($TERM(?:$SIGN$TERM)+)\s*=\s*$CURRENCY($FIGURE)""", RegexOption.IGNORE_CASE)
+    private val term = Regex("""$CURRENCY($FIGURE)(?:\s?(%)|\s?($UNIT)\b)?""", RegexOption.IGNORE_CASE)
+    private val sign = Regex("""\s*([+\-−–x/×*÷])\s*""", RegexOption.IGNORE_CASE)
+    private val word = Regex("[a-z]+")
+    private val yearly = Regex("""\b(year|yearly|annual\w*)\b""")
+    private val countWords = mapOf(
+        "two" to "2", "twice" to "2", "three" to "3", "four" to "4", "five" to "5", "six" to "6", "seven" to "7",
+        "eight" to "8", "nine" to "9", "ten" to "10", "eleven" to "11", "twelve" to "12",
     )
-    private val figure = Regex(FIGURE)
-    private val sign = Regex("""\s([+\-−–])\s""")
     private val plain = Regex("""\d+(?:\.\d{1,4})?""")
     private val decimal = Regex("""\d+\.\d+""")
     private val lakhs = Regex("""^\d{1,2}(,\d\d)+,\d{3}""")
@@ -67,20 +83,105 @@ internal object ThoughtSums {
         return if (decimal.matches(plain)) plain.trimEnd('0').trimEnd('.') else plain
     }
 
-    /** The additions and subtractions in [thought] whose every operand is in [known], the file's own numbers. */
-    fun find(thought: String, known: Set<String>): List<CheckedSum> = sum.findAll(thought).mapNotNull { match ->
-        val operands = figure.findAll(match.groupValues[1]).map { it.value.trimEnd(',') }.toList()
-        val signs = sign.findAll(match.groupValues[1]).map { it.groupValues[1] }.toList()
-        val stated = match.groupValues[2].trimEnd(',')
-        if (operands.size != signs.size + 1 || operands.any { canonical(it) !in known }) return@mapNotNull null
-        var total = scaled(operands.first()) ?: return@mapNotNull null
-        for ((index, symbol) in signs.withIndex()) {
-            val next = scaled(operands[index + 1]) ?: return@mapNotNull null
-            total += if (symbol == "+") next else -next
+    /**
+     * How often something may be counted in a multiplication or division: the figures of the [question], and the
+     * small numbers that it or the file spells out ("three nights").
+     */
+    fun counts(question: String, file: String): Set<String> = buildSet {
+        val asked = question.lowercase()
+        Regex(FIGURE).findAll(asked).mapTo(this) { canonical(it.value.trimEnd(',')) }
+        for (text in listOf(asked, file.lowercase())) word.findAll(text).mapNotNullTo(this) { countWords[it.value] }
+        if (yearly.containsMatchIn(asked)) add("12")
+    }
+
+    /**
+     * The calculations in [thought] whose figures are in [known], the file's own numbers, or come from an earlier
+     * calculation there. A multiplication or division may also use [counts], next to a figure of the file.
+     */
+    fun find(thought: String, known: Set<String>, counts: Set<String> = emptySet()): List<CheckedSum> {
+        val worked = mutableMapOf<String, Long>()
+        return sum.findAll(thought).mapNotNull { match ->
+            val (terms, signs) = parts(match.groupValues[1]) ?: return@mapNotNull null
+            val scales = signs.any { it == '*' || it == '/' }
+            // "2 hours - 30 minutes" has no plain result.
+            if (!scales && terms.mapNotNull { it.unit }.distinct().size > 1) return@mapNotNull null
+            val asked = mutableSetOf<String>()
+            val values = terms.map { term ->
+                val name = canonical(term.figure)
+                val value = when {
+                    name in known -> scaled(term.figure)
+                    name in worked -> worked[name]
+                    scales && name in counts -> scaled(term.figure).also { asked += name }
+                    else -> null
+                } ?: return@mapNotNull null
+                if (term.percent && scales) value / 100 else value
+            }
+            if (terms.all { canonical(it.figure) in asked }) return@mapNotNull null
+            val total = abs(result(values, signs) ?: return@mapNotNull null)
+            val stated = match.groupValues[2].trimEnd(',')
+            val given = scaled(stated) ?: return@mapNotNull null
+            val places = stated.substringAfter('.', "").length
+            val correct = when {
+                given == total || scales && given == rounded(total, places) -> stated
+                else -> written(if (scales) rounded(total, 2) else total, stated, terms.any { lakhs.containsMatchIn(it.figure) })
+            }
+            // Later calculations go on with the right result, also when the thought goes on with a wrong one.
+            val value = scaled(correct) ?: return@mapNotNull null
+            worked[canonical(stated)] = value
+            worked[canonical(correct)] = value
+            CheckedSum(stated, correct, asked)
+        }.toList()
+    }
+
+    private class Term(val figure: String, val percent: Boolean, val unit: String?)
+
+    private fun parts(expression: String): Pair<List<Term>, List<Char>>? {
+        val terms = mutableListOf<Term>()
+        val signs = mutableListOf<Char>()
+        var at = 0
+        while (true) {
+            val next = term.matchAt(expression, at) ?: return null
+            val unit = next.groupValues[3].lowercase().trimEnd('s').ifEmpty { null }
+            terms += Term(next.groupValues[1].trimEnd(','), next.groupValues[2].isNotEmpty(), unit)
+            at = next.range.last + 1
+            if (at >= expression.length) return terms to signs
+            val symbol = sign.matchAt(expression, at) ?: return null
+            signs += when (symbol.groupValues[1].single()) {
+                '+' -> '+'
+                'x', 'X', '×', '*' -> '*'
+                '/', '÷' -> '/'
+                else -> '-'
+            }
+            at = symbol.range.last + 1
         }
-        if (total < 0) total = -total
-        CheckedSum(stated, if (scaled(stated) == total) stated else written(total, stated, operands.any(lakhs::containsMatchIn)))
-    }.toList()
+    }
+
+    /** Multiplies and divides first, as usual. Null when a number would not fit. */
+    private fun result(values: List<Long>, signs: List<Char>): Long? {
+        var total = 0L
+        var part = values.first()
+        for ((index, symbol) in signs.withIndex()) {
+            val next = values[index + 1]
+            part = when (symbol) {
+                '*' -> if (next != 0L && abs(part) > (Long.MAX_VALUE - SCALE) / next) return null else divided(part * next, SCALE)
+                '/' -> if (next == 0L || abs(part) > Long.MAX_VALUE / SCALE / 2) return null else divided(part * SCALE, next)
+                else -> {
+                    total += part
+                    if (symbol == '+') next else -next
+                }
+            }
+        }
+        return total + part
+    }
+
+    /** To the nearest whole number, halves away from zero. */
+    private fun divided(value: Long, by: Long): Long = if (value < 0) -((-value + by / 2) / by) else (value + by / 2) / by
+
+    private fun rounded(value: Long, places: Int): Long {
+        var step = SCALE
+        repeat(minOf(places, 4)) { step /= 10 }
+        return divided(value, step) * step
+    }
 
     /**
      * The figures in [stated] that aren't in [known] but are the sum or the difference of two that are. Single

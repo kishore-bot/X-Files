@@ -233,7 +233,7 @@ class FilySession(
                 val spoken = spokenTextFor(response)
                 if (response.kind == "reply" && (requestedEvidence || Grounding.hasPageCitation(spoken))) {
                     exchange.removeAt(exchange.lastIndex)
-                    val checked = Grounding.check(spoken, evidence, thought?.thought.orEmpty())
+                    val checked = Grounding.check(spoken, evidence, thought?.thought.orEmpty(), request)
                     // An answer the file doesn't support is replaced by what the file does say, when part of it matches.
                     val said = if (checked == Grounding.NOT_FOUND) fileSays(request, evidence) ?: checked else checked
                     return finish(exchange, AfterTool.Say(said))
