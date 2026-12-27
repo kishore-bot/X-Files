@@ -58,7 +58,7 @@ internal class BrowseBarState(private val list: LazyListState) : NestedScrollCon
 
     /** At the end of the list the bar would push the last rows off the screen, however the list got there. */
     suspend fun hideAtEnd() {
-        snapshotFlow { !list.isScrollInProgress && !list.canScrollForward && list.canScrollBackward }
+        snapshotFlow { height > 0 && !list.isScrollInProgress && !list.canScrollForward && list.canScrollBackward }
             .collectLatest { atEnd -> if (atEnd) slideTo(-height.toFloat()) }
     }
 
