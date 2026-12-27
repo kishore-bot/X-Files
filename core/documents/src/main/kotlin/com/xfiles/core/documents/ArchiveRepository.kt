@@ -121,15 +121,21 @@ class ArchiveRepository @Inject constructor(@ApplicationContext private val cont
                         delay(POLL_MILLIS)
                     }
                 }
-                val worker = async(lane) { session.extract(paths, staging.absolutePath, password) }
+                val worker = async(lane) {
+                    // Return expected failures so the child does not cancel the scope before await can handle them.
+                    try {
+                        session.extract(paths, staging.absolutePath, password)
+                        null
+                    } catch (failure: ReadException) {
+                        failure.toArchive()
+                    }
+                }
                 try {
-                    worker.await()
+                    worker.await()?.let { throw it }
                 } catch (cancelled: CancellationException) {
                     session.cancel()
                     withContext(NonCancellable) { worker.join() }
                     throw cancelled
-                } catch (failure: ReadException) {
-                    throw failure.toArchive()
                 } finally {
                     poller.cancel()
                 }
