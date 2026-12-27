@@ -147,9 +147,14 @@ class LibraryViewModel @Inject constructor(
         if (recentsLoaded.value) viewModelScope.launch { documents.loadRecents() }
     }
 
-    fun addFolder(uri: Uri, replacing: Uri? = null) = loadSavedLibrary {
-        folders.link(uri, replacing)
-        lastDiscovery = null
+    /** Links the folder, then reads its files; the library shows as loading from the start. */
+    fun addFolder(uri: Uri, replacing: Uri? = null) {
+        mutableLibrary.value = library.value.copy(scanning = true, error = null)
+        loadSavedLibrary {
+            folders.link(uri, replacing)
+            lastDiscovery = null
+            discoveryPending = true
+        }
     }
 
     fun removeFolder(uri: Uri) = loadSavedLibrary {

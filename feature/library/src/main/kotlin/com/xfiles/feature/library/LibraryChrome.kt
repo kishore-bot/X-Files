@@ -31,10 +31,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,6 +90,7 @@ import com.xfiles.design.EzNavigationBar
 import com.xfiles.design.EzSectionPill
 import com.xfiles.design.EzShapes
 import com.xfiles.design.EzSpacing
+import com.xfiles.design.EzSpinner
 import com.xfiles.design.EzTextButton
 import com.xfiles.design.FileNameStyle
 import com.xfiles.design.FileTypeTile
@@ -223,9 +222,7 @@ internal fun FolderManager(
             EzChip("Search inside files", selected = searchEnabled, onClick = { onSearchEnabled(!searchEnabled) })
             if (!scanning) EzChip("Refresh library", selected = false, onClick = onRefresh)
         }
-    }
-    if (scanning) {
-        LinearProgressIndicator(RowGutter.fillMaxWidth().padding(top = 8.dp), color = EzColors.Primary)
+        if (scanning) EzSpinner(Modifier.padding(horizontal = 12.dp).align(Alignment.CenterVertically))
     }
     LazyColumn(
         modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
@@ -295,7 +292,7 @@ internal fun SectionTitle(
         count = count,
         compact = compact,
         trailing = {
-            if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = EzColors.Primary)
+            if (busy) EzSpinner()
             if (onClear != null) {
                 Box(Modifier.weight(1f))
                 EzTextButton("Clear", onClear)
@@ -313,6 +310,19 @@ internal fun SearchNote(text: String, warning: Boolean = false) {
         color = if (warning) EzColors.Danger else EzColors.TextSecondary,
         modifier = RowGutter.padding(horizontal = 4.dp, vertical = 2.dp),
     )
+}
+
+/** The loader with a line that says what is loading. */
+@Composable
+internal fun LoadingMessage(text: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = EzSpacing.Gutter, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EzSpinner(size = 32.dp)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = EzColors.TextSecondary)
+    }
 }
 
 /** The selection bar: the count, Open for a single file, Share (up to 32) and Clear. */

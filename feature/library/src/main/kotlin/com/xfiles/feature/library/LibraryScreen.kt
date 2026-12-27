@@ -476,7 +476,7 @@ fun LibraryScreen(
                 }
                 if (showFolders) {
                     item(key = "linked-folders-title", contentType = "section") {
-                        LibraryHeading("Linked folders")
+                        LibraryHeading("Linked folders", busy = library.scanning && matching.isNotEmpty())
                     }
                     items(library.folders, key = { "linked:${it.uri}" }, contentType = { "folder" }) { folder ->
                         BrowseFolderRow(folder.name) {
@@ -497,7 +497,8 @@ fun LibraryScreen(
                         if (tab == HomeTab.Library) LibraryHeading(
                             title = title,
                             count = if (matching.isEmpty()) null else matching.size.toString(),
-                            busy = library.scanning,
+                            // One loader at a time: "Linked folders" has it when shown, and an empty list has its own.
+                            busy = library.scanning && !showFolders && matching.isNotEmpty(),
                         ) {
                             BarIconButton(
                                 if (showAsGrid) EzIcons.ListLines else EzIcons.Grid,
@@ -551,8 +552,7 @@ fun LibraryScreen(
                     item("no-folders", contentType = "card") { NoFoldersCard(onAddFolder, RowGutter) }
                 } else if (tab == HomeTab.Library && matching.isEmpty() && library.scanning) {
                     item("loading") {
-                        SearchNote(if (query.isEmpty()) "Loading library…" else "Searching linked folders…")
-                        LinearProgressIndicator(RowGutter.fillMaxWidth(), color = EzColors.Primary)
+                        LoadingMessage(if (query.isEmpty()) "Loading files…" else "Searching linked folders…")
                     }
                 } else if (matching.isEmpty() && showingContentSearch && (visibleHits.isNotEmpty() || contentSearch.indexing)) {
                     item("no-name-matches") { SearchNote("No matching file names.") }
