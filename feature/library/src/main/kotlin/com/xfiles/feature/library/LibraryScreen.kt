@@ -362,7 +362,8 @@ fun LibraryScreen(
     var searchFocused by remember { mutableStateOf(false) }
     val browseBar = remember(listState) { BrowseBarState(listState) }
     browseBar.reducedMotion = reducedMotion
-    LaunchedEffect(browseBar) { browseBar.hideAtEnd() }
+    // While the user types, a shorter list of results must not take the search field away.
+    LaunchedEffect(browseBar, searchFocused) { if (!searchFocused) browseBar.hideAtEnd() }
     LaunchedEffect(browseBar, section, query, searchFocused) { browseBar.show() }
     val backToTop: () -> Unit = {
         scope.launch { browseBar.show() }
