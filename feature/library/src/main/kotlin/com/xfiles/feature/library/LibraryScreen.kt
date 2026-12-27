@@ -97,6 +97,8 @@ import com.xfiles.core.documents.ArchiveHandoff
 import com.xfiles.core.documents.FileBookmark
 import com.xfiles.core.documents.FileEntry
 import com.xfiles.core.documents.FileProgress
+import com.xfiles.core.documents.FolderAccess
+import com.xfiles.core.documents.FolderChild
 import com.xfiles.core.documents.PlaybackProgress
 import com.xfiles.core.documents.FolderLibrary
 import com.xfiles.core.documents.LibraryContentSearch
@@ -137,6 +139,7 @@ import com.xfiles.documents.DocumentKind
 import com.xfiles.documents.library.LibraryCategory
 import com.xfiles.documents.library.libraryCategories
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /** Most files one share sends: the system share sheet takes a bounded list. */
 internal const val MaxSharedFiles = 32
@@ -189,6 +192,13 @@ fun LibraryScreen(
     /** A tab Fily asked for, by [HomeTab] name; [onTabRequestHandled] runs once it is shown. */
     tabRequest: String? = null,
     onTabRequestHandled: () -> Unit = {},
+    folderBrowse: LibraryFolderBrowse? = null,
+    onBrowseFolder: (LinkedFolder) -> Unit = {},
+    onBrowseSubfolder: (FolderChild) -> Unit = {},
+    onBrowseBack: () -> Unit = {},
+    onBrowseClose: () -> Unit = {},
+    onBrowseRefresh: () -> Unit = {},
+    onSearchLibrary: () -> Unit = {},
 ) {
     val search = rememberTextFieldState()
     val query = search.text.toString().trim()
@@ -205,6 +215,7 @@ fun LibraryScreen(
         val wanted = HomeTab.entries.firstOrNull { it.name == tabRequest } ?: return@LaunchedEffect
         toolsOpen = false
         tab = wanted
+        onBrowseClose()
         onTabRequestHandled()
     }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -221,14 +232,31 @@ fun LibraryScreen(
     BackHandler(enabled = picked.isNotEmpty()) { picked.clear() }
 
     val matching = if (tab == HomeTab.Recent) listing.recents else listing.files
-    SideEffect(tab, matching, bookmarks) {
-        onListedFiles(if (tab == HomeTab.Bookmarks) bookmarks.map { it.file } else matching)
+    val listed = when {
+        folderBrowse != null -> folderBrowse.contents?.files.orEmpty()
+        tab == HomeTab.Bookmarks -> remember(bookmarks) { bookmarks.map { it.file } }
+        else -> matching
     }
-    val searchesInside = searchEnabled && tab == HomeTab.Library && query.length >= 2
+    SideEffect(listed) { onListedFiles(listed) }
+    val searchingLibrary = folderBrowse == null && tab == HomeTab.Library && query.isNotEmpty() && library.folders.isNotEmpty()
+    LaunchedEffect(query, searchingLibrary) {
+        if (searchingLibrary) {
+            delay(300)
+            onSearchLibrary()
+        }
+    }
+    val searchesInside = searchEnabled && searchingLibrary && query.length >= 2
     SideEffect(query, searchesInside, library.files) {
         if (searchesInside) onSearchInside(query) else onStopSearch()
     }
     DisposableEffect(Unit) { onDispose(onStopSearch) }
+    // Kept while a folder is open, so the library comes back where it was.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var restoredImage by remember { mutableStateOf<Uri?>(null) }
+    if (folderBrowse != null) {
+        FolderBrowser(folderBrowse, onBrowseBack, onBrowseRefresh, onBrowseSubfolder, onFile)
+        return
+    }
     val window = LocalWindowInfo.current.containerDpSize
     val landscape = window.width >= 480.dp && window.width > window.height
     var foldersOpen by rememberSaveable { mutableStateOf(false) }
@@ -320,7 +348,6 @@ fun LibraryScreen(
     val columns = if (gridShown) ((window.width - startClearance) / 190.dp).toInt().coerceIn(2, 6) else 1
     val cardRows = remember(matching, columns) { if (columns > 1) matching.chunked(columns) else emptyList() }
 
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = rememberCoroutineScope()
     val reducedMotion = LocalReducedMotion.current
     val fileCategory = listing.category
@@ -380,8 +407,9 @@ fun LibraryScreen(
     val showFolderEmpty = tab == HomeTab.Library && noFolders && !library.scanning && matching.isEmpty() && query.isEmpty()
     val showError = tab == HomeTab.Library && library.error != null
     val showLimit = tab == HomeTab.Library && library.reachedLimit
-    val imageStart = 1 + (if (showError) 1 else 0) + (if (showLimit) 1 else 0)
-    var restoredImage by remember { mutableStateOf<Uri?>(null) }
+    val showFolders = tab == HomeTab.Library && query.isEmpty() && library.folders.isNotEmpty()
+    val folderRows = if (showFolders) 1 + library.folders.size else 0
+    val imageStart = folderRows + 1 + (if (showError) 1 else 0) + (if (showLimit) 1 else 0)
     LaunchedEffect(section, imageTab, markedUri, query.isEmpty(), imageStart) {
         if (previousSection != section) {
             previousSection = section
@@ -476,7 +504,19 @@ fun LibraryScreen(
                         }
                     }
                 }
-                if (tab == HomeTab.Library || tab == HomeTab.Recent) {
+                if (showFolders) {
+                    item(key = "linked-folders-title", contentType = "section") {
+                        LibraryHeading("Linked folders")
+                    }
+                    items(library.folders, key = { "linked:${it.uri}" }, contentType = { "folder" }) { folder ->
+                        BrowseFolderRow(folder.name) {
+                            picked.clear()
+                            if (folder.access == FolderAccess.Reconnect) onReconnectFolder(folder.uri)
+                            else onBrowseFolder(folder)
+                        }
+                    }
+                }
+                if (tab == HomeTab.Recent || (tab == HomeTab.Library && (!showFolders || matching.isNotEmpty()))) {
                     item(key = "list-title", contentType = "section") {
                         val title = when {
                             tab == HomeTab.Recent -> "Recent files"
@@ -541,12 +581,12 @@ fun LibraryScreen(
                     item("no-folders", contentType = "card") { NoFoldersCard(onAddFolder, RowGutter) }
                 } else if (tab == HomeTab.Library && matching.isEmpty() && library.scanning) {
                     item("loading") {
-                        SearchNote("Checking linked folders…")
+                        SearchNote(if (query.isEmpty()) "Loading library…" else "Searching linked folders…")
                         LinearProgressIndicator(RowGutter.fillMaxWidth(), color = EzColors.Primary)
                     }
                 } else if (matching.isEmpty() && showingContentSearch && (visibleHits.isNotEmpty() || contentSearch.indexing)) {
                     item("no-name-matches") { SearchNote("No matching file names.") }
-                } else if (matching.isEmpty()) {
+                } else if (matching.isEmpty() && !showFolders) {
                     item("empty") {
                         val title = when {
                             query.isNotEmpty() -> "No matching file names"
@@ -564,7 +604,7 @@ fun LibraryScreen(
                         }
                         EmptyMessage(title, description)
                     }
-                } else if (columns > 1) {
+                } else if (matching.isNotEmpty() && columns > 1) {
                     items(cardRows, key = { "$section|cards|${it.first().uri}" }, contentType = { "cards" }) { row ->
                         Row(
                             RowGutter.fillMaxWidth().padding(bottom = 6.dp),

@@ -221,7 +221,7 @@ internal fun FolderManager(
         EzChip("Add folder", selected = false, onClick = onAdd, icon = EzIcons.Plus)
         if (folders.isNotEmpty()) {
             EzChip("Search inside files", selected = searchEnabled, onClick = { onSearchEnabled(!searchEnabled) })
-            if (!scanning) EzChip("Refresh", selected = false, onClick = onRefresh)
+            if (!scanning) EzChip("Refresh library", selected = false, onClick = onRefresh)
         }
     }
     if (scanning) {
@@ -267,7 +267,7 @@ internal fun NoFoldersCard(onAddFolder: () -> Unit, modifier: Modifier) {
     ) {
         Text("Bring in your documents", style = MaterialTheme.typography.titleMedium, color = EzColors.Text)
         Text(
-            "Add a folder, such as Documents, and Xfiles lists every file in it. Files stay on this device.",
+            "Add a folder, such as Documents, then open it to browse. Files stay on this device.",
             style = MaterialTheme.typography.bodyMedium,
             color = EzColors.TextSecondary,
         )

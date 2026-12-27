@@ -3,16 +3,21 @@ package com.xfiles.feature.library
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xfiles.core.documents.ConversionRepository
 import com.xfiles.core.documents.DocumentRepository
 import com.xfiles.core.documents.FileEntry
+import com.xfiles.core.documents.FolderAccess
+import com.xfiles.core.documents.FolderChild
+import com.xfiles.core.documents.FolderDirectory
 import com.xfiles.core.documents.FolderLibrary
 import com.xfiles.core.documents.FolderRepository
 import com.xfiles.core.documents.LibraryContentSearch
 import com.xfiles.core.documents.LibrarySearchRepository
+import com.xfiles.core.documents.LinkedFolder
 import com.xfiles.core.documents.PrintRequest
 import com.xfiles.core.documents.canPrint
 import com.xfiles.documents.DocumentKind
@@ -49,6 +54,13 @@ data class LibraryListing(
     val files: List<FileEntry> = emptyList(),
 )
 
+data class LibraryFolderBrowse(
+    val title: String,
+    val contents: FolderDirectory? = null,
+    val loading: Boolean = true,
+    val error: String? = null,
+)
+
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val documents: DocumentRepository,
@@ -69,15 +81,23 @@ class LibraryViewModel @Inject constructor(
     /** True once the first recents read finished; the launch screen reports fully drawn on it. */
     val recentsLoaded = mutableRecentsLoaded.asStateFlow()
     val bookmarks = documents.bookmarks
-    private val mutableLibrary = MutableStateFlow(FolderLibrary())
+    private val mutableLibrary = MutableStateFlow(FolderLibrary(scanning = true))
     val library = mutableLibrary.asStateFlow()
+    private val mutableFolderBrowse = MutableStateFlow<LibraryFolderBrowse?>(null)
+    val folderBrowse = mutableFolderBrowse.asStateFlow()
+    private data class BrowseLocation(val title: String, val folder: FolderChild?, val hiddenAbove: Boolean)
+    private var browsedRoot: LinkedFolder? = null
+    private val browsePath = ArrayList<BrowseLocation>()
+    private var browseJob: Job? = null
     private val mutableContentSearch = MutableStateFlow(LibraryContentSearch())
     val contentSearch = mutableContentSearch.asStateFlow()
     private val mutableSearchEnabled = MutableStateFlow(false)
     val searchEnabled = mutableSearchEnabled.asStateFlow()
     private var scan: Job? = null
-    private var resumedOnce = false
-    private var refreshAfterScan = false
+    private var lastDiscovery: Long? = null
+    /** How long the last discovery counts as recent; shorter when a folder could not be read. */
+    private var discoveryInterval = SEARCH_DISCOVERY_INTERVAL
+    private var discoveryPending = false
     private var queryJob: Job? = null
     private var indexJob: Job? = null
     private var indexingSnapshot: FolderLibrary? = null
@@ -117,17 +137,87 @@ class LibraryViewModel @Inject constructor(
             documents.loadRecents()
             mutableRecentsLoaded.value = true
         }
-        refresh()
+        loadSavedLibrary()
     }
 
-    fun refresh() = updateFolders()
+    fun refresh() = discoverFiles()
     fun refreshOnReturn() {
-        if (scan?.isActive != true) refresh()
-        else if (resumedOnce) refreshAfterScan = true
-        resumedOnce = true
+        if (scan?.isActive != true) loadSavedLibrary()
+        if (browsedRoot != null) refreshOpenFolder()
+        if (recentsLoaded.value) viewModelScope.launch { documents.loadRecents() }
     }
-    fun addFolder(uri: Uri, replacing: Uri? = null) = updateFolders { folders.link(uri, replacing) }
-    fun removeFolder(uri: Uri) = updateFolders { folders.unlink(uri) }
+
+    fun addFolder(uri: Uri, replacing: Uri? = null) = loadSavedLibrary {
+        folders.link(uri, replacing)
+        lastDiscovery = null
+    }
+
+    fun removeFolder(uri: Uri) = loadSavedLibrary {
+        folders.unlink(uri)
+        if (browsedRoot?.uri == uri) closeFolder()
+        lastDiscovery = null
+    }
+
+    /** Browse never needs discovery. A new library search can reuse a recent discovery pass. */
+    fun refreshLibraryForSearch() {
+        if (hasRecentDiscovery()) return
+        if (scan?.isActive == true) {
+            discoveryPending = true
+            return
+        }
+        discoverFiles()
+    }
+
+    private fun hasRecentDiscovery(): Boolean =
+        lastDiscovery?.let { SystemClock.elapsedRealtime() - it < discoveryInterval } == true
+
+    fun openFolder(folder: LinkedFolder) {
+        browsedRoot = folder
+        browsePath.clear()
+        browsePath.add(BrowseLocation(folder.name, null, hiddenAbove = false))
+        loadOpenFolder()
+    }
+
+    fun openSubfolder(folder: FolderChild) {
+        val current = mutableFolderBrowse.value?.contents ?: return
+        if (folder !in current.folders || browsePath.any { it.folder?.id == folder.id }) return
+        browsePath.add(BrowseLocation(folder.name, folder, current.hidesMedia))
+        loadOpenFolder()
+    }
+
+    fun backFromFolder() {
+        if (browsePath.size <= 1) closeFolder() else {
+            browsePath.removeAt(browsePath.lastIndex)
+            loadOpenFolder()
+        }
+    }
+
+    fun closeFolder() {
+        browseJob?.cancel()
+        browsedRoot = null
+        browsePath.clear()
+        mutableFolderBrowse.value = null
+    }
+
+    fun refreshOpenFolder() = loadOpenFolder(mutableFolderBrowse.value?.contents)
+
+    private fun loadOpenFolder(previous: FolderDirectory? = null) {
+        val root = browsedRoot ?: return
+        val location = browsePath.last()
+        browseJob?.cancel()
+        mutableFolderBrowse.value = LibraryFolderBrowse(location.title, previous)
+        browseJob = viewModelScope.launch {
+            mutableFolderBrowse.value = try {
+                LibraryFolderBrowse(location.title, folders.browse(root.uri, location.folder, location.hiddenAbove), loading = false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: SecurityException) {
+                LibraryFolderBrowse(location.title, loading = false, error = "Reconnect this folder in Linked folders.")
+            } catch (_: Exception) {
+                LibraryFolderBrowse(location.title, loading = false, error = "This folder could not be opened. Try refreshing it.")
+            }
+        }
+    }
 
     fun clearRecents() {
         viewModelScope.launch { documents.clearRecents() }
@@ -159,6 +249,7 @@ class LibraryViewModel @Inject constructor(
     fun setCategory(value: LibraryCategory) {
         mutableCategory.value = value
         progress.write("library", "category", value.name)
+        if (value != LibraryCategory.All && library.value.folders.isNotEmpty()) refreshLibraryForSearch()
     }
 
     /** Files shared into Xfiles beyond the first one: they go to Recent, so they can be opened from the library. */
@@ -180,7 +271,7 @@ class LibraryViewModel @Inject constructor(
     fun setSearchEnabled(enabled: Boolean) {
         mutableSearchEnabled.value = enabled
         if (enabled) {
-            if (!library.value.scanning) refreshSearchIndex(library.value)
+            if (hasRecentDiscovery()) refreshSearchIndex(library.value) else refreshLibraryForSearch()
             return
         }
         stopSearch()
@@ -236,15 +327,15 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    private fun refreshSearchIndex(snapshot: FolderLibrary) {
-        if (!searchEnabled.value || (indexJob?.isActive == true && indexingSnapshot == snapshot)) return
+    private fun refreshSearchIndex(snapshot: FolderLibrary, prune: Boolean = false) {
+        if (!searchEnabled.value || (!prune && indexJob?.isActive == true && indexingSnapshot == snapshot)) return
         indexJob?.cancel()
         indexingSnapshot = snapshot
         refreshBeforeQuery = false
         indexJob = viewModelScope.launch {
             clearIndexJob?.join()
             try {
-                search.refresh(snapshot.files, prune = snapshot.error == null && !snapshot.reachedLimit)
+                search.refresh(snapshot.files, prune = prune)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -255,24 +346,43 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    private fun updateFolders(change: suspend () -> Unit = {}) {
+    private fun loadSavedLibrary(change: (suspend () -> Unit)? = null) {
+        scan?.cancel()
+        scan = viewModelScope.launch {
+            mutableLibrary.value = try {
+                change?.invoke()
+                folders.savedLibrary()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutableLibrary.value.copy(scanning = false, error = "The folder could not be updated. Try selecting it again.")
+            }
+            // A folder that could not be read may be back, such as one on an SD card.
+            val unread = library.value.error == null && library.value.folders.any { it.access == FolderAccess.Retry }
+            if (discoveryPending || (unread && !hasRecentDiscovery())) {
+                scan = null
+                discoverFiles()
+            }
+        }
+    }
+
+    private fun discoverFiles() {
+        discoveryPending = false
         scan?.cancel()
         scan = viewModelScope.launch {
             mutableLibrary.value = mutableLibrary.value.copy(scanning = true, error = null)
-            mutableLibrary.value = try {
-                change()
+            val snapshot = try {
                 folders.scan()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 mutableLibrary.value.copy(scanning = false, error = "The folder could not be updated. Try selecting it again.")
             }
-            refreshSearchIndex(library.value)
-            documents.loadRecents()
-            if (refreshAfterScan) {
-                refreshAfterScan = false
-                refresh()
-            }
+            mutableLibrary.value = snapshot
+            lastDiscovery = SystemClock.elapsedRealtime()
+            discoveryInterval = if (snapshot.error == null) SEARCH_DISCOVERY_INTERVAL else FAILED_DISCOVERY_INTERVAL
+            discoveryPending = false
+            refreshSearchIndex(snapshot, prune = snapshot.error == null && !snapshot.reachedLimit)
         }
     }
 
@@ -293,4 +403,9 @@ class LibraryViewModel @Inject constructor(
                 categories = entries.map { libraryCategories(it.name) },
             )
         }
+
+    private companion object {
+        const val SEARCH_DISCOVERY_INTERVAL = 5 * 60 * 1000L
+        const val FAILED_DISCOVERY_INTERVAL = 30 * 1000L
+    }
 }

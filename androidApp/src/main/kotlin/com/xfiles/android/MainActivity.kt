@@ -413,6 +413,7 @@ class MainActivity : ComponentActivity() {
         ReportDrawnWhen { recentsLoaded }
         val bookmarks by library.bookmarks.collectAsStateWithLifecycle()
         val folderLibrary by library.library.collectAsStateWithLifecycle()
+        val folderBrowse by library.folderBrowse.collectAsStateWithLifecycle()
         val contentSearch by library.contentSearch.collectAsStateWithLifecycle()
         val searchEnabled by library.searchEnabled.collectAsStateWithLifecycle()
         val listing by library.listing.collectAsStateWithLifecycle()
@@ -470,6 +471,13 @@ class MainActivity : ComponentActivity() {
                 folderPicker.launch(it)
             },
             onRefresh = library::refresh,
+            folderBrowse = folderBrowse,
+            onBrowseFolder = library::openFolder,
+            onBrowseSubfolder = library::openSubfolder,
+            onBrowseBack = library::backFromFolder,
+            onBrowseClose = library::closeFolder,
+            onBrowseRefresh = library::refreshOpenFolder,
+            onSearchLibrary = library::refreshLibraryForSearch,
             onSettings = { navigator.show(Route.Settings) },
             onTools = { tool ->
                 fun convertTool(target: ConvertTool) {
