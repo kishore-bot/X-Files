@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -27,14 +28,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -68,10 +72,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -91,6 +93,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xfiles.core.documents.ArchiveHandoff
@@ -156,6 +159,7 @@ internal val RowGutter = Modifier.padding(horizontal = EzSpacing.Gutter)
 /** Room the floating Open file button and the tab bar take at the end of the list. */
 internal val PortraitClearance = 172.dp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(
     recentFiles: List<FileEntry>,
@@ -251,7 +255,8 @@ fun LibraryScreen(
     }
     DisposableEffect(Unit) { onDispose(onStopSearch) }
     // Kept while a folder is open, so the library comes back where it was.
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Cards just outside the screen are composed ahead of time and kept for a moment after they leave.
+    val listState = rememberLazyListState(remember { LazyLayoutCacheWindow(ahead = 320.dp, behind = 160.dp) })
     var restoredImage by remember { mutableStateOf<Uri?>(null) }
     if (folderBrowse != null) {
         FolderBrowser(folderBrowse, onBrowseBack, onBrowseRefresh, onBrowseSubfolder, onFile)
@@ -316,9 +321,10 @@ fun LibraryScreen(
         if (hapticsOn) haptics.longPress() 
         setPicked(file, file !in picked)
     }
+    val selectable = picked.size < MaxSharedFiles
     fun actionsFor(file: FileEntry) = FileRowActions(
         canPrint = file.kind.canPrint(),
-        selectable = picked.size < MaxSharedFiles,
+        selectable = selectable,
         onShare = { onShareFiles(listOf(file)) },
         onPrint = { onPrint(file) },
         onRemove = if (tab == HomeTab.Recent) ({ ezHaptics.confirm(); onRemoveRecent(file) }) else null,
@@ -338,9 +344,9 @@ fun LibraryScreen(
     }
     val noFolders = library.folders.isEmpty()
     // The list scrolls under the floating button and the tab bar, and clears them at the end.
-    var chromeHeight by remember { mutableStateOf(0) }
+    var dockHeight by remember { mutableStateOf(0) }
     val bottomClearance = if (landscape) 24.dp else with(LocalDensity.current) {
-        if (chromeHeight > 0) chromeHeight.toDp() + 12.dp else PortraitClearance
+        if (dockHeight > 0) dockHeight.toDp() + 26.dp else PortraitClearance
     }
     val startClearance = if (landscape) 112.dp else 0.dp
     // Recent and Bookmarks stay as rows: their order and page details read better in a list.
@@ -353,40 +359,13 @@ fun LibraryScreen(
     val fileCategory = listing.category
     val section = if (tab == HomeTab.Library) fileCategory.name else tab.name
     var previousSection by rememberSaveable { mutableStateOf(section) }
-    var browseVisible by rememberSaveable { mutableStateOf(true) }
     var searchFocused by remember { mutableStateOf(false) }
-    val searchRevealDistance = with(LocalDensity.current) { 24.dp.toPx() }
-    // Full height of the search field and filter chips, kept while they are hidden.
-    var browseHeight by remember { mutableStateOf(0) }
-    val revealOnScroll = remember(listState, searchRevealDistance) {
-        object : NestedScrollConnection {
-            private var travel = 0f
-
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput || available.y == 0f) return Offset.Zero
-                if ((travel < 0f) != (available.y < 0f)) travel = 0f
-                travel += available.y
-                if (travel >= searchRevealDistance) {
-                    browseVisible = true
-                    travel = 0f
-                } else if (
-                    travel <= -searchRevealDistance && listState.canScrollBackward && listState.canScrollForward &&
-                    // Hiding the bar gives the list its height. If the list would then fit, it snaps back to the top,
-                    // the bar returns, and the drag flips it again and again: the chips flicker and get cut off.
-                    scrollRange(listState.layoutInfo) > browseHeight
-                ) {
-                    browseVisible = false
-                    travel = 0f
-                }
-                return Offset.Zero
-            }
-        }
-    }
-    val deepScroll by remember(listState, gridShown) { derivedStateOf { listState.firstVisibleItemIndex >= if (gridShown) 5 else 8 } }
-    val atTop by remember(listState) { derivedStateOf { !listState.canScrollBackward } }
-    val topVisible = deepScroll && picked.isEmpty() && !searchFocused
+    val browseBar = remember(listState) { BrowseBarState(listState) }
+    browseBar.reducedMotion = reducedMotion
+    LaunchedEffect(browseBar) { browseBar.hideAtEnd() }
+    LaunchedEffect(browseBar, section, query, searchFocused) { browseBar.show() }
     val backToTop: () -> Unit = {
-        browseVisible = true
+        scope.launch { browseBar.show() }
         scope.launch {
             if (reducedMotion) listState.scrollToItem(0) else listState.animateScrollToItem(0)
         }
@@ -400,7 +379,12 @@ fun LibraryScreen(
     }
     val historyId = remember(lastViewedUri) { lastViewedUri?.let { FileProgress.identity(it) } }
     val markedIndex = remember(historyId, matching) {
-        if (historyId == null) -1 else matching.indexOfFirst { FileProgress.identity(it.uri.toString()) == historyId }
+        // Working out an identity is slow for thousands of files, and every address of one file ends the same.
+        val end = lastViewedUri?.substringAfterLast('/')
+        if (historyId == null || end == null) -1 else matching.indexOfFirst { file ->
+            val uri = file.uri.toString()
+            uri.endsWith(end) && FileProgress.identity(uri) == historyId
+        }
     }
     val markedUri = matching.getOrNull(markedIndex)?.uri
     val imageTab = tab == HomeTab.Library && fileCategory == LibraryCategory.Images
@@ -410,16 +394,16 @@ fun LibraryScreen(
     val showFolders = tab == HomeTab.Library && query.isEmpty() && library.folders.isNotEmpty()
     val folderRows = if (showFolders) 1 + library.folders.size else 0
     val imageStart = folderRows + 1 + (if (showError) 1 else 0) + (if (showLimit) 1 else 0)
-    LaunchedEffect(section, imageTab, markedUri, query.isEmpty(), imageStart) {
+    // Runs before the new list is laid out, so no frame shows it at the old section's place.
+    SideEffect(section, imageTab, markedUri, query.isEmpty(), imageStart) {
         if (previousSection != section) {
             previousSection = section
-            browseVisible = true
             if (tab == HomeTab.Bookmarks) searchFocused = false
             restoredImage = null
-            if (!imageTab || query.isNotEmpty() || markedUri == null) listState.scrollToItem(0)
+            if (!imageTab || query.isNotEmpty() || markedUri == null) listState.requestScrollToItem(0)
         }
         if (imageTab && query.isEmpty() && markedUri != null && restoredImage != markedUri) {
-            listState.scrollToItem(imageStart + markedIndex / columns)
+            listState.requestScrollToItem(imageStart + markedIndex / columns)
             restoredImage = markedUri
         }
     }
@@ -463,27 +447,12 @@ fun LibraryScreen(
                 )
             }
         }
-        if (tab != HomeTab.Bookmarks) {
-            AnimatedVisibility(
-                visible = browseVisible || atTop || searchFocused,
-                modifier = Modifier.fillMaxWidth().padding(start = startClearance),
-                enter = EzMotion.expandFromTop(reducedMotion),
-                exit = EzMotion.collapseToTop(reducedMotion),
-            ) {
-                Column(Modifier.fillMaxWidth().onSizeChanged { if (it.height > 0) browseHeight = it.height }) {
-                    LibrarySearch(
-                        search, compact = landscape, modifier = RowGutter.padding(vertical = 4.dp),
-                        onFocus = { searchFocused = it },
-                    )
-                    if (tab == HomeTab.Library) FilterRow(category, onCategory, compact = landscape)
-                }
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().nestedScroll(browseBar)) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.settleIn("$section|$gridShown", lift = 14.dp, onFirst = false) then backdrop.source(
-                    Modifier.fillMaxSize().padding(start = startClearance).nestedScroll(revealOnScroll),
+                modifier = Modifier.offset { IntOffset(0, browseBar.listTop) }
+                    .settleIn("$section|$gridShown", lift = 14.dp, onFirst = false) then backdrop.source(
+                    Modifier.fillMaxSize().padding(start = startClearance),
                 ),
                 contentPadding = PaddingValues(top = if (landscape) 4.dp else 12.dp, bottom = bottomClearance),
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 4.dp else 8.dp),
@@ -619,7 +588,7 @@ fun LibraryScreen(
                                     onToggle = { toggle(file) },
                                     onLongPress = { longPress(file) },
                                     modifier = Modifier.weight(1f),
-                                    actions = actionsFor(file),
+                                    actions = remember(file, tab, selectable) { actionsFor(file) },
                                     marked = file.uri == markedUri,
                                     playback = if (file.kind == DocumentKind.Video) {
                                         remember(file.uri, playbackRevision) { playbackFor(file) }
@@ -638,7 +607,7 @@ fun LibraryScreen(
                             onOpen = { onFile(file) },
                             onToggle = { toggle(file) },
                             onLongPress = { longPress(file) },
-                            actions = actionsFor(file),
+                            actions = remember(file, tab, selectable) { actionsFor(file) },
                             marked = file.uri == markedUri,
                             playback = if (file.kind == DocumentKind.Video) {
                                 remember(file.uri, playbackRevision) { playbackFor(file) }
@@ -668,28 +637,37 @@ fun LibraryScreen(
                     }
                 }
             }
+            Column(
+                Modifier.offset { IntOffset(0, browseBar.barTop) }
+                    .fillMaxWidth()
+                    .padding(start = startClearance)
+                    .onSizeChanged { browseBar.resize(it.height) },
+            ) {
+                if (tab != HomeTab.Bookmarks) {
+                    LibrarySearch(
+                        search, compact = landscape, modifier = RowGutter.padding(vertical = 4.dp),
+                        onFocus = { searchFocused = it },
+                    )
+                    if (tab == HomeTab.Library) FilterRow(category, onCategory, compact = landscape)
+                }
+            }
+            val topAfter = if (gridShown) 5 else 8
+            val topOffered = picked.isEmpty() && !searchFocused
             if (landscape) {
                 LandscapeLibraryRail(navItems, onOpen, onSettings, Modifier.align(Alignment.CenterStart))
-                if (topVisible) GlassIconButton(
-                    EzIcons.ArrowUp, "Go to top", backToTop,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                )
+                TopButton(listState, topAfter, topOffered, backToTop, Modifier.align(Alignment.BottomEnd).padding(12.dp))
             } else {
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .onSizeChanged { chromeHeight = it.height }
-                        .navigationBarsPadding()
-                        .padding(start = EzSpacing.Gutter, end = EzSpacing.Gutter, bottom = 10.dp),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    AnimatedVisibility(
-                        visible = topVisible,
-                        enter = EzMotion.edgeEnter(reducedMotion),
-                        exit = EzMotion.edgeExit(reducedMotion),
-                    ) { GlassIconButton(EzIcons.ArrowUp, "Go to top", backToTop) }
-                    LibraryDock(navItems, onOpen, backdrop = backdrop, pill = navPill)
+                Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.End) {
+                    TopButton(
+                        listState, topAfter, topOffered, backToTop,
+                        Modifier.padding(end = EzSpacing.Gutter, bottom = 14.dp),
+                    )
+                    // Only the dock is measured: the list's end must not move when the button comes and goes.
+                    Box(
+                        Modifier.onSizeChanged { dockHeight = it.height }
+                            .navigationBarsPadding()
+                            .padding(start = EzSpacing.Gutter, end = EzSpacing.Gutter, bottom = 10.dp),
+                    ) { LibraryDock(navItems, onOpen, backdrop = backdrop, pill = navPill) }
                 }
             }
         }
@@ -731,18 +709,14 @@ fun LibraryScreen(
 }
 
 
-/**
- * How far a list can scroll in total, in pixels. When some items are not laid out, the list is longer
- * than the screen by at least a screen, so this reports [Int.MAX_VALUE].
- */
-private fun scrollRange(info: LazyListLayoutInfo): Int {
-    val items = info.visibleItemsInfo
-    if (items.isEmpty()) return 0
-    val first = items.first()
-    val last = items.last()
-    if (first.index > 0 || last.index < info.totalItemsCount - 1) return Int.MAX_VALUE
-    val content = (last.offset + last.size + info.afterContentPadding) - (first.offset - info.beforeContentPadding)
-    return content - info.viewportSize.height
+/** "Go to top", once the list is past item [after]. It reads the scroll position itself, so only it is composed again. */
+@Composable
+private fun TopButton(list: LazyListState, after: Int, offered: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val reduced = LocalReducedMotion.current
+    val deep by remember(list, after) { derivedStateOf { list.firstVisibleItemIndex >= after } }
+    AnimatedVisibility(deep && offered, modifier, enter = EzMotion.edgeEnter(reduced), exit = EzMotion.edgeExit(reduced)) {
+        GlassIconButton(EzIcons.ArrowUp, "Go to top", onClick)
+    }
 }
 
 /** The plural the empty message uses: "No PDFs found", "No spreadsheets found". */

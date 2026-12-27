@@ -1,0 +1,8 @@
+# Compiled when the app is installed, so the first scrolls through the library don't wait for the compiler.
+# Written by hand; the profile that :baselineprofile generates from a device is added to these rules.
+HSPLcom/xfiles/design/**->**(**)**
+HSPLcom/xfiles/feature/library/**->**(**)**
+HSPLcom/xfiles/core/documents/File**->**(**)**
+HSPLdev/chrisbanes/haze/**->**(**)**
+Lcom/xfiles/design/**;
+Lcom/xfiles/feature/library/**;
