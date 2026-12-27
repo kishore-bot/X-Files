@@ -372,7 +372,6 @@ class LibraryViewModel @Inject constructor(
     }
 
     private fun discoverFiles() {
-        discoveryPending = false
         scan?.cancel()
         scan = viewModelScope.launch {
             mutableLibrary.value = mutableLibrary.value.copy(scanning = true, error = null)

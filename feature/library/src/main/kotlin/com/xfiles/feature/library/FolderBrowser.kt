@@ -18,8 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -34,7 +32,6 @@ import com.xfiles.design.EzShapes
 import com.xfiles.design.EzSpinner
 import com.xfiles.design.EzTopBar
 import com.xfiles.design.glassCard
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun FolderBrowser(
@@ -48,20 +45,15 @@ internal fun FolderBrowser(
     val contents = browse.contents
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         EzTopBar(browse.title, onBack) {
-            if (browse.loading && contents != null) {
+            if (rememberSlow(browse.loading && contents != null)) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { EzSpinner() }
             } else {
                 BarIconButton(EzIcons.Refresh, "Refresh folder", onRefresh)
             }
         }
         if (browse.loading && contents == null) {
-            // Most folders open at once; the loader must not blink for them.
-            val slow by produceState(false) {
-                delay(120)
-                value = true
-            }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (slow) LoadingMessage("Loading files…")
+                LoadingMessage("Loading files…")
             }
         }
         browse.error?.let { SearchNote(it, warning = true) }

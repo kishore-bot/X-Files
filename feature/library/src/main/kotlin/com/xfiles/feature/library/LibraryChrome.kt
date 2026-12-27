@@ -50,6 +50,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -104,6 +105,7 @@ import com.xfiles.design.rememberHaptics
 import com.xfiles.documents.DocumentKind
 import com.xfiles.documents.library.LibraryCategory
 import com.xfiles.documents.library.libraryCategories
+import kotlinx.coroutines.delay
 
 internal enum class HomeTab { Library, Recent, Bookmarks }
 
@@ -312,11 +314,25 @@ internal fun SearchNote(text: String, warning: Boolean = false) {
     )
 }
 
-/** The loader with a line that says what is loading. */
+/** True once [loading] has lasted a moment, so a loader doesn't blink for work that ends at once. */
+@Composable
+internal fun rememberSlow(loading: Boolean): Boolean {
+    val slow by produceState(false, loading) {
+        value = false
+        if (loading) {
+            delay(120)
+            value = true
+        }
+    }
+    return loading && slow
+}
+
+/** The loader with a line that says what is loading. Its space is kept until it shows. */
 @Composable
 internal fun LoadingMessage(text: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = EzSpacing.Gutter, vertical = 32.dp),
+        modifier.fillMaxWidth().alpha(if (rememberSlow(loading = true)) 1f else 0f)
+            .padding(horizontal = EzSpacing.Gutter, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
