@@ -65,6 +65,9 @@ internal const val RecentStripSize = 10
 /** Previews are decoded for about this size, so one bitmap serves the strip and the grid. */
 private val CardPreviewSize = 200.dp
 
+/** The most pixels on a side, so sharp screens keep about twice as many previews in the same memory. */
+private const val MaxCardPreviewPx = 512
+
 /** A large plain heading with an optional count, a busy spinner and trailing controls. */
 @Composable
 internal fun LibraryHeading(
@@ -193,7 +196,7 @@ internal fun FileCard(
 /** The picture, video frame or first page, filling the card; otherwise the type's badge on its own colour. */
 @Composable
 private fun CardPreview(file: FileEntry) {
-    val image = rememberThumbnail(file, with(LocalDensity.current) { CardPreviewSize.roundToPx() })
+    val image = rememberThumbnail(file, with(LocalDensity.current) { CardPreviewSize.roundToPx() }.coerceAtMost(MaxCardPreviewPx))
     if (image != null) {
         Image(
             image,
