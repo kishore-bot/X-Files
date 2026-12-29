@@ -150,6 +150,8 @@ class LibraryViewModel @Inject constructor(
     fun addFolder(uri: Uri, replacing: Uri? = null) = loadSavedLibrary {
         folders.link(uri, replacing)
         lastDiscovery = null
+        // The saved snapshot has no files for a folder linked just now: scan it so they show right away.
+        discoveryPending = true
     }
 
     fun removeFolder(uri: Uri) = loadSavedLibrary {
