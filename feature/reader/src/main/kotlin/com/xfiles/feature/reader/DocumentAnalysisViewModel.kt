@@ -124,10 +124,20 @@ class DocumentAnalysisViewModel @Inject constructor(
     private val pendingLeave = MutableStateFlow<Leave?>(null)
     val confirmDiscardEdits = pendingLeave.map { it != null }
 
+    private var officeWork = false
+
+    /** Find and replace has its own view model, so the reader reports whether it holds edits that are not saved. */
+    fun reportOfficeWork(held: Boolean) {
+        officeWork = held
+    }
+
+    /** True when the open document has edits or annotations that are in no saved copy. */
+    val hasUnsavedEdits: Boolean get() = structuredEdits.state.value.unsaved || officeWork
+    private val hasUnsavedWork: Boolean get() = hasUnsavedEdits || markup.value.marks.isNotEmpty()
+
     private fun canLeave(request: Leave): Boolean {
-        val edit = structuredEdits.state.value
-        if (markup.value.saving || edit.busy || pendingLeave.value != null) return false
-        if (!edit.unsaved) return true
+        if (markup.value.saving || structuredEdits.state.value.busy || pendingLeave.value != null) return false
+        if (!hasUnsavedWork) return true
         pendingLeave.value = request
         return false
     }
@@ -139,6 +149,8 @@ class DocumentAnalysisViewModel @Inject constructor(
         pendingLeave.value = null
         if (!discard) return false
         structuredEdits.close()
+        discardMarkup()
+        officeWork = false
         when (request) {
             is Leave.Open -> return open(request.uri, request.page, request.password)
             Leave.ReturnToArchive -> popNested()

@@ -108,6 +108,8 @@ fun ReaderScreen(
     rotationOf: (String) -> Int = { 0 },
     onRotate: (String) -> Unit = {},
     onEditedPreview: (FilePreview?) -> Unit = {},
+    /** Whether find and replace holds edits that leaving the document would lose. */
+    onOfficeWork: (Boolean) -> Unit = {},
     /** Opens the text file at the URI in the editor, which reads its bytes for encoding detection. */
     onEditFile: ((Uri, String) -> Unit)? = null,
     /** Cell and slide editing for the open spreadsheet or presentation. */
@@ -214,10 +216,18 @@ fun ReaderScreen(
     }
     val closeReader: () -> Unit = {
         if (!markup.saving) {
-            if (markup.marks.isNotEmpty()) onEvent(ReaderUiEvent.SetConfirmDiscard(true)) else if (!onNestedBack()) onBack()
+            if (!onNestedBack()) onBack()
         }
     }
-    BackHandler(enabled = markup.marks.isNotEmpty() || markup.saving || structuredUi.unsaved || structuredUi.busy, onBack = closeReader)
+    val office: OfficeFindReplaceViewModel = hiltViewModel()
+    val officeWork by office.holdsWork.collectAsState(false)
+    LaunchedEffect(documentKey) { office.showing(documentKey) }
+    LaunchedEffect(officeWork) { onOfficeWork(officeWork) }
+    // Leaving with unsaved work asks first; the view model holds the request and the app shows the question.
+    BackHandler(
+        enabled = markup.marks.isNotEmpty() || markup.saving || structuredUi.unsaved || structuredUi.busy || officeWork,
+        onBack = closeReader,
+    )
     BackHandler(enabled = ui.showGrid, onBack = { onEvent(ReaderUiEvent.SetGrid(false)) })
     // Picture-in-Picture shows only the picture: no bars, hints or panels, and no margins.
     val inPip by LocalMediaPip.current.isInPictureInPicture.collectAsStateWithLifecycle()
@@ -526,14 +536,6 @@ fun ReaderScreen(
                 onEvent(ReaderUiEvent.SetPageStyleSheet(false))
             },
             onDismiss = { onEvent(ReaderUiEvent.SetPageStyleSheet(false)) },
-        )
-    }
-    if (ui.confirmDiscard && !filyOpen) {
-        EzAlertDialog(
-            onDismissRequest = { onEvent(ReaderUiEvent.SetConfirmDiscard(false)) },
-            title = { Text("Discard unsaved annotations?") },
-            dismissButton = { TextButton(onClick = { onEvent(ReaderUiEvent.SetConfirmDiscard(false)) }) { Text("Keep editing") } },
-            confirmButton = { TextButton(onClick = onBack) { Text("Discard") } },
         )
     }
 }
