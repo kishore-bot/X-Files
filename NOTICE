@@ -9,7 +9,7 @@ It includes or downloads the following third-party components, each under its ow
   is supplied by Google (https://docs.cloud.google.com/translate/attribution).
 - Material Symbols icons (https://github.com/google/material-design-icons), licensed under the
   Apache License 2.0; see core/designsystem/src/main/kotlin/com/xfiles/design/EzIcons.kt.
-- FFmpeg audio decoders (built by scripts/build-ffmpeg.sh), licensed under the GNU Lesser General
+- FFmpeg audio and MPEG-4 video decoders (built by scripts/build-ffmpeg.sh), licensed under the GNU Lesser General
   Public License v2.1 or later. Only the LGPL configuration is used; see https://ffmpeg.org/legal.html.
 - Caladea font (feature/reader/src/main/res/font), licensed under the SIL Open Font License 1.1;
   see feature/reader/src/main/assets/doc-fonts/Caladea-OFL.txt.

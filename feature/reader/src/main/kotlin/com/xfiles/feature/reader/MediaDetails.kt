@@ -51,7 +51,7 @@ internal fun MediaDetailsSheet(
             hdrDisplay?.let { add("Display capabilities" to it) }
             if (state.color.hdr || output.hasHdr10PlusMetadata) add("HDR output" to "Unverified")
         }
-        output.videoDecoder?.let { add("Video decoder" to it) }
+        (output.videoDecoder ?: output.lastVideoDecoder.takeIf { state.failed })?.let { add("Video decoder" to it) }
         output.audioDecoder?.let { add("Audio decoder" to it) }
         add("FFmpeg" to (output.ffmpegVersion ?: "Unavailable in this install"))
         output.route?.let { add("System media route" to it) }
@@ -61,6 +61,7 @@ internal fun MediaDetailsSheet(
         output.spatial?.let { add("Spatial audio" to it) }
         if (output.headTrackingAvailable) add("Head tracking" to "Available")
         state.playbackError?.let { add("Playback error" to it) }
+        state.playbackErrorCause?.let { add("Error cause" to it) }
         state.audioTracks.forEach { track ->
             val source = track.group.getTrackFormat(0)
             val description = listOfNotNull(
