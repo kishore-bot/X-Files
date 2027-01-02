@@ -1,6 +1,8 @@
 package com.xfiles.documentengine
 
+import com.xfiles.documents.PdfProtectionOutcome
 import com.xfiles.documents.parsePdfPageSelection
+import com.xfiles.documents.statusLine
 import com.xfiles.engine.ffi.NativePdfPageEdit
 import com.xfiles.engine.ffi.NativePdfSource
 import com.xfiles.engine.ffi.NativePdfToolListener
@@ -31,7 +33,20 @@ sealed interface PdfOperation {
 /** A page of the source (zero-based) and its extra clockwise turn, in multiples of 90. */
 data class PdfPageEdit(val page: Int, val rotation: Int = 0)
 
-data class PdfRewriteReport(val pages: Int, val droppedMetadata: Boolean, val signedSource: Boolean, val archivalSource: Boolean)
+data class PdfRewriteReport(
+    val pages: Int,
+    val droppedMetadata: Boolean,
+    val signedSource: Boolean,
+    val archivalSource: Boolean,
+    /** What happened to the sources' protection on the result. */
+    val protection: PdfProtectionOutcome,
+    /** The sources' limits (printing, changing, ...) are written into the result. */
+    val restrictionsKept: Boolean,
+) {
+    /** What happened to the protection, in words. Null when the sources weren't protected. */
+    val protectionNote: String? get() = protection.statusLine(restrictionsKept)
+}
+
 class InvalidPdfSelection(val pageCount: Int) : IllegalArgumentException()
 class PdfPasswordRequired(val wrong: Boolean) : IllegalArgumentException()
 
@@ -68,6 +83,8 @@ suspend fun rewritePdf(
                 dropped.pageLabels || dropped.attachments || dropped.links > 0u,
             signedSource = information.any { it.isSigned },
             archivalSource = information.any { it.archival },
+            protection = report.protection.toShared(),
+            restrictionsKept = report.restrictionsKept,
         )
     } catch (_: ReadException.PasswordRequired) {
         throw PdfPasswordRequired(wrong = false)

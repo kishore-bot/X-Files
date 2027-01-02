@@ -66,7 +66,7 @@ private fun PdfProtectionChoice.toNative(): NativeProtectionChoice = when (this)
     PdfProtectionChoice.Aes256 -> NativeProtectionChoice.AES256
 }
 
-private fun NativeProtectionOutcome.toShared(): PdfProtectionOutcome = when (this) {
+internal fun NativeProtectionOutcome.toShared(): PdfProtectionOutcome = when (this) {
     NativeProtectionOutcome.NOT_PROTECTED -> PdfProtectionOutcome.NotProtected
     NativeProtectionOutcome.KEPT -> PdfProtectionOutcome.Kept
     NativeProtectionOutcome.UPGRADED -> PdfProtectionOutcome.Upgraded
@@ -198,6 +198,8 @@ suspend fun splitPdf(
                 dropped.pageLabels || dropped.attachments || dropped.links > 0u,
             signedSource = false,
             archivalSource = false,
+            protection = report.protection.toShared(),
+            restrictionsKept = report.restrictionsKept,
         )
     }
 }

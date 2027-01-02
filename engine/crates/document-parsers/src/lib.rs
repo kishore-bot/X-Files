@@ -75,8 +75,8 @@ pub use pdf_annot::{
 pub use pdf_crypt::CryptAlgorithm;
 pub use pdf_tools::{
     PdfDropped, PdfPagePick, PdfProtection, PdfProtectionChoice, PdfProtectionOutcome, PdfToolInfo, PdfToolObserver,
-    PdfToolOp, PdfToolReport, PdfToolSource, ProtectionPlan, inspect_for_tools, inspect_protection, plan_protection,
-    run_pdf_tool, verify_pdf_tool_output,
+    PdfToolOp, PdfToolReport, PdfToolSource, ProtectionPlan, inspect_for_tools, inspect_protection,
+    plan_combined_protection, plan_protection, run_pdf_tool, run_pdf_tool_protected, verify_pdf_tool_output,
 };
 pub use pdf_tools_compress::{PdfCompressReport, compress_pdf, compress_pdf_with_quality};
 pub use pdf_tools_images::PdfImageQuality;

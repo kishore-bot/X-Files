@@ -15,9 +15,10 @@ use document_core::{
     Session, Shape, Span,
 };
 use document_parsers::{
-    PdfAnnotation, PdfDropped, PdfInkStyle, PdfPagePick, PdfToolInfo, PdfToolObserver, PdfToolOp, PdfToolReport,
-    PdfToolSource, append_annotations, inspect_for_tools, inspect_pdf, run_pdf_tool, verify_appended,
-    verify_pdf_tool_output, read_signatures,
+    PdfAnnotation, PdfDropped, PdfInkStyle, PdfPagePick, PdfProtectionOutcome, PdfToolInfo, PdfToolObserver, PdfToolOp,
+    PdfToolReport, PdfToolSource, ProtectionPlan, append_annotations, inspect_for_tools, inspect_pdf,
+    inspect_protection, plan_combined_protection, run_pdf_tool_protected, verify_appended, verify_pdf_tool_output,
+    read_signatures,
 };
 use zeroize::Zeroizing;
 
@@ -53,6 +54,8 @@ mod pdf_text_layer;
 mod archive;
 mod subtitle;
 mod office_edit;
+
+pub use pdf_tools_ext::{NativePdfPageRange, NativeProtectionOutcome, pdf_tool_split};
 
 /// Caller-supplied limits; `0` selects the engine default for that field.
 #[derive(Debug, Clone, Copy, Default, uniffi::Record)]
@@ -918,6 +921,11 @@ pub struct NativePdfToolReport {
     pub page_count: u32,
     pub total_len: u64,
     pub dropped: NativePdfDropped,
+    /// What happened to the sources' protection when the result is made from their pages.
+    /// `NotProtected` for the tools that set or remove a password themselves.
+    pub protection: NativeProtectionOutcome,
+    /// The sources' limits (printing, changing, ...) are written into the result.
+    pub restrictions_kept: bool,
 }
 
 impl From<PdfToolInfo> for NativePdfToolInfo {
@@ -946,9 +954,15 @@ impl From<PdfDropped> for NativePdfDropped {
     }
 }
 
-impl From<PdfToolReport> for NativePdfToolReport {
-    fn from(report: PdfToolReport) -> Self {
-        Self { page_count: report.page_count, total_len: report.bytes, dropped: report.dropped.into() }
+impl NativePdfToolReport {
+    fn from_engine(report: PdfToolReport, protection: PdfProtectionOutcome, restrictions_kept: bool) -> Self {
+        Self {
+            page_count: report.page_count,
+            total_len: report.bytes,
+            dropped: report.dropped.into(),
+            protection: protection.into(),
+            restrictions_kept,
+        }
     }
 }
 
@@ -982,9 +996,30 @@ pub fn pdf_tool_inspect(source: NativePdfSource) -> Result<NativePdfToolInfo, Re
     Ok(inspect_for_tools(file, password.as_ref().map(|p| p.as_str()))?.into())
 }
 
+/// The protection the result of `op` takes over from its sources, or none for an op that sets or
+/// removes the password itself.
+fn plan_for_sources(
+    inputs: &[PdfToolSource<File>],
+    op: &PdfToolOp,
+) -> Result<(Option<ProtectionPlan>, PdfProtectionOutcome), ReadError> {
+    if !op.keeps_protection() {
+        return Ok((None, PdfProtectionOutcome::NotProtected));
+    }
+    let mut facts = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        let password = input.password.as_ref().map(|p| p.as_str());
+        let reader = input.reader.try_clone().map_err(EngineError::from)?;
+        facts.push((inspect_protection(reader, password)?, password));
+    }
+    Ok(plan_combined_protection(&facts)?)
+}
+
 /// Rewrites PDFs into `target_path`, a private file, re-reads the result to
 /// check it, and removes it on any failure. The sources are only read, and
 /// every descriptor is owned by the engine from here, even on failure.
+///
+/// A result made from a protected source's pages is protected like it; the
+/// report says how. Only `RemovePassword` and `PrintCopy` write a plain file.
 #[uniffi::export]
 pub fn pdf_tool_run(
     sources: Vec<NativePdfSource>,
@@ -1021,23 +1056,25 @@ pub fn pdf_tool_run(
         NativePdfToolOp::PrintCopy => PdfToolOp::PrintCopy,
     };
     let mut observer = ListenerObserver(listener);
-    let result = (|| -> Result<PdfToolReport, ReadError> {
+    let result = (|| -> Result<NativePdfToolReport, ReadError> {
+        let (plan, outcome) = plan_for_sources(&inputs, &op)?;
         let mut target = std::io::BufWriter::new(File::create(&target_path).map_err(EngineError::from)?);
-        let report = run_pdf_tool(inputs, &op, &mut target, &mut observer)?;
+        let report = run_pdf_tool_protected(inputs, &op, plan.as_ref(), &mut target, &mut observer)?;
         let target = target.into_inner().map_err(|e| EngineError::from(e.into_error()))?;
         target.sync_all().map_err(EngineError::from)?;
         drop(target);
         let password = match &op {
             PdfToolOp::AddPassword { password } => Some(password.as_str()),
-            _ => None,
+            _ => plan.as_ref().and_then(|plan| plan.user_password()),
         };
         verify_pdf_tool_output(open_for_read(&target_path)?, password, report.page_count)?;
-        Ok(report)
+        let restrictions_kept = plan.as_ref().is_some_and(|plan| plan.keeps_restrictions());
+        Ok(NativePdfToolReport::from_engine(report, outcome, restrictions_kept))
     })();
     if result.is_err() {
         std::fs::remove_file(&target_path).ok();
     }
-    Ok(result?.into())
+    result
 }
 
 /// Replaces every occurrence of `find_text` with `replace_text` in a DOCX or
