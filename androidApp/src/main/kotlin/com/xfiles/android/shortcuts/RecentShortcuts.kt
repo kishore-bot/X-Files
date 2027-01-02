@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.xfiles.android.AppLock
 import com.xfiles.android.R
 import com.xfiles.android.widget.WidgetActions
 import com.xfiles.android.widget.WidgetEntryPoint
@@ -40,9 +41,18 @@ internal fun Application.keepRecentShortcutsCurrent() {
     }
 }
 
-/** Replaces the dynamic shortcuts; an empty list removes them. A refused update never crashes the app. */
+/** Publishes again after the app lock was turned on or off. */
+internal fun refreshRecentShortcuts(context: Context) {
+    val documents = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java).documents()
+    publish(context.applicationContext, documents.recents.value.take(RECENT_SHORTCUT_COUNT))
+}
+
+/**
+ * Replaces the dynamic shortcuts; an empty list removes them. A refused update never crashes the app.
+ * With the app lock on there are none: the launcher shows their file names without asking for it.
+ */
 internal fun publish(context: Context, files: List<FileEntry>) {
-    val shortcuts = files.map { file ->
+    val shortcuts = (if (AppLock.isEnabled(context)) emptyList() else files).map { file ->
         ShortcutInfoCompat.Builder(context, "recent_" + file.uri.toString().hashCode().toString(16))
             .setShortLabel(file.name)
             .setLongLabel(file.name)
