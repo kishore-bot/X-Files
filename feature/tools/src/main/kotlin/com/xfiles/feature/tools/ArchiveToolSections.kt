@@ -129,7 +129,8 @@ internal fun LazyListScope.extractEntries(
         }
     }
     if (state.needsPassword) item("extract-password") { archivePassword(state, onEvent) }
-    items(files, key = { it.name }) { entry ->
+    // Prefixed: a file may be called "archive" or "error", which are keys of this list's own rows.
+    items(files, key = { "entry:${it.name}" }) { entry ->
         EzListItem(
             title = entry.name,
             supporting = formatBytes(entry.size),

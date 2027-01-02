@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity() {
                         com.xfiles.design.EzDialog(
                             onDismissRequest = { navigator.resolveStructuredEdits(discard = false) },
                             title = "Discard unsaved changes?",
-                            text = "To keep your changes, return to the document and choose Save edited copy in viewer settings.",
+                            text = "To keep your changes, return to the document and save a copy first.",
                             destructive = true,
                             confirmText = "Discard changes",
                             onConfirm = { navigator.resolveStructuredEdits(discard = true) },
@@ -363,7 +363,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                         )
-                        if (showFily && !inPip) FilyOverlay(navigator, { displayedFiles }, { selectedFiles }, onDismiss = { showFily = false })
+                        // Never behind the lock: Fily listens, and reads answers about files aloud.
+                        if (showFily && !inPip && !appLock.locked) FilyOverlay(navigator, { displayedFiles }, { selectedFiles }, onDismiss = { showFily = false })
                         if (!inPip && !showFily) CrashReportPrompt(crashReportViewModel)
                         // The screen name only (never a file name), for the crash report.
                         SideEffect(navigator.top) { CrashBreadcrumbs.screen = (navigator.top as? Route)?.toString() }
@@ -578,6 +579,7 @@ class MainActivity : ComponentActivity() {
             rotationOf = analysis::rotationOf,
             onRotate = analysis::rotate,
             onEditedPreview = analysis::showEditedPreview,
+            onOfficeWork = analysis::reportOfficeWork,
             onAttachScroll = analysis::attachViewerScroll,
             onAttachPdfPage = analysis::attachVisiblePdfPage,
         )
@@ -623,7 +625,7 @@ class MainActivity : ComponentActivity() {
                 closeDocument = {
                     val markup = analysis.markup.value
                     val edits = analysis.structuredEdits.state.value
-                    if (markup.marks.isEmpty() && !markup.saving && !edits.unsaved && !edits.busy && navigator.top == Route.Reader) {
+                    if (markup.marks.isEmpty() && !markup.saving && !analysis.hasUnsavedEdits && !edits.busy && navigator.top == Route.Reader) {
                         navigator.back()
                     }
                     navigator.top != Route.Reader
@@ -657,7 +659,7 @@ class MainActivity : ComponentActivity() {
                 onDismiss = onDismiss,
             )
         } else {
-            VoiceAssistantSheet(voice, session, onDismiss = onDismiss)
+            VoiceAssistantSheet(voice, session, onDismiss = onDismiss, closeInBackground = appLock.enabled)
         }
     }
 

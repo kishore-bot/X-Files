@@ -372,6 +372,9 @@ class ConvertViewModel @Inject constructor(
         mutableState.update { it.copy(busy = false, progress = null) }
     }
 
+    /** True while leaving would delete scanned pages that are in no saved PDF yet. */
+    fun holdsScans(): Boolean = state.value.run { tool == ConvertTool.ScanToPdf && pictures.isNotEmpty() && output !is ConvertOutput.Done }
+
     fun close() {
         cancel()
         val current = state.value

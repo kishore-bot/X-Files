@@ -248,7 +248,7 @@ private fun ConvertResultCard(output: ConvertOutput) {
     when (output) {
         is ConvertOutput.Pdf -> ReadyCard(
             title = "Ready to save · ${output.pdf.pages} ${if (output.pdf.pages == 1) "page" else "pages"}",
-            notes = listOfNotNull(output.notice),
+            notes = listOfNotNull(output.notice, output.pdf.protectionNote),
         )
         is ConvertOutput.Text -> SelectionContainer {
             Text(

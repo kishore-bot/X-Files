@@ -7,11 +7,11 @@ buildscript {
             when ("${requested.group}:${requested.name}") {
                 "org.bouncycastle:bcprov-jdk18on",
                 "org.bouncycastle:bcpkix-jdk18on",
-                "org.bouncycastle:bcutil-jdk18on" -> useVersion("1.85")
-                "org.bitbucket.b_c:jose4j" -> useVersion("0.9.6")
+                "org.bouncycastle:bcutil-jdk18on" -> useVersion("1.87")
+                "org.bitbucket.b_c:jose4j" -> useVersion("0.9.7")
                 "org.jdom:jdom2" -> useVersion("2.0.6.1")
-                "org.apache.commons:commons-lang3" -> useVersion("3.18.0")
-                "com.google.guava:guava" -> useVersion("33.7.2-jre")
+                "org.apache.commons:commons-lang3" -> useVersion("3.22.0")
+                "com.google.guava:guava" -> useVersion("33.8.0-jre")
             }
         }
     }
@@ -41,15 +41,17 @@ subprojects {
         resolutionStrategy.eachDependency {
             when ("${requested.group}:${requested.name}") {
                 // CVE in the JCE provider used by PDF and ZIP crypto; move the PKIX helper with it.
-                "org.bouncycastle:bcprov-jdk18on", "org.bouncycastle:bcpkix-jdk18on" -> useVersion("1.85")
-                "com.squareup.wire:wire-runtime" -> useVersion("6.4.5")
-                "org.bitbucket.b_c:jose4j" -> useVersion("0.9.6")
+                "org.bouncycastle:bcprov-jdk18on", "org.bouncycastle:bcpkix-jdk18on" -> useVersion("1.87")
+                "com.squareup.wire:wire-runtime" -> useVersion("6.4.7")
+                // ML Kit Translate still asks for 3.0.0, which accepts some wrong certificates.
+                "com.squareup.okhttp3:okhttp" -> useVersion("4.12.1")
+                "org.bitbucket.b_c:jose4j" -> useVersion("0.9.7")
                 "org.jdom:jdom2" -> useVersion("2.0.6.1")
-                "org.apache.commons:commons-lang3" -> useVersion("3.18.0")
-                "org.apache.httpcomponents:httpclient" -> useVersion("4.5.13")
+                "org.apache.commons:commons-lang3" -> useVersion("3.22.0")
+                "org.apache.httpcomponents:httpclient" -> useVersion("4.5.14")
                 // Guava ships -jre and -android flavours under the same number; keep whichever is requested.
                 "com.google.guava:guava" ->
-                    useVersion(if (requested.version?.endsWith("-android") == true) "33.7.2-android" else "33.7.2-jre")
+                    useVersion(if (requested.version?.endsWith("-android") == true) "33.8.0-android" else "33.8.0-jre")
             }
         }
     }

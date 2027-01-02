@@ -93,6 +93,18 @@ pub enum PdfToolOp {
     },
 }
 
+impl PdfToolOp {
+    /// True when the result is a new file made from the sources' pages, so a password or limits
+    /// they carry belong on it too (see [`plan_combined_protection`]). The others set or lift the
+    /// protection themselves.
+    pub fn keeps_protection(&self) -> bool {
+        matches!(
+            self,
+            Self::Merge | Self::Rebuild { .. } | Self::Reorder { .. } | Self::InsertPages { .. } | Self::Resize { .. }
+        )
+    }
+}
+
 /// What the caller asks for the protection of a result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PdfProtectionChoice {
@@ -326,6 +338,36 @@ pub fn plan_protection(
     Ok((Some(plan), outcome))
 }
 
+/// Decides how a result made from several sources is protected. Each source comes with the
+/// password it was opened with.
+///
+/// One protected source keeps its own protection. With more than one, the result can still have
+/// only one password: the first source that needs one to open supplies it, every source's limits
+/// apply, and the algorithm is AES-256, so no source ends up under a weaker one than it had.
+pub fn plan_combined_protection(
+    sources: &[(PdfProtection, Option<&str>)],
+) -> Result<(Option<ProtectionPlan>, PdfProtectionOutcome)> {
+    let protected: Vec<_> =
+        sources.iter().filter(|(facts, _)| facts.encrypted && (facts.restricted || !facts.user_password_empty)).collect();
+    let lead = protected.iter().find(|(facts, _)| !facts.user_password_empty).or(protected.first());
+    let Some((lead, password)) = lead else {
+        let encrypted = sources.iter().any(|(facts, _)| facts.encrypted);
+        let outcome =
+            if encrypted { PdfProtectionOutcome::SavedWithoutProtection } else { PdfProtectionOutcome::NotProtected };
+        return Ok((None, outcome));
+    };
+    let mut facts = *lead;
+    for (other, _) in &protected {
+        if other.restricted {
+            facts.permissions &= other.permissions;
+            facts.restricted = true;
+        }
+        facts.encrypt_metadata |= other.encrypt_metadata;
+    }
+    let choice = if protected.len() > 1 { PdfProtectionChoice::Aes256 } else { PdfProtectionChoice::SameAsOriginal };
+    plan_protection(&facts, choice, *password)
+}
+
 /// 32 random bytes as 64 hex digits: an owner password nobody is given.
 fn random_owner() -> Result<Zeroizing<String>> {
     let mut bytes = Zeroizing::new([0u8; 32]);
@@ -337,10 +379,23 @@ fn random_owner() -> Result<Zeroizing<String>> {
     Ok(Zeroizing::new(text))
 }
 
-/// Writes the result of `op` to `out`. The sources are only read.
+/// Writes the result of `op` to `out`. The sources are only read. The result is plain unless `op`
+/// itself protects it: see [`run_pdf_tool_protected`] to keep what the sources had.
 pub fn run_pdf_tool<R: Read + Seek, W: Write>(
     sources: Vec<PdfToolSource<R>>,
     op: &PdfToolOp,
+    out: &mut W,
+    observer: &mut dyn PdfToolObserver,
+) -> Result<PdfToolReport> {
+    run_pdf_tool_protected(sources, op, None, out, observer)
+}
+
+/// As [`run_pdf_tool`], with the result protected as `plan` says while it is written, so no
+/// unprotected copy ever exists. `AddPassword` and `Protect` bring their own protection.
+pub fn run_pdf_tool_protected<R: Read + Seek, W: Write>(
+    sources: Vec<PdfToolSource<R>>,
+    op: &PdfToolOp,
+    plan: Option<&ProtectionPlan>,
     out: &mut W,
     observer: &mut dyn PdfToolObserver,
 ) -> Result<PdfToolReport> {
@@ -351,7 +406,10 @@ pub fn run_pdf_tool<R: Read + Seek, W: Write>(
     let encryptor = match op {
         PdfToolOp::AddPassword { password } => Some(new_encryptor(password)?),
         PdfToolOp::Protect { plan } => Some(Encryptor::with_spec(&plan.spec(&file_id))?),
-        _ => None,
+        _ => match plan {
+            Some(plan) => Some(Encryptor::with_spec(&plan.spec(&file_id))?),
+            None => None,
+        },
     };
     let mut opened = Vec::with_capacity(sources.len());
     for source in sources {
@@ -494,10 +552,10 @@ fn new_encryptor(password: &str) -> Result<Encryptor> {
     Encryptor::new(password)
 }
 
-/// The output of every operation carries no limits, whichever bit the operation
-/// itself needs, so any limit a file sets would be stripped by saving a copy.
-/// Without the owner password that's refused. It's a password error, because
-/// the owner password is the way forward; the message says so.
+/// A file that sets any limit is only rewritten for its owner, whichever bit the
+/// operation itself needs: `run_pdf_tool` writes a plain file unless it is given
+/// a plan, so the limits must be the owner's to lift. It's a password error,
+/// because the owner password is the way forward; the message says so.
 fn check_permissions<R: Read + Seek>(file: &PdfFile<R>, op: &PdfToolOp) -> Result<()> {
     let Some(crypt) = &file.crypt else { return Ok(()) };
     if crypt.is_owner || matches!(op, PdfToolOp::Unlock) {
@@ -542,7 +600,7 @@ fn check_permissions<R: Read + Seek>(file: &PdfFile<R>, op: &PdfToolOp) -> Resul
         PdfToolOp::AddPassword { .. } => {
             refused(format!("This PDF restricts {list}, and a new password would replace that."))
         }
-        _ => refused(format!("This PDF restricts {list}, and the new file wouldn't keep those limits.")),
+        _ => refused(format!("This PDF restricts {list}, so only its owner can make a new file from it.")),
     }
 }
 

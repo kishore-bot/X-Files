@@ -185,7 +185,7 @@ private fun jsonContainerPaths(root: JsonElement): Set<String> {
         when (value) {
             is JsonObject -> {
                 paths.add(path)
-                value.forEach { (name, child) -> walk("$path.$name", child) }
+                value.forEach { (name, child) -> walk(jsonChildPath(path, name), child) }
             }
             is JsonArray -> {
                 paths.add(path)
@@ -198,6 +198,13 @@ private fun jsonContainerPaths(root: JsonElement): Set<String> {
     return paths
 }
 
+/**
+ * The path of member [name]. Rows are keyed by path, so no two may be equal: a name with a dot or bracket in it is
+ * quoted, or `{"a": {"b": 1}, "a.b": 2}` would have two rows called `$.a.b`.
+ */
+private fun jsonChildPath(path: String, name: String): String =
+    if (name.any { it in ".[]\"" }) "$path[${JsonPrimitive(name)}]" else "$path.$name"
+
 private class JsonRow(val path: String, val key: String?, val value: JsonElement, val depth: Int)
 
 private fun jsonRows(root: JsonElement, expanded: Set<String>): Sequence<JsonRow> = sequence {
@@ -205,7 +212,7 @@ private fun jsonRows(root: JsonElement, expanded: Set<String>): Sequence<JsonRow
         yield(JsonRow(path, key, value, depth))
         if (path !in expanded) return
         when (value) {
-            is JsonObject -> value.forEach { (name, child) -> visit("$path.$name", name, child, depth + 1) }
+            is JsonObject -> value.forEach { (name, child) -> visit(jsonChildPath(path, name), name, child, depth + 1) }
             is JsonArray -> value.forEachIndexed { index, child -> visit("$path[$index]", "$index", child, depth + 1) }
             else -> Unit
         }

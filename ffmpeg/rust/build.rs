@@ -41,6 +41,9 @@ fn main() {
     }
     // 16 KB pages for Android 15+ devices. -Bsymbolic on arm64 matches the bridge this replaces.
     println!("cargo:rustc-cdylib-link-arg=-Wl,-z,max-page-size=16384");
+    // A function that no linked library has must fail here. Otherwise the phone refuses the whole bridge, and FFmpeg
+    // audio goes with it.
+    println!("cargo:rustc-cdylib-link-arg=-Wl,--no-undefined");
     if arch == "aarch64" {
         println!("cargo:rustc-cdylib-link-arg=-Wl,-Bsymbolic");
     }
@@ -100,6 +103,7 @@ fn main() {
         .allowlist_type("SwrContext")
         .allowlist_type("AVCodecID")
         .allowlist_type("AVSampleFormat")
+        .allowlist_type("AVPixelFormat")
         .allowlist_var("AV_INPUT_BUFFER_PADDING_SIZE")
         .allowlist_var("AV_EF_IGNORE_ERR")
         .generate()
@@ -116,7 +120,7 @@ fn ffmpeg_root() -> PathBuf {
     match env::var_os("FFMPEG_DIR") {
         Some(dir) => PathBuf::from(dir),
         None => Path::new(&env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"))
-            .join("../../.cache/ffmpeg-7.1.2"),
+            .join("../../.cache/ffmpeg-8.1.4"),
     }
 }
 

@@ -64,6 +64,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.xfiles.design.LocalEzPalette
 import com.xfiles.design.glassPanel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xfiles.design.EzColors
 import com.xfiles.design.EzIcons
@@ -78,9 +80,13 @@ import com.xfiles.fily.FilySession
 import com.xfiles.fily.SpeechLanguageSupport
 import kotlinx.coroutines.delay
 
-/** Fily's dock: a glass panel at the bottom with the live state, what was heard and said, and Fily itself. */
+/**
+ * Fily's dock: a glass panel at the bottom with the live state, what was heard and said, and Fily itself.
+ * With [closeInBackground], for an app that locks, leaving the app ends the conversation: the mic and the voice stop
+ * at once, not when the screen is next drawn.
+ */
 @Composable
-fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismiss: () -> Unit) {
+fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismiss: () -> Unit, closeInBackground: Boolean = false) {
     val context = LocalContext.current
     val enabled by viewModel.access.enabled.collectAsStateWithLifecycle()
     val contents by viewModel.access.contentAccess.collectAsStateWithLifecycle()
@@ -191,6 +197,7 @@ fun VoiceAssistantSheet(viewModel: FilyViewModel, session: FilySession, onDismis
         viewModel.stop()
         onDismiss()
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (closeInBackground) close() }
 
     fun tapRobot() {
         when {

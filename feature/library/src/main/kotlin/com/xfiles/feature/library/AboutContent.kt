@@ -21,8 +21,9 @@ val PrivacyPromises: List<String> = listOf(
         "These, and reports about Fily’s replies, are stored in Google Firebase.",
     "Xfiles also goes online to download the Fily model from GitHub when you ask for it. In versions installed from GitHub, " +
         "“Check for updates” contacts GitHub too. Your phone’s speech service may download a language pack when you ask for one.",
-    "Google ML Kit reads text in images on this phone. It sends Google technical data such as the phone model, app version, " +
-        "performance and errors, but not the images or their text.",
+    "Google ML Kit reads text in images, scans codes and translates text on this phone. It downloads a language from Google when " +
+        "a translation needs one. It sends Google technical data such as the phone model, app version, performance and errors, " +
+        "but not the images, their text or the text you translate.",
     "On Android 16 and later, an assistant app your phone allows can find and open files through Xfiles while Fily is on. " +
         "It can also get their text if Fily may read file contents. You can turn off either in Fily settings.",
 )
@@ -65,8 +66,8 @@ val Licences: List<Licence> = listOf(
     ),
     Licence("Media3 FFmpeg extension (Java sources; JNI bridge ported to Rust)", "Apache License 2.0"),
     Licence(
-        "FFmpeg 7.1.2 audio decoders (libavcodec, libavutil, libswresample), built unmodified as separate shared libraries " +
-            "that can be replaced; source: ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz, build script: scripts/build-ffmpeg.sh",
+        "FFmpeg 8.1.4 audio and MPEG-4 video decoders (libavcodec, libavutil, libswresample), built unmodified as separate shared libraries " +
+            "that can be replaced; source: ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz, build script: scripts/build-ffmpeg.sh",
         "GNU Lesser General Public License 2.1 or later",
     ),
     Licence("Dagger Hilt", "Apache License 2.0"),

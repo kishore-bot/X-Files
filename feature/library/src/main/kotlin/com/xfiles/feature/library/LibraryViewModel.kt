@@ -97,6 +97,7 @@ class LibraryViewModel @Inject constructor(
     private var lastDiscovery: Long? = null
     /** How long the last discovery counts as recent; shorter when a folder could not be read. */
     private var discoveryInterval = SEARCH_DISCOVERY_INTERVAL
+    /** A discovery pass is still owed: one was asked for, or started and has not finished. */
     private var discoveryPending = false
     private var queryJob: Job? = null
     private var indexJob: Job? = null
@@ -147,14 +148,12 @@ class LibraryViewModel @Inject constructor(
         if (recentsLoaded.value) viewModelScope.launch { documents.loadRecents() }
     }
 
-    /** Links the folder, then reads its files; the library shows as loading from the start. */
-    fun addFolder(uri: Uri, replacing: Uri? = null) {
-        mutableLibrary.value = library.value.copy(scanning = true, error = null)
-        loadSavedLibrary {
-            folders.link(uri, replacing)
-            lastDiscovery = null
-            discoveryPending = true
-        }
+    /** The saved list has no files of a new folder yet, so linking one is followed by a discovery pass. */
+    fun addFolder(uri: Uri, replacing: Uri? = null) = loadSavedLibrary {
+        mutableLibrary.value = mutableLibrary.value.copy(scanning = true, error = null)
+        folders.link(uri, replacing)
+        lastDiscovery = null
+        discoveryPending = true
     }
 
     fun removeFolder(uri: Uri) = loadSavedLibrary {
@@ -363,8 +362,9 @@ class LibraryViewModel @Inject constructor(
                 mutableLibrary.value.copy(scanning = false, error = "The folder could not be updated. Try selecting it again.")
             }
             // A folder that could not be read may be back, such as one on an SD card.
-            val unread = library.value.error == null && library.value.folders.any { it.access == FolderAccess.Retry }
-            if (discoveryPending || (unread && !hasRecentDiscovery())) {
+            val unread = library.value.folders.any { it.access == FolderAccess.Retry }
+            // After a failure the message stays on screen; a pass that is still owed runs on the next load.
+            if (library.value.error == null && (discoveryPending || (unread && !hasRecentDiscovery()))) {
                 scan = null
                 discoverFiles()
             }
@@ -372,6 +372,8 @@ class LibraryViewModel @Inject constructor(
     }
 
     private fun discoverFiles() {
+        // Cleared only at the end, so a pass cut short by a folder change runs again after it.
+        discoveryPending = true
         scan?.cancel()
         scan = viewModelScope.launch {
             mutableLibrary.value = mutableLibrary.value.copy(scanning = true, error = null)

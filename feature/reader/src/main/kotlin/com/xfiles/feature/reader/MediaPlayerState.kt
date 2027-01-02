@@ -32,6 +32,7 @@ internal data class MediaPlayerUiState(
     val seekable: Boolean = false,
     val failed: Boolean = false,
     val playbackError: String? = null,
+    val playbackErrorCause: String? = null,
     val color: MediaColor = MediaColor.Unknown,
     /** Width over height of the picture, 0 when there is no picture yet. */
     val aspect: Float = 0f,

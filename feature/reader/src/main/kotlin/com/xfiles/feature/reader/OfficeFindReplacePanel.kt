@@ -23,6 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.xfiles.design.EzDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,12 +68,25 @@ fun OfficeFindReplacePanel(
     val saveCopy = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(officeMimeType(name))) { destination ->
         if (destination != null) viewModel.saveCopy(destination)
     }
-    val close: () -> Unit = {
+    val discard: () -> Unit = {
         if ((state as? OfficeEditUiState.Ready)?.edited == true) {
             viewModel.discardEdits()
             onPreview(null)
         }
         onClose()
+    }
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val close: () -> Unit = { if ((state as? OfficeEditUiState.Ready)?.unsaved == true) confirming = true else discard() }
+    if (confirming) {
+        EzDialog(
+            onDismissRequest = { confirming = false },
+            title = "Discard replacements?",
+            text = "The replaced text is not in a saved copy yet.",
+            destructive = true,
+            confirmText = "Discard",
+            onConfirm = { confirming = false; discard() },
+            dismissText = "Keep editing",
+        )
     }
 
     Column(Modifier.fillMaxWidth().glassBar().padding(12.dp)) {

@@ -26,13 +26,12 @@ Each release lists its APK and a SHA-256 checksum. The `/releases/latest` link a
 - **QR and barcode scanner.** In Tools, scan a code with the camera and review or copy its contents. Scanning runs locally.
 - **Translation.** Choose Translate page for a PDF or Translate document for a text, EPUB or Office preview. Choose the source and target languages. The first translation can download language models. Longer previews are split into sections.
 - **Audio.** Start a track and keep the reader open to continue listening with the screen off. Use the system media controls to pause, resume or seek. Closing the reader stops playback.
-
 - **Library.** Open or share files into Xfiles, or link folders through Android's storage picker. Filter by file type, bookmark files, share a selection, and search filenames or indexed text. PDF search results can open at the matching page. Recent files use frequency and recency. The Images tab restores and marks the last viewed image, and video history shows playback progress.
 - **Readers.** Reopen supported files at the saved page, offset, sheet, slide, or timestamp. Media reopens paused. Top-bar controls reflect the active format. Reading appearance, text size, and other options depend on the viewer. Xfiles includes a launcher widget and file shortcuts.
 - **PDF.** Use continuous, single-page, two-page, or thumbnail views. Zoomed pages can render higher-detail content. Native text search and selection depend on Android PDF API availability. Bundled Latin-script OCR covers supported scans and older devices with approximate highlights. Add pen, highlight, note or drawn signature annotations when the file can be edited. Signature details describe the PDF's declared signature. Cryptographic trust verification is outside this feature.
 - **Books and Office.** EPUB supports paged and continuous reading, chapter progress, themes, footnotes, and a notebook for bookmarks, highlights, and notes. Workbook viewing includes frozen rows and columns. Supported edits create a separate file. Layout fidelity, cached formulas, slide animations, and embedded media depend on the file and renderer. Office macros and EPUB scripts are disabled.
-- **Images and video.** Browse a folder gallery and use tiled image zoom for supported files. The video player offers PiP, speed and track controls, pinch zoom, side double-tap seeking, center double-tap play/pause, and seek previews on horizontal drags. External SRT and WebVTT timing can shift earlier or later per video.
-- **Tools.** Merge, split, reorder, rotate, compress, watermark and protect PDFs. Convert images or text to PDF or export PDF pages, text, or ZIP. Scan with corner adjustment, filters and optional OCR. Tidy groups exact duplicates and similar content for review. Archive tools create and extract ZIP, TAR, TAR.GZ, and 7z. Password-protected ZIP creation uses WinZip-compatible AES-256 and leaves entry names visible.
+- **Images and video.** Browse a folder gallery and use tiled image zoom for supported files. The video player offers PiP, speed control, audio and subtitle track choice, pinch zoom, side double-tap seeking, center double-tap play/pause, and seek previews on horizontal drags. External SRT and WebVTT timing can shift earlier or later per video.
+- **Tools.** Merge, split, reorder, rotate, compress, watermark and protect PDFs. A tool that makes a new file from a protected PDF keeps its password and limits, and Remove password saves an unlocked copy. Convert images or text to PDF or export PDF pages, text, or ZIP. Scan with corner adjustment, filters and optional OCR. Tidy groups exact duplicates and similar content for review. Archive tools create and extract ZIP, TAR, TAR.GZ, and 7z. Password-protected ZIP creation uses WinZip-compatible AES-256 and leaves entry names visible.
 
 ## Supported files
 
@@ -44,18 +43,18 @@ Common extensions are listed here. Device decoders, document protection, and for
 | Word | `.docx` `.docm` `.dotx` `.dotm` `.doc` | Page or reading layout for supported documents. |
 | Excel | `.xlsx` `.xlsm` `.xltx` `.xltm` `.xls` | Stored values and formatting. XLSX supports Save As edits. |
 | PowerPoint | `.pptx` `.pptm` `.ppsx` `.ppsm` `.potx` `.potm` `.ppt` | Slides, notes and supported links and media. |
-| OpenDocument | `.odt` `.ods` `.odp` | Text documents, sheets and presentations. |
+| OpenDocument | `.odt` `.ott` `.ods` `.odp` | Text documents, sheets and presentations. |
 | EPUB | `.epub` | Reflowable and fixed-layout books. DRM-protected books are unsupported. |
 | Markdown | `.md` `.markdown` `.mdown` `.mkd` `.mdx` | Preview and numbered source. |
 | HTML and SVG | `.html` `.htm` `.svg` | Local preview with restricted document content. |
 | CSV / TSV | `.csv` `.tsv` `.tab` | Grid and source views. |
 | JSON | `.json` `.geojson` `.jsonc` `.webmanifest` | Structured preview and source. |
 | Code and config | `.kt` `.java` `.rs` `.py` `.js` `.ts` `.swift` `.go` `.c` `.cpp` `.sql` `.sh` `.xml` `.yaml` `.yml` `.toml` `.ini` `.css` `.diff` `.patch` `.jsonl` | Bounded syntax highlighting and plain-text editing. |
-| Plain text | `.txt` `.log` | UTF-8 and UTF-16 with a byte-order mark. |
-| Images | `.jpg` `.jpeg` `.png` `.webp` `.gif` `.bmp` `.heic` `.heif` `.avif` | Supported formats vary by Android version. |
-| Audio and video | `.mp4` `.m4v` `.mov` `.3gp` `.webm` `.mkv` `.mp3` `.m4a` `.aac` `.wav` `.ogg` `.opus` `.flac` `.amr` `.mid` | Container detection and track decoding are separate. |
+| Plain text | `.txt` `.text` `.log` | UTF-8 and UTF-16 with a byte-order mark. |
+| Images | `.jpg` `.jpeg` `.png` `.webp` `.gif` `.bmp` `.ico` `.heic` `.heif` `.avif` | Supported formats vary by Android version. |
+| Audio and video | `.mp4` `.m4v` `.mov` `.3gp` `.webm` `.mkv` `.avi` `.mp3` `.m4a` `.aac` `.wav` `.ogg` `.opus` `.flac` `.amr` `.mid` | Container detection and track decoding are separate. On Android, FFmpeg decodes the DivX and Xvid video common in AVI files. |
 | ZIP | `.zip` | Standard ZIP and supported ZipCrypto or AES-encrypted entries. |
-| TAR and 7z | `.tar` `.tar.gz` `.tgz` `.7z` | Extraction limits apply. New 7z files use non-solid LZMA2. |
+| TAR, gzip and 7z | `.tar` `.tar.gz` `.tgz` `.gz` `.7z` | Extraction limits apply. New 7z files use non-solid LZMA2. |
 
 <a id="ios"></a>
 
@@ -104,7 +103,7 @@ flowchart LR
 | Kotlin Multiplatform rules and Android native adapter | [sharedLogic](sharedLogic), [documentEngine](documentEngine) |
 | iOS shell, readers, and adapters | [iosApp/Xfiles](iosApp/Xfiles) |
 | Rust parsers, search, editing, archives, and FFI | [engine/crates](engine/crates) |
-| Android software audio fallback | [ffmpeg](ffmpeg), [build script](scripts/build-ffmpeg.sh) |
+| Android software audio and MPEG-4 video decoding | [ffmpeg](ffmpeg), [build script](scripts/build-ffmpeg.sh) |
 
 ### Low-level design
 
@@ -115,12 +114,12 @@ flowchart LR
 | Native bridge | OxiKT generates Kotlin bindings for the UniFFI library. Xcode builds the Rust static library and Swift sends bounded JSON requests through a C interface. Keep generated types, descriptor ownership, cancellation and native allocation release inside the adapters. |
 | Search and storage | Android traverses user-linked SAF folders and reconciles permissions and missing sources. iOS indexes owned files. Rust uses a local BM25 posting index and returns snippets and page references where available. |
 | Exports and archives | Stage transforms privately and publish completed outputs through the platform repository. Archive extraction uses relative paths and rejects unsafe destinations. Supported extraction is bounded to 512 MiB per file, 2 GiB selected and 20,000 entries. ZIP64/split ZIP and passworded 7z are current limits. |
-| Player | Android uses MediaCodec by default, with FFmpeg audio fallback where packaged. Eligible audio failures can retry with FFmpeg preferred. Signaled HDR uses a SurfaceView. Android audio boost, SDR adjustment and USB mixer preferences depend on the route and playback mode. iOS uses AVKit and MPVKit. |
+| Player | Android uses MediaCodec by default, with FFmpeg audio fallback and FFmpeg MPEG-4 (DivX, Xvid) video where packaged. Eligible audio failures can retry with FFmpeg preferred. Signaled HDR uses a SurfaceView. Android audio boost, SDR adjustment and USB mixer preferences depend on the route and playback mode. iOS uses AVKit and MPVKit. |
 | Audio, color and subtitles | HDR signaling and advertised display modes are diagnostic. The device, stream and route determine the result. Source losslessness and output quality are separate. Android reports compatible USB mixer preference or spatial availability when available, and iOS reports session route and sample rate. External subtitle overlays use Rust-parsed cues and the player clock. Embedded-track timing stays with the player. |
 
 ## Privacy and reporting
 
-Reading, indexing, document conversion, and Fily inference run locally. Android access comes from files and folders you choose. iOS imports private copies. Sharing and printing open system flows for you to complete. Android can use a network connection for an explicitly requested model download and for reporting when configured.
+Reading, indexing, document conversion, and Fily inference run locally. Android access comes from files and folders you choose. iOS imports private copies. Sharing and printing open system flows for you to complete. Android goes online for the Fily model and translation languages you ask for, for **Check for updates** in versions installed from GitHub, and for reporting when configured. Google ML Kit reads text, scans codes and translates on the device, and sends Google technical data such as the device model, app version and errors, but not your images or text.
 
 Firebase-enabled Android builds send suggestions and crash reports directly to Cloud Firestore. **Feedback** writes to `feedback` when you tap Send. **Report this reply** in Fily writes there too, as `other` with a message starting "Fily reply report". It includes the request and the reply only when you tick that option. **Crash reports** write to `crash_reports` when sent from the preview or on the next launch after a crash if automatic reporting is enabled. Automatic reporting starts off. Reports include technical metadata and stack frames. Exception messages are omitted. The local recorder covers uncaught Java and Kotlin exceptions. Failed crash submissions remain available for retry. Feedback can queue through Firestore.
 
@@ -146,7 +145,9 @@ ANDROID_HOME=~/Android/Sdk bash scripts/build-ffmpeg.sh
 ./gradlew :androidApp:assembleProdRelease
 ```
 
-The spreadsheet reader uses [LazyMatrix](https://github.com/kishore-bot/LazyMatrix) 0.1.4 from Maven Central. Fily runs on [ML2 Engine](https://github.com/kishore-bot/ML2-Engine) 0.4.0, which Cargo fetches at a pinned commit.
+The first command downloads FFmpeg 8.1.4, checks it against a fixed SHA-256, and builds the LGPL decoders.
+
+The spreadsheet reader uses [LazyMatrix](https://github.com/kishore-bot/LazyMatrix) 0.1.4 from Maven Central. Fily runs on [ML2 Engine](https://github.com/kishore-bot/ML2-Engine) 0.5.0, which Cargo fetches at a pinned commit.
 
 ### iOS
 
