@@ -65,7 +65,7 @@ val Licences: List<Licence> = listOf(
     ),
     Licence("Media3 FFmpeg extension (Java sources; JNI bridge ported to Rust)", "Apache License 2.0"),
     Licence(
-        "FFmpeg 7.1.2 audio decoders (libavcodec, libavutil, libswresample), built unmodified as separate shared libraries " +
+        "FFmpeg 7.1.2 audio and MPEG-4 video decoders (libavcodec, libavutil, libswresample), built unmodified as separate shared libraries " +
             "that can be replaced; source: ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz, build script: scripts/build-ffmpeg.sh",
         "GNU Lesser General Public License 2.1 or later",
     ),

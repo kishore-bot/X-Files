@@ -17,16 +17,16 @@ pub struct Sink<'a> {
 }
 
 /// Owns an `AVPacket`. Its payload is borrowed from the caller and is never freed here.
-struct Packet(*mut ffi::AVPacket);
+pub(crate) struct Packet(*mut ffi::AVPacket);
 
 impl Packet {
-    fn new() -> Option<Self> {
+    pub(crate) fn new() -> Option<Self> {
         // SAFETY: av_packet_alloc takes no arguments and returns null on allocation failure.
         let raw = unsafe { ffi::av_packet_alloc() };
         (!raw.is_null()).then_some(Self(raw))
     }
 
-    fn set_payload(&mut self, data: *mut u8, size: c_int) {
+    pub(crate) fn set_payload(&mut self, data: *mut u8, size: c_int) {
         // SAFETY: self.0 is a live packet that only this wrapper touches.
         unsafe {
             (*self.0).data = data;
@@ -34,7 +34,7 @@ impl Packet {
         }
     }
 
-    fn as_ptr(&self) -> *const ffi::AVPacket {
+    pub(crate) fn as_ptr(&self) -> *const ffi::AVPacket {
         self.0
     }
 }
@@ -48,13 +48,18 @@ impl Drop for Packet {
 }
 
 /// Owns an `AVFrame`.
-struct Frame(*mut ffi::AVFrame);
+pub(crate) struct Frame(*mut ffi::AVFrame);
 
 impl Frame {
-    fn new() -> Option<Self> {
+    pub(crate) fn new() -> Option<Self> {
         // SAFETY: av_frame_alloc takes no arguments and returns null on allocation failure.
         let raw = unsafe { ffi::av_frame_alloc() };
         (!raw.is_null()).then_some(Self(raw))
+    }
+
+    pub(crate) fn raw(&self) -> &ffi::AVFrame {
+        // SAFETY: self.0 is a live frame owned by self.
+        unsafe { &*self.0 }
     }
 
     fn samples(&self) -> c_int {
@@ -67,7 +72,7 @@ impl Frame {
         unsafe { (*self.0).data.as_ptr().cast() }
     }
 
-    fn as_mut_ptr(&mut self) -> *mut ffi::AVFrame {
+    pub(crate) fn as_mut_ptr(&mut self) -> *mut ffi::AVFrame {
         self.0
     }
 }
@@ -80,10 +85,10 @@ impl Drop for Frame {
 }
 
 /// Owns an opened `AVCodecContext`.
-struct CodecContext(*mut ffi::AVCodecContext);
+pub(crate) struct CodecContext(*mut ffi::AVCodecContext);
 
 impl CodecContext {
-    fn alloc(codec: *const ffi::AVCodec) -> Option<Self> {
+    pub(crate) fn alloc(codec: *const ffi::AVCodec) -> Option<Self> {
         // SAFETY: codec is a static decoder description from libavcodec.
         let raw = unsafe { ffi::avcodec_alloc_context3(codec) };
         if raw.is_null() {
@@ -94,7 +99,7 @@ impl CodecContext {
     }
 
     /// Copies codec setup data into FFmpeg-owned memory, zero-padded as FFmpeg requires.
-    fn set_extradata(&mut self, bytes: &[u8]) -> Result<(), ()> {
+    pub(crate) fn set_extradata(&mut self, bytes: &[u8]) -> Result<(), ()> {
         let padding = ffi::AV_INPUT_BUFFER_PADDING_SIZE as usize;
         let size = c_int::try_from(bytes.len()).map_err(|_| ())?;
         // SAFETY: av_malloc returns a block of at least size + padding bytes, or null.
@@ -114,17 +119,27 @@ impl CodecContext {
         Ok(())
     }
 
-    fn raw(&self) -> &ffi::AVCodecContext {
+    pub(crate) fn open(&mut self, codec: *const ffi::AVCodec) -> Option<()> {
+        // SAFETY: the context is allocated for this codec and not yet open.
+        let ret = unsafe { ffi::avcodec_open2(self.0, codec, ptr::null_mut()) };
+        if ret < 0 {
+            log_av_error("avcodec_open2", ret);
+            return None;
+        }
+        Some(())
+    }
+
+    pub(crate) fn raw(&self) -> &ffi::AVCodecContext {
         // SAFETY: self.0 is a live context owned by self.
         unsafe { &*self.0 }
     }
 
-    fn raw_mut(&mut self) -> &mut ffi::AVCodecContext {
+    pub(crate) fn raw_mut(&mut self) -> &mut ffi::AVCodecContext {
         // SAFETY: self.0 is a live context owned by self, and &mut self makes this the only borrow.
         unsafe { &mut *self.0 }
     }
 
-    fn as_mut_ptr(&mut self) -> *mut ffi::AVCodecContext {
+    pub(crate) fn as_mut_ptr(&mut self) -> *mut ffi::AVCodecContext {
         self.0
     }
 }
@@ -241,12 +256,7 @@ impl Decoder {
             unsafe { ffi::av_channel_layout_default(&mut context.ch_layout, raw_channel_count) };
         }
         codec_context.raw_mut().err_recognition = ffi::AV_EF_IGNORE_ERR as c_int;
-        // SAFETY: the context is allocated for this codec and not yet open.
-        let ret = unsafe { ffi::avcodec_open2(codec_context.as_mut_ptr(), codec, ptr::null_mut()) };
-        if ret < 0 {
-            log_av_error("avcodec_open2", ret);
-            return None;
-        }
+        codec_context.open(codec)?;
         Some(Self { resampler: None, codec: codec_context })
     }
 
@@ -364,7 +374,7 @@ impl Decoder {
 }
 
 /// Logs an FFmpeg error with its description, as the former bridge's logError did.
-fn log_av_error(function: &str, code: c_int) {
+pub(crate) fn log_av_error(function: &str, code: c_int) {
     let mut buffer = [0 as c_char; 256];
     // SAFETY: the buffer is writable for its full length, and av_strerror NUL-terminates within it.
     unsafe { ffi::av_strerror(code, buffer.as_mut_ptr(), buffer.len()) };
