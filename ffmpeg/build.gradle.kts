@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
-val ffmpegDir: File = rootProject.layout.projectDirectory.dir(".cache/ffmpeg-7.1.2").asFile
+val ffmpegDir: File = rootProject.layout.projectDirectory.dir(".cache/ffmpeg-8.1.4").asFile
 val abis = listOf("arm64-v8a")
 val rustTargets = mapOf("arm64-v8a" to "aarch64-linux-android")
 
