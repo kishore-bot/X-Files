@@ -29,6 +29,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.xfiles.design.EzDialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xfiles.core.documents.PdfAction
@@ -157,13 +161,24 @@ fun PdfToolsScreen(
             }
         }
         is OpenTool.Convert -> {
-            val back = {
+            val leave = {
                 convert.close()
                 toHub()
             }
+            var confirming by rememberSaveable(tool.tool) { mutableStateOf(false) }
+            val back: () -> Unit = { if (convert.holdsScans()) confirming = true else leave() }
             LaunchedEffect(tool.tool) { convert.select(tool.tool) }
             BackHandler(onBack = back)
             ConvertToolScreen(viewModel = convert, onBack = back)
+            if (confirming) EzDialog(
+                onDismissRequest = { confirming = false },
+                title = "Delete the scanned pages?",
+                text = "They are not in a saved PDF yet.",
+                destructive = true,
+                confirmText = "Delete",
+                onConfirm = { confirming = false; leave() },
+                dismissText = "Keep scanning",
+            )
         }
         is OpenTool.Pdf -> PdfActionScreen(viewModel, onBack = toHub)
     }
