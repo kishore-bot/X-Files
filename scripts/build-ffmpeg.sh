@@ -8,8 +8,8 @@
 # Needs: bash (WSL, Linux, macOS or Git Bash), curl, tar with xz, and the Android NDK (ANDROID_HOME or local.properties).
 set -euo pipefail
 
-VERSION=7.1.2
-SHA256=089bc60fb59d6aecc5d994ff530fd0dcb3ee39aa55867849a2bbc4e555f9c304
+VERSION=8.1.4
+SHA256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
 ABIS=(arm64-v8a)
 API=30
 DECODERS=(aac mp3 mp2 ac3 eac3 truehd mlp dca vorbis opus amrnb amrwb flac alac pcm_mulaw pcm_alaw
@@ -73,7 +73,7 @@ for ABI in "${ABIS[@]}"; do
     --ar="$TOOLS/llvm-ar$EXE" --nm="$TOOLS/llvm-nm$EXE" --ranlib="$TOOLS/llvm-ranlib$EXE" --strip="$TOOLS/llvm-strip$EXE"
     --extra-cflags="--target=$TRIPLE$API -O3 -fPIC" --extra-ldflags="--target=$TRIPLE$API -Wl,-z,max-page-size=16384"
     --enable-shared --disable-static --disable-doc --disable-programs --disable-everything
-    --disable-avdevice --disable-avformat --disable-swscale --disable-postproc --disable-avfilter
+    --disable-avdevice --disable-avformat --disable-swscale --disable-avfilter
     --disable-network --disable-symver --disable-v4l2-m2m --disable-vulkan --disable-debug
     --enable-swresample --enable-pic
   )
