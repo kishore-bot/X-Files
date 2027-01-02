@@ -44,6 +44,10 @@ fun PdfProtectionOutcome.statusLine(restrictionsKept: Boolean): String? = when (
         if (restrictionsKept) "Restrictions kept, re-locked with AES-256" else "Re-locked with AES-256"
     PdfProtectionOutcome.KeptNewOwner -> "Restrictions kept under a new owner password"
     PdfProtectionOutcome.OwnerPasswordOpens ->
-        "Restrictions kept. The result opens with the password you entered."
+        if (restrictionsKept) {
+            "Restrictions kept. The result opens with the password you entered."
+        } else {
+            "Password protection kept. The result opens with the password you entered."
+        }
     PdfProtectionOutcome.SavedWithoutProtection -> "Saved without protection"
 }

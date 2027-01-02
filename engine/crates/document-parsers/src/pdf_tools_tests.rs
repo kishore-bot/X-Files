@@ -787,6 +787,84 @@ fn encrypted_input_can_be_merged_with_a_plain_one() {
     assert!(page_text(&mut file, 3).contains("Fixture page 1"));
 }
 
+/// Runs `op` the way the app does: protected as its sources were.
+fn run_keeping(inputs: &[(&[u8], Option<&str>)], op: &PdfToolOp) -> (Vec<u8>, PdfProtectionOutcome) {
+    let facts: Vec<_> = inputs
+        .iter()
+        .map(|(bytes, password)| (inspect_protection(Cursor::new(bytes.to_vec()), *password).unwrap(), *password))
+        .collect();
+    let (plan, outcome) = plan_combined_protection(&facts).unwrap();
+    let sources = inputs.iter().map(|(bytes, password)| source(bytes, *password)).collect();
+    let mut out = Vec::new();
+    let report = run_pdf_tool_protected(sources, op, plan.as_ref(), &mut out, &mut Watcher::default()).unwrap();
+    let password = plan.as_ref().and_then(|plan| plan.user_password());
+    verify_pdf_tool_output(Cursor::new(out.clone()), password, report.page_count).unwrap();
+    (out, outcome)
+}
+
+#[test]
+fn page_tools_keep_the_password_of_a_protected_source() {
+    let turned = || (0..2).rev().map(|page| PdfPagePick { page, rotation: 90 }).collect::<Vec<_>>();
+    for (op_name, op) in [
+        ("merge", PdfToolOp::Merge),
+        ("rebuild", PdfToolOp::Rebuild { pages: vec![pick(0)] }),
+        ("reorder", PdfToolOp::Reorder { pages: turned() }),
+        ("resize", PdfToolOp::Resize { width: 595.0, height: 842.0 }),
+    ] {
+        assert!(op.keeps_protection(), "{op_name}");
+        for bytes in [R3, R4_AES] {
+            let before = inspect_protection(Cursor::new(bytes.to_vec()), Some(USER)).unwrap();
+            let (out, outcome) = run_keeping(&[(bytes, Some(USER))], &op);
+            assert_eq!(outcome, PdfProtectionOutcome::Kept, "{op_name}");
+            let locked = inspect_for_tools(Cursor::new(out.clone()), None).unwrap_err();
+            assert_eq!(locked.kind, ErrorKind::PasswordRequired, "{op_name}");
+            let after = inspect_protection(Cursor::new(out.clone()), Some(USER)).unwrap();
+            assert_eq!(after.algorithm, before.algorithm, "{op_name}");
+            assert!(page_text(&mut open(&out, Some(USER)), 0).contains("Fixture page"), "{op_name}");
+        }
+    }
+    assert!(!PdfToolOp::RemovePassword.keeps_protection());
+    assert!(!PdfToolOp::PrintCopy.keeps_protection());
+}
+
+#[test]
+fn a_locked_second_file_locks_the_merged_one() {
+    let plain = doc("Aaa", 1);
+    let (out, _) = run_keeping(&[(&plain, None), (R4_AES, Some(USER))], &PdfToolOp::Merge);
+    assert_eq!(inspect_for_tools(Cursor::new(out.clone()), None).unwrap_err().kind, ErrorKind::PasswordRequired);
+    assert_eq!(inspect_for_tools(Cursor::new(out), Some(USER)).unwrap().page_count, 3);
+}
+
+#[test]
+fn several_protected_files_share_one_password_and_every_limit() {
+    // The first file opens for anyone but forbids printing; the second needs a password.
+    let (out, _) = run_keeping(&[(NO_PRINT, Some(OWNER)), (R4_AES, Some(USER))], &PdfToolOp::Merge);
+    assert_eq!(inspect_for_tools(Cursor::new(out.clone()), None).unwrap_err().kind, ErrorKind::PasswordRequired);
+    let info = inspect_for_tools(Cursor::new(out.clone()), Some(USER)).unwrap();
+    assert!(!info.printable, "the first file's limit still applies");
+    let after = inspect_protection(Cursor::new(out), Some(USER)).unwrap();
+    assert_eq!(after.algorithm, Some(CryptAlgorithm::AesBits256));
+}
+
+#[test]
+fn limits_survive_a_page_tool_run_by_the_owner() {
+    let (out, outcome) = run_keeping(&[(NO_PRINT, Some(OWNER))], &PdfToolOp::Rebuild { pages: vec![pick(0)] });
+    assert_eq!(outcome, PdfProtectionOutcome::Kept);
+    assert!(!inspect_for_tools(Cursor::new(out.clone()), None).unwrap().printable);
+    assert!(inspect_for_tools(Cursor::new(out), Some(OWNER)).unwrap().printable);
+}
+
+#[test]
+fn plain_files_stay_plain() {
+    let plain = doc("Aaa", 2);
+    let (out, outcome) = run_keeping(&[(&plain, None)], &PdfToolOp::Merge);
+    assert_eq!(outcome, PdfProtectionOutcome::NotProtected);
+    assert!(!inspect_for_tools(Cursor::new(out), None).unwrap().encrypted);
+    let (out, outcome) = run_keeping(&[(ALL_ALLOWED, None)], &PdfToolOp::Merge);
+    assert_eq!(outcome, PdfProtectionOutcome::SavedWithoutProtection);
+    assert!(!inspect_for_tools(Cursor::new(out), None).unwrap().encrypted);
+}
+
 fn all_write_ops() -> Vec<(&'static str, PdfToolOp)> {
     vec![
         ("merge", PdfToolOp::Merge),

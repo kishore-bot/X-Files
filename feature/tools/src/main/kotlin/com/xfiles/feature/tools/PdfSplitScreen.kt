@@ -197,7 +197,7 @@ fun PdfSplitScreen(
                 item("ready") {
                     ReadyCard(
                         title = "$parts ${if (parts == 1) "file" else "files"} ready · ${frame.outputs.sumOf { it.pages }} pages",
-                        notes = listOf("Choose a folder to write them into."),
+                        notes = listOfNotNull("Choose a folder to write them into.", frame.outputs.first().protectionNote),
                     )
                 }
             }

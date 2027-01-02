@@ -14,6 +14,7 @@ import com.xfiles.documentengine.InvalidPdfSelection
 import com.xfiles.documentengine.PdfOperation
 import com.xfiles.documentengine.PdfPasswordRequired
 import com.xfiles.documentengine.PdfTextLine
+import com.xfiles.documentengine.inspectPdfTool
 import com.xfiles.documentengine.rewritePdf
 import com.xfiles.documentengine.writePdfTextLayer
 import com.xfiles.documents.DocumentKind
@@ -164,6 +165,7 @@ class ConversionRepository @Inject constructor(
     /**
      * Gallery pictures added to an existing PDF: appended, or inserted before page [beforePage] (1-based).
      * Pictures become pages first, then the Rust engine merges them, keeping the PDF's own pages intact.
+     * A protected PDF is read with [password], and the result is protected like it.
      */
     fun addPicturesToPdf(
         pdf: Uri,
@@ -174,10 +176,12 @@ class ConversionRepository @Inject constructor(
         quality: PdfImageQuality = PdfImageQuality.Balanced,
     ): Flow<Conversion<PreparedPdf>> = channelFlow {
         require(pictures.size in 1..MAX_IMAGES) { "Choose 1 to $MAX_IMAGES pictures." }
-        val base = stagePlainPdf(pdf, password)
+        val base = stagePdf(pdf)
         val pages = workFile(".pdf")
         val output = workFile(".pdf")
         try {
+            // A missing or wrong password is reported before the pictures are laid out.
+            inspectPdfTool(base, password)
             pages.outputStream().buffered().use { out ->
                 PdfComposer.writePictures(pictures.asSequence().map { decodeBounded(it, quality.maxSidePx) }, paper, quality, out) { done ->
                     trySend(Conversion.Progress(done, pictures.size * 2))
@@ -185,13 +189,27 @@ class ConversionRepository @Inject constructor(
             }
             val operation = if (beforePage == null) PdfOperation.Merge else PdfOperation.Insert(beforePage)
             val report = try {
-                rewritePdf(listOf(base, pages), output, operation, null) { done, total ->
+                rewritePdf(listOf(base, pages), output, operation, password) { done, total ->
                     trySend(Conversion.Progress(pictures.size + done * pictures.size / total.coerceAtLeast(1), pictures.size * 2))
                 }
             } catch (error: InvalidPdfSelection) {
                 throw PdfPageRangeError(error.pageCount)
             }
-            send(Conversion.Done(PreparedPdf(output, report.pages, report.droppedMetadata, report.signedSource, report.archivalSource)))
+            send(
+                Conversion.Done(
+                    PreparedPdf(
+                        output,
+                        report.pages,
+                        report.droppedMetadata,
+                        report.signedSource,
+                        report.archivalSource,
+                        report.protectionNote,
+                    ),
+                ),
+            )
+        } catch (error: PdfPasswordRequired) {
+            output.delete()
+            throw PdfToolPasswordError(error.wrong)
         } catch (error: Throwable) {
             output.delete()
             throw error
@@ -396,12 +414,24 @@ class ConversionRepository @Inject constructor(
         }
     }
 
-    private suspend fun stagePlainPdf(source: Uri, password: String?): File {
+    /** A private copy of the PDF as it is, still protected if it was. */
+    private suspend fun stagePdf(source: Uri): File {
         val copy = workFile(".pdf")
         try {
             (resolver.openInputStream(source) ?: throw IOException("Can't open the PDF.")).use { input ->
                 copy.outputStream().buffered().use { copyBounded(input, it) }
             }
+            return copy
+        } catch (error: Throwable) {
+            copy.delete()
+            throw error
+        }
+    }
+
+    /** A private copy without its password, only for showing or printing. Never save it for the user. */
+    private suspend fun stagePlainPdf(source: Uri, password: String?): File {
+        val copy = stagePdf(source)
+        try {
             if (password.isNullOrEmpty()) return copy
             val unlocked = workFile(".pdf")
             try {
