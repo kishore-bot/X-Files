@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +50,7 @@ import com.xfiles.design.EzColors
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzShapes
 import com.xfiles.design.EzSpacing
+import com.xfiles.design.EzSpinner
 import com.xfiles.design.EzTextButton
 import com.xfiles.design.FileNameStyle
 import com.xfiles.design.FileTypeTile
@@ -95,7 +95,7 @@ internal fun LibraryHeading(
                 modifier = Modifier.weight(1f, fill = false).semantics { heading() },
             )
             if (count != null) Text(count, style = MaterialTheme.typography.labelLarge, color = EzColors.TextSecondary)
-            if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = EzColors.Primary)
+            if (busy) EzSpinner()
         }
         trailing()
     }

@@ -3,6 +3,7 @@ package com.xfiles.feature.library
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +29,7 @@ import com.xfiles.design.BarIconButton
 import com.xfiles.design.EzColors
 import com.xfiles.design.EzIcons
 import com.xfiles.design.EzShapes
+import com.xfiles.design.EzSpinner
 import com.xfiles.design.EzTopBar
 import com.xfiles.design.glassCard
 
@@ -44,9 +45,17 @@ internal fun FolderBrowser(
     val contents = browse.contents
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         EzTopBar(browse.title, onBack) {
-            BarIconButton(EzIcons.Refresh, "Refresh folder", onRefresh)
+            if (rememberSlow(browse.loading && contents != null)) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { EzSpinner() }
+            } else {
+                BarIconButton(EzIcons.Refresh, "Refresh folder", onRefresh)
+            }
         }
-        if (browse.loading) LinearProgressIndicator(RowGutter.fillMaxWidth(), color = EzColors.Primary)
+        if (browse.loading && contents == null) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                LoadingMessage("Loading files…")
+            }
+        }
         browse.error?.let { SearchNote(it, warning = true) }
         if (contents != null) {
             LazyColumn(
