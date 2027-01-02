@@ -123,7 +123,8 @@ class ArchiveToolViewModel @Inject constructor(
         mutableState.update { it.copy(archive = archive, archiveName = name, entries = emptyList(), selected = emptySet(), listing = true, password = "", error = null) }
         listing = viewModelScope.launch {
             try {
-                val list = listEntries(archive)
+                // A ZIP may hold a name twice. Only its last entry can be extracted, as in other apps, so only that is listed.
+                val list = listEntries(archive).associateBy { it.name }.values.toList()
                 mutableState.update { it.copy(entries = list, selected = list.map { entry -> entry.name }.toSet(), listing = false) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
