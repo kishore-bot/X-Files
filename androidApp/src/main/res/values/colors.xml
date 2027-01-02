@@ -2,7 +2,7 @@
 <resources>
     <color name="splash_background">#FFEAF5FF</color>
     <color name="widget_wordmark_x">#FF0061E7</color>
-    <color name="launcher_background_light">#FFFFF4F8</color>
-    <color name="launcher_background_dark">#FF22121D</color>
+    <color name="launcher_background_light">#FFEAF5FF</color>
+    <color name="launcher_background_dark">#FF060E20</color>
     <bool name="splash_light_system_bars">true</bool>
 </resources>

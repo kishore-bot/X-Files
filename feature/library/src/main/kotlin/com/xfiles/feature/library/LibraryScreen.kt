@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -27,14 +28,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -68,10 +72,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -91,12 +93,15 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xfiles.core.documents.ArchiveHandoff
 import com.xfiles.core.documents.FileBookmark
 import com.xfiles.core.documents.FileEntry
 import com.xfiles.core.documents.FileProgress
+import com.xfiles.core.documents.FolderAccess
+import com.xfiles.core.documents.FolderChild
 import com.xfiles.core.documents.PlaybackProgress
 import com.xfiles.core.documents.FolderLibrary
 import com.xfiles.core.documents.LibraryContentSearch
@@ -137,6 +142,7 @@ import com.xfiles.documents.DocumentKind
 import com.xfiles.documents.library.LibraryCategory
 import com.xfiles.documents.library.libraryCategories
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /** Most files one share sends: the system share sheet takes a bounded list. */
 internal const val MaxSharedFiles = 32
@@ -153,6 +159,7 @@ internal val RowGutter = Modifier.padding(horizontal = EzSpacing.Gutter)
 /** Room the floating Open file button and the tab bar take at the end of the list. */
 internal val PortraitClearance = 172.dp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(
     recentFiles: List<FileEntry>,
@@ -189,6 +196,13 @@ fun LibraryScreen(
     /** A tab Fily asked for, by [HomeTab] name; [onTabRequestHandled] runs once it is shown. */
     tabRequest: String? = null,
     onTabRequestHandled: () -> Unit = {},
+    folderBrowse: LibraryFolderBrowse? = null,
+    onBrowseFolder: (LinkedFolder) -> Unit = {},
+    onBrowseSubfolder: (FolderChild) -> Unit = {},
+    onBrowseBack: () -> Unit = {},
+    onBrowseClose: () -> Unit = {},
+    onBrowseRefresh: () -> Unit = {},
+    onSearchLibrary: () -> Unit = {},
 ) {
     val search = rememberTextFieldState()
     val query = search.text.toString().trim()
@@ -205,6 +219,7 @@ fun LibraryScreen(
         val wanted = HomeTab.entries.firstOrNull { it.name == tabRequest } ?: return@LaunchedEffect
         toolsOpen = false
         tab = wanted
+        onBrowseClose()
         onTabRequestHandled()
     }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -221,14 +236,32 @@ fun LibraryScreen(
     BackHandler(enabled = picked.isNotEmpty()) { picked.clear() }
 
     val matching = if (tab == HomeTab.Recent) listing.recents else listing.files
-    SideEffect(tab, matching, bookmarks) {
-        onListedFiles(if (tab == HomeTab.Bookmarks) bookmarks.map { it.file } else matching)
+    val listed = when {
+        folderBrowse != null -> folderBrowse.contents?.files.orEmpty()
+        tab == HomeTab.Bookmarks -> remember(bookmarks) { bookmarks.map { it.file } }
+        else -> matching
     }
-    val searchesInside = searchEnabled && tab == HomeTab.Library && query.length >= 2
+    SideEffect(listed) { onListedFiles(listed) }
+    val searchingLibrary = folderBrowse == null && tab == HomeTab.Library && query.isNotEmpty() && library.folders.isNotEmpty()
+    LaunchedEffect(query, searchingLibrary) {
+        if (searchingLibrary) {
+            delay(300)
+            onSearchLibrary()
+        }
+    }
+    val searchesInside = searchEnabled && searchingLibrary && query.length >= 2
     SideEffect(query, searchesInside, library.files) {
         if (searchesInside) onSearchInside(query) else onStopSearch()
     }
     DisposableEffect(Unit) { onDispose(onStopSearch) }
+    // Kept while a folder is open, so the library comes back where it was.
+    // Cards just outside the screen are composed ahead of time and kept for a moment after they leave.
+    val listState = rememberLazyListState(remember { LazyLayoutCacheWindow(ahead = 320.dp, behind = 160.dp) })
+    var restoredImage by remember { mutableStateOf<Uri?>(null) }
+    if (folderBrowse != null) {
+        FolderBrowser(folderBrowse, onBrowseBack, onBrowseRefresh, onBrowseSubfolder, onFile)
+        return
+    }
     val window = LocalWindowInfo.current.containerDpSize
     val landscape = window.width >= 480.dp && window.width > window.height
     var foldersOpen by rememberSaveable { mutableStateOf(false) }
@@ -288,9 +321,10 @@ fun LibraryScreen(
         if (hapticsOn) haptics.longPress() 
         setPicked(file, file !in picked)
     }
+    val selectable = picked.size < MaxSharedFiles
     fun actionsFor(file: FileEntry) = FileRowActions(
         canPrint = file.kind.canPrint(),
-        selectable = picked.size < MaxSharedFiles,
+        selectable = selectable,
         onShare = { onShareFiles(listOf(file)) },
         onPrint = { onPrint(file) },
         onRemove = if (tab == HomeTab.Recent) ({ ezHaptics.confirm(); onRemoveRecent(file) }) else null,
@@ -310,9 +344,9 @@ fun LibraryScreen(
     }
     val noFolders = library.folders.isEmpty()
     // The list scrolls under the floating button and the tab bar, and clears them at the end.
-    var chromeHeight by remember { mutableStateOf(0) }
+    var dockHeight by remember { mutableStateOf(0) }
     val bottomClearance = if (landscape) 24.dp else with(LocalDensity.current) {
-        if (chromeHeight > 0) chromeHeight.toDp() + 12.dp else PortraitClearance
+        if (dockHeight > 0) dockHeight.toDp() + 26.dp else PortraitClearance
     }
     val startClearance = if (landscape) 112.dp else 0.dp
     // Recent and Bookmarks stay as rows: their order and page details read better in a list.
@@ -320,46 +354,19 @@ fun LibraryScreen(
     val columns = if (gridShown) ((window.width - startClearance) / 190.dp).toInt().coerceIn(2, 6) else 1
     val cardRows = remember(matching, columns) { if (columns > 1) matching.chunked(columns) else emptyList() }
 
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = rememberCoroutineScope()
     val reducedMotion = LocalReducedMotion.current
     val fileCategory = listing.category
     val section = if (tab == HomeTab.Library) fileCategory.name else tab.name
     var previousSection by rememberSaveable { mutableStateOf(section) }
-    var browseVisible by rememberSaveable { mutableStateOf(true) }
     var searchFocused by remember { mutableStateOf(false) }
-    val searchRevealDistance = with(LocalDensity.current) { 24.dp.toPx() }
-    // Full height of the search field and filter chips, kept while they are hidden.
-    var browseHeight by remember { mutableStateOf(0) }
-    val revealOnScroll = remember(listState, searchRevealDistance) {
-        object : NestedScrollConnection {
-            private var travel = 0f
-
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput || available.y == 0f) return Offset.Zero
-                if ((travel < 0f) != (available.y < 0f)) travel = 0f
-                travel += available.y
-                if (travel >= searchRevealDistance) {
-                    browseVisible = true
-                    travel = 0f
-                } else if (
-                    travel <= -searchRevealDistance && listState.canScrollBackward && listState.canScrollForward &&
-                    // Hiding the bar gives the list its height. If the list would then fit, it snaps back to the top,
-                    // the bar returns, and the drag flips it again and again: the chips flicker and get cut off.
-                    scrollRange(listState.layoutInfo) > browseHeight
-                ) {
-                    browseVisible = false
-                    travel = 0f
-                }
-                return Offset.Zero
-            }
-        }
-    }
-    val deepScroll by remember(listState, gridShown) { derivedStateOf { listState.firstVisibleItemIndex >= if (gridShown) 5 else 8 } }
-    val atTop by remember(listState) { derivedStateOf { !listState.canScrollBackward } }
-    val topVisible = deepScroll && picked.isEmpty() && !searchFocused
+    val browseBar = remember(listState) { BrowseBarState(listState) }
+    browseBar.reducedMotion = reducedMotion
+    // While the user types, a shorter list of results must not take the search field away.
+    LaunchedEffect(browseBar, searchFocused) { if (!searchFocused) browseBar.hideAtEnd() }
+    LaunchedEffect(browseBar, section, query, searchFocused) { browseBar.show() }
     val backToTop: () -> Unit = {
-        browseVisible = true
+        scope.launch { browseBar.show() }
         scope.launch {
             if (reducedMotion) listState.scrollToItem(0) else listState.animateScrollToItem(0)
         }
@@ -373,25 +380,31 @@ fun LibraryScreen(
     }
     val historyId = remember(lastViewedUri) { lastViewedUri?.let { FileProgress.identity(it) } }
     val markedIndex = remember(historyId, matching) {
-        if (historyId == null) -1 else matching.indexOfFirst { FileProgress.identity(it.uri.toString()) == historyId }
+        // Working out an identity is slow for thousands of files, and every address of one file ends the same.
+        val end = lastViewedUri?.substringAfterLast('/')
+        if (historyId == null || end == null) -1 else matching.indexOfFirst { file ->
+            val uri = file.uri.toString()
+            uri.endsWith(end) && FileProgress.identity(uri) == historyId
+        }
     }
     val markedUri = matching.getOrNull(markedIndex)?.uri
     val imageTab = tab == HomeTab.Library && fileCategory == LibraryCategory.Images
     val showFolderEmpty = tab == HomeTab.Library && noFolders && !library.scanning && matching.isEmpty() && query.isEmpty()
     val showError = tab == HomeTab.Library && library.error != null
     val showLimit = tab == HomeTab.Library && library.reachedLimit
-    val imageStart = 1 + (if (showError) 1 else 0) + (if (showLimit) 1 else 0)
-    var restoredImage by remember { mutableStateOf<Uri?>(null) }
-    LaunchedEffect(section, imageTab, markedUri, query.isEmpty(), imageStart) {
+    val showFolders = tab == HomeTab.Library && query.isEmpty() && library.folders.isNotEmpty()
+    val folderRows = if (showFolders) 1 + library.folders.size else 0
+    val imageStart = folderRows + 1 + (if (showError) 1 else 0) + (if (showLimit) 1 else 0)
+    // Runs before the new list is laid out, so no frame shows it at the old section's place.
+    SideEffect(section, imageTab, markedUri, query.isEmpty(), imageStart) {
         if (previousSection != section) {
             previousSection = section
-            browseVisible = true
             if (tab == HomeTab.Bookmarks) searchFocused = false
             restoredImage = null
-            if (!imageTab || query.isNotEmpty() || markedUri == null) listState.scrollToItem(0)
+            if (!imageTab || query.isNotEmpty() || markedUri == null) listState.requestScrollToItem(0)
         }
         if (imageTab && query.isEmpty() && markedUri != null && restoredImage != markedUri) {
-            listState.scrollToItem(imageStart + markedIndex / columns)
+            listState.requestScrollToItem(imageStart + markedIndex / columns)
             restoredImage = markedUri
         }
     }
@@ -435,27 +448,12 @@ fun LibraryScreen(
                 )
             }
         }
-        if (tab != HomeTab.Bookmarks) {
-            AnimatedVisibility(
-                visible = browseVisible || atTop || searchFocused,
-                modifier = Modifier.fillMaxWidth().padding(start = startClearance),
-                enter = EzMotion.expandFromTop(reducedMotion),
-                exit = EzMotion.collapseToTop(reducedMotion),
-            ) {
-                Column(Modifier.fillMaxWidth().onSizeChanged { if (it.height > 0) browseHeight = it.height }) {
-                    LibrarySearch(
-                        search, compact = landscape, modifier = RowGutter.padding(vertical = 4.dp),
-                        onFocus = { searchFocused = it },
-                    )
-                    if (tab == HomeTab.Library) FilterRow(category, onCategory, compact = landscape)
-                }
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().nestedScroll(browseBar)) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.settleIn("$section|$gridShown", lift = 14.dp, onFirst = false) then backdrop.source(
-                    Modifier.fillMaxSize().padding(start = startClearance).nestedScroll(revealOnScroll),
+                modifier = Modifier.offset { IntOffset(0, browseBar.listTop) }
+                    .settleIn("$section|$gridShown", lift = 14.dp, onFirst = false) then backdrop.source(
+                    Modifier.fillMaxSize().padding(start = startClearance),
                 ),
                 contentPadding = PaddingValues(top = if (landscape) 4.dp else 12.dp, bottom = bottomClearance),
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 4.dp else 8.dp),
@@ -476,7 +474,19 @@ fun LibraryScreen(
                         }
                     }
                 }
-                if (tab == HomeTab.Library || tab == HomeTab.Recent) {
+                if (showFolders) {
+                    item(key = "linked-folders-title", contentType = "section") {
+                        LibraryHeading("Linked folders")
+                    }
+                    items(library.folders, key = { "linked:${it.uri}" }, contentType = { "folder" }) { folder ->
+                        BrowseFolderRow(folder.name) {
+                            picked.clear()
+                            if (folder.access == FolderAccess.Reconnect) onReconnectFolder(folder.uri)
+                            else onBrowseFolder(folder)
+                        }
+                    }
+                }
+                if (tab == HomeTab.Recent || (tab == HomeTab.Library && (!showFolders || matching.isNotEmpty()))) {
                     item(key = "list-title", contentType = "section") {
                         val title = when {
                             tab == HomeTab.Recent -> "Recent files"
@@ -541,12 +551,12 @@ fun LibraryScreen(
                     item("no-folders", contentType = "card") { NoFoldersCard(onAddFolder, RowGutter) }
                 } else if (tab == HomeTab.Library && matching.isEmpty() && library.scanning) {
                     item("loading") {
-                        SearchNote("Checking linked folders…")
+                        SearchNote(if (query.isEmpty()) "Loading library…" else "Searching linked folders…")
                         LinearProgressIndicator(RowGutter.fillMaxWidth(), color = EzColors.Primary)
                     }
                 } else if (matching.isEmpty() && showingContentSearch && (visibleHits.isNotEmpty() || contentSearch.indexing)) {
                     item("no-name-matches") { SearchNote("No matching file names.") }
-                } else if (matching.isEmpty()) {
+                } else if (matching.isEmpty() && !showFolders) {
                     item("empty") {
                         val title = when {
                             query.isNotEmpty() -> "No matching file names"
@@ -564,7 +574,7 @@ fun LibraryScreen(
                         }
                         EmptyMessage(title, description)
                     }
-                } else if (columns > 1) {
+                } else if (matching.isNotEmpty() && columns > 1) {
                     items(cardRows, key = { "$section|cards|${it.first().uri}" }, contentType = { "cards" }) { row ->
                         Row(
                             RowGutter.fillMaxWidth().padding(bottom = 6.dp),
@@ -579,7 +589,7 @@ fun LibraryScreen(
                                     onToggle = { toggle(file) },
                                     onLongPress = { longPress(file) },
                                     modifier = Modifier.weight(1f),
-                                    actions = actionsFor(file),
+                                    actions = remember(file, tab, selectable) { actionsFor(file) },
                                     marked = file.uri == markedUri,
                                     playback = if (file.kind == DocumentKind.Video) {
                                         remember(file.uri, playbackRevision) { playbackFor(file) }
@@ -598,7 +608,7 @@ fun LibraryScreen(
                             onOpen = { onFile(file) },
                             onToggle = { toggle(file) },
                             onLongPress = { longPress(file) },
-                            actions = actionsFor(file),
+                            actions = remember(file, tab, selectable) { actionsFor(file) },
                             marked = file.uri == markedUri,
                             playback = if (file.kind == DocumentKind.Video) {
                                 remember(file.uri, playbackRevision) { playbackFor(file) }
@@ -628,28 +638,37 @@ fun LibraryScreen(
                     }
                 }
             }
+            Column(
+                Modifier.offset { IntOffset(0, browseBar.barTop) }
+                    .fillMaxWidth()
+                    .padding(start = startClearance)
+                    .onSizeChanged { browseBar.resize(it.height) },
+            ) {
+                if (tab != HomeTab.Bookmarks) {
+                    LibrarySearch(
+                        search, compact = landscape, modifier = RowGutter.padding(vertical = 4.dp),
+                        onFocus = { searchFocused = it },
+                    )
+                    if (tab == HomeTab.Library) FilterRow(category, onCategory, compact = landscape)
+                }
+            }
+            val topAfter = if (gridShown) 5 else 8
+            val topOffered = picked.isEmpty() && !searchFocused
             if (landscape) {
                 LandscapeLibraryRail(navItems, onOpen, onSettings, Modifier.align(Alignment.CenterStart))
-                if (topVisible) GlassIconButton(
-                    EzIcons.ArrowUp, "Go to top", backToTop,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                )
+                TopButton(listState, topAfter, topOffered, backToTop, Modifier.align(Alignment.BottomEnd).padding(12.dp))
             } else {
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .onSizeChanged { chromeHeight = it.height }
-                        .navigationBarsPadding()
-                        .padding(start = EzSpacing.Gutter, end = EzSpacing.Gutter, bottom = 10.dp),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    AnimatedVisibility(
-                        visible = topVisible,
-                        enter = EzMotion.edgeEnter(reducedMotion),
-                        exit = EzMotion.edgeExit(reducedMotion),
-                    ) { GlassIconButton(EzIcons.ArrowUp, "Go to top", backToTop) }
-                    LibraryDock(navItems, onOpen, backdrop = backdrop, pill = navPill)
+                Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.End) {
+                    TopButton(
+                        listState, topAfter, topOffered, backToTop,
+                        Modifier.padding(end = EzSpacing.Gutter, bottom = 14.dp),
+                    )
+                    // Only the dock is measured: the list's end must not move when the button comes and goes.
+                    Box(
+                        Modifier.onSizeChanged { dockHeight = it.height }
+                            .navigationBarsPadding()
+                            .padding(start = EzSpacing.Gutter, end = EzSpacing.Gutter, bottom = 10.dp),
+                    ) { LibraryDock(navItems, onOpen, backdrop = backdrop, pill = navPill) }
                 }
             }
         }
@@ -691,18 +710,14 @@ fun LibraryScreen(
 }
 
 
-/**
- * How far a list can scroll in total, in pixels. When some items are not laid out, the list is longer
- * than the screen by at least a screen, so this reports [Int.MAX_VALUE].
- */
-private fun scrollRange(info: LazyListLayoutInfo): Int {
-    val items = info.visibleItemsInfo
-    if (items.isEmpty()) return 0
-    val first = items.first()
-    val last = items.last()
-    if (first.index > 0 || last.index < info.totalItemsCount - 1) return Int.MAX_VALUE
-    val content = (last.offset + last.size + info.afterContentPadding) - (first.offset - info.beforeContentPadding)
-    return content - info.viewportSize.height
+/** "Go to top", once the list is past item [after]. It reads the scroll position itself, so only it is composed again. */
+@Composable
+private fun TopButton(list: LazyListState, after: Int, offered: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val reduced = LocalReducedMotion.current
+    val deep by remember(list, after) { derivedStateOf { list.firstVisibleItemIndex >= after } }
+    AnimatedVisibility(deep && offered, modifier, enter = EzMotion.edgeEnter(reduced), exit = EzMotion.edgeExit(reduced)) {
+        GlassIconButton(EzIcons.ArrowUp, "Go to top", onClick)
+    }
 }
 
 /** The plural the empty message uses: "No PDFs found", "No spreadsheets found". */

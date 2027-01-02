@@ -316,6 +316,7 @@ internal class MediaPlayerViewModel @Inject constructor(
                 seekable = exo.isCurrentMediaItemSeekable,
                 failed = exo.playerError != null,
                 playbackError = exo.playerError?.errorCodeName,
+                playbackErrorCause = exo.playerError?.causeLabel(),
                 color = (exo as? ExoPlayer)?.videoFormat.mediaColor(),
                 aspect = exo.videoSize.displayAspect(),
             )
@@ -555,3 +556,13 @@ private fun androidx.media3.common.Tracks.Group.resumeKey(): String {
 
 private fun VideoSize.displayAspect(): Float =
     if (width > 0 && height > 0) width * pixelWidthHeightRatio / height else 0f
+
+/** What was thrown under a playback error, and where: the error code alone covers many unrelated faults. */
+private fun Throwable.causeLabel(): String? {
+    val root = generateSequence(cause) { it.cause }.take(8).lastOrNull() ?: return null
+    val place = root.stackTrace.take(3).joinToString(" < ") {
+        "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}"
+    }
+    return listOfNotNull(root.javaClass.simpleName, root.message?.takeIf(String::isNotBlank), place.ifEmpty { null })
+        .joinToString(" \u00B7 ")
+}

@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.xfiles.core.documents.FileEntry
 
 /**
@@ -77,13 +78,14 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
         val recovery = handoff
         val activePlayer = ExoPlayer.Builder(
             context,
-            DefaultRenderersFactory(context)
-                // The phone's own decoders first; FFmpeg only for what they can't play (AC3, DTS, TrueHD...).
+            MediaRenderersFactory(context)
+                // The phone's own decoders first; FFmpeg only for what they can't play (AC3, DTS, TrueHD, DivX...).
                 .setExtensionRendererMode(
                     if (preferSoftware) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                     else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
                 )
                 .setEnableDecoderFallback(true),
+            DefaultMediaSourceFactory(context, MediaExtractorsFactory()),
         )
             .setSeekBackIncrementMs(SKIP_MS)
             .setSeekForwardIncrementMs(SKIP_MS)

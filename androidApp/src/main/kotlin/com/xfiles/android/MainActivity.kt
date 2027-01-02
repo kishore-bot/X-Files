@@ -188,7 +188,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            AskForNotifications()
             val note by pendingNote.collectAsStateWithLifecycle()
             LaunchedEffect(note, appLock.locked) {
                 if (appLock.locked) return@LaunchedEffect
@@ -207,6 +206,10 @@ class MainActivity : ComponentActivity() {
                     if (isWebLink(text)) sharedLink = text.trim() else navigator.openEditor("Shared text.txt", text)
                 }
             }
+            AskForNotifications(
+                onLibrary = navigator.top == Route.Library && !appLock.locked && !showFily &&
+                    openRequest == null && action == null && note == null && sharedText == null && sharedLink == null,
+            )
             val systemReducedMotion by motion.reduced.collectAsStateWithLifecycle()
             val reduceMotion by appearance.reduceMotion.collectAsStateWithLifecycle()
             val reduceTransparency by appearance.reduceTransparency.collectAsStateWithLifecycle()
@@ -231,7 +234,7 @@ class MainActivity : ComponentActivity() {
                         com.xfiles.design.EzDialog(
                             onDismissRequest = { navigator.resolveStructuredEdits(discard = false) },
                             title = "Discard unsaved changes?",
-                            text = "To keep your changes, return to the document and choose Save edited copy in viewer settings.",
+                            text = "To keep your changes, return to the document and save a copy first.",
                             destructive = true,
                             confirmText = "Discard changes",
                             onConfirm = { navigator.resolveStructuredEdits(discard = true) },
@@ -360,7 +363,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                         )
-                        if (showFily && !inPip) FilyOverlay(navigator, { displayedFiles }, { selectedFiles }, onDismiss = { showFily = false })
+                        // Never behind the lock: Fily listens, and reads answers about files aloud.
+                        if (showFily && !inPip && !appLock.locked) FilyOverlay(navigator, { displayedFiles }, { selectedFiles }, onDismiss = { showFily = false })
                         if (!inPip && !showFily) CrashReportPrompt(crashReportViewModel)
                         // The screen name only (never a file name), for the crash report.
                         SideEffect(navigator.top) { CrashBreadcrumbs.screen = (navigator.top as? Route)?.toString() }
@@ -370,18 +374,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Asks to show notifications when the user adds a reminder, the first time it matters. */
+    /**
+     * Asks to show notifications once, the first time the library is on screen with nothing else to do, and
+     * again when the user adds a reminder. Android itself stops asking after the second "Don't allow".
+     */
     @Composable
-    private fun AskForNotifications() {
+    private fun AskForNotifications(onLibrary: Boolean) {
         val dates by reminders.all.collectAsStateWithLifecycle()
         var known by rememberSaveable { mutableStateOf(dates.size) }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        // Older Android versions show notifications without asking.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        fun allowed() = checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        LaunchedEffect(onLibrary) {
+            if (!onLibrary || allowed()) return@LaunchedEffect
+            val settings = getSharedPreferences("notifications", MODE_PRIVATE)
+            if (settings.getBoolean("asked", false)) return@LaunchedEffect
+            settings.edit().putBoolean("asked", true).apply()
+            ask.launch(permission)
+        }
         LaunchedEffect(dates.size) {
             val added = dates.size > known
             known = dates.size
-            if (!added || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
-            val permission = android.Manifest.permission.POST_NOTIFICATIONS
-            if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(permission)
+            if (added && !allowed()) ask.launch(permission)
         }
     }
 
@@ -398,6 +414,7 @@ class MainActivity : ComponentActivity() {
         ReportDrawnWhen { recentsLoaded }
         val bookmarks by library.bookmarks.collectAsStateWithLifecycle()
         val folderLibrary by library.library.collectAsStateWithLifecycle()
+        val folderBrowse by library.folderBrowse.collectAsStateWithLifecycle()
         val contentSearch by library.contentSearch.collectAsStateWithLifecycle()
         val searchEnabled by library.searchEnabled.collectAsStateWithLifecycle()
         val listing by library.listing.collectAsStateWithLifecycle()
@@ -455,6 +472,13 @@ class MainActivity : ComponentActivity() {
                 folderPicker.launch(it)
             },
             onRefresh = library::refresh,
+            folderBrowse = folderBrowse,
+            onBrowseFolder = library::openFolder,
+            onBrowseSubfolder = library::openSubfolder,
+            onBrowseBack = library::backFromFolder,
+            onBrowseClose = library::closeFolder,
+            onBrowseRefresh = library::refreshOpenFolder,
+            onSearchLibrary = library::refreshLibraryForSearch,
             onSettings = { navigator.show(Route.Settings) },
             onTools = { tool ->
                 fun convertTool(target: ConvertTool) {
@@ -555,6 +579,7 @@ class MainActivity : ComponentActivity() {
             rotationOf = analysis::rotationOf,
             onRotate = analysis::rotate,
             onEditedPreview = analysis::showEditedPreview,
+            onOfficeWork = analysis::reportOfficeWork,
             onAttachScroll = analysis::attachViewerScroll,
             onAttachPdfPage = analysis::attachVisiblePdfPage,
         )
@@ -600,7 +625,7 @@ class MainActivity : ComponentActivity() {
                 closeDocument = {
                     val markup = analysis.markup.value
                     val edits = analysis.structuredEdits.state.value
-                    if (markup.marks.isEmpty() && !markup.saving && !edits.unsaved && !edits.busy && navigator.top == Route.Reader) {
+                    if (markup.marks.isEmpty() && !markup.saving && !analysis.hasUnsavedEdits && !edits.busy && navigator.top == Route.Reader) {
                         navigator.back()
                     }
                     navigator.top != Route.Reader
@@ -634,7 +659,7 @@ class MainActivity : ComponentActivity() {
                 onDismiss = onDismiss,
             )
         } else {
-            VoiceAssistantSheet(voice, session, onDismiss = onDismiss)
+            VoiceAssistantSheet(voice, session, onDismiss = onDismiss, closeInBackground = appLock.enabled)
         }
     }
 

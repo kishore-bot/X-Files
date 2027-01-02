@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -307,7 +309,12 @@ private fun Modifier.shaderBackground(shader: RuntimeShader, dark: Boolean, read
         shader.setFloatUniform("dark", if (dark) 1f else 0f)
         shader.setFloatUniform("intensity", if (reader) 0.35f else 1f)
         val brush = ShaderBrush(shader)
-        onDrawBehind { drawRect(brush) }
+        // The shader is costly for every pixel. Its own layer keeps the finished picture, so a frame that
+        // only scrolls the content over it copies the picture instead of working it out again.
+        val wallpaper = obtainGraphicsLayer()
+        wallpaper.compositingStrategy = CompositingStrategy.Offscreen
+        wallpaper.apply { record { drawRect(brush) } }
+        onDrawBehind { drawLayer(wallpaper) }
     }
 }
 

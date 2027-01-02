@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.update
 internal data class MediaOutput(
     val audioDecoder: String? = null,
     val videoDecoder: String? = null,
+    /** Kept after the decoder is released, so the details of a failed file still name it. */
+    val lastVideoDecoder: String? = null,
     val hasHdr10PlusMetadata: Boolean = false,
     val ffmpegVersion: String? = null,
     val route: String? = null,
@@ -108,13 +110,13 @@ internal class MediaOutputMonitor(
     override fun onEvents(player: Player, events: Player.Events) = refresh()
 
     override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
-        val label = if (decoderName.startsWith("ffmpeg", ignoreCase = true)) "$decoderName · software"
-            else codecLabel(decoderName)
+        val label = codecLabel(decoderName)
         state.update { it.copy(audioDecoder = label) }
     }
 
     override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
-        state.update { it.copy(videoDecoder = codecLabel(decoderName)) }
+        val label = codecLabel(decoderName)
+        state.update { it.copy(videoDecoder = label, lastVideoDecoder = label) }
     }
 
     override fun onAudioDecoderReleased(eventTime: AnalyticsListener.EventTime, decoderName: String) {
@@ -313,7 +315,7 @@ internal class MediaOutputMonitor(
         return { spatializer.removeOnHeadTrackerAvailableListener(listener) }
     }
 
-    private fun codecLabel(name: String): String = runCatching {
+    private fun codecLabel(name: String): String = if (name.startsWith("ffmpeg", ignoreCase = true)) "$name · software" else runCatching {
         val info = android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS).codecInfos.firstOrNull { it.name == name }
         when {
             info?.isHardwareAccelerated == true -> "$name · hardware"

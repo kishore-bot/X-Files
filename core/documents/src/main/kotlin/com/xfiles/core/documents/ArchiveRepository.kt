@@ -15,6 +15,8 @@ import com.xfiles.engine.ffi.ReadException
 import com.xfiles.engine.ffi.openArchiveFd
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -73,6 +75,9 @@ data class ArchiveProgress(
  *
  * Passwords are passed per call and never stored here. The caller decides how
  * long to keep one (the browser keeps it for its session only).
+ *
+ * Every failure reaches the caller as an [ArchiveException]: a full or removed
+ * drive and a provider that took its access back are as ordinary as a bad ZIP.
  */
 @Singleton
 class ArchiveRepository @Inject constructor(@ApplicationContext private val context: Context) {
@@ -81,6 +86,9 @@ class ArchiveRepository @Inject constructor(@ApplicationContext private val cont
 
     /** Cache cleanup outlives any one ViewModel, so it runs on its own scope. */
     private val cleanup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** For each folder of an opened entry, the folder its archive is in, when that archive was itself opened from one. */
+    private val openedFrom = ConcurrentHashMap<String, String>()
 
     init {
         // Start-up sweep: anything left in the single-entry cache belongs to an earlier run.
@@ -94,9 +102,11 @@ class ArchiveRepository @Inject constructor(@ApplicationContext private val cont
     }
 
     suspend fun entries(uri: Uri): List<ArchiveEntry> = withContext(lane) {
-        openSession(uri).use { session ->
-            session.entries().map {
-                ArchiveEntry(it.path, it.size.toLong(), it.compressedSize.toLong(), it.isDir, it.encrypted, it.modifiedDos.toInt())
+        archiveErrors {
+            openSession(uri).use { session ->
+                session.entries().map {
+                    ArchiveEntry(it.path, it.size.toLong(), it.compressedSize.toLong(), it.isDir, it.encrypted, it.modifiedDos.toInt())
+                }
             }
         }
     }
@@ -112,7 +122,7 @@ class ArchiveRepository @Inject constructor(@ApplicationContext private val cont
         staging: File,
         password: String? = null,
     ): Flow<ArchiveProgress> = channelFlow {
-        val session = withContext(lane) { openSession(uri) }
+        val session = withContext(lane) { archiveErrors { openSession(uri) } }
         try {
             coroutineScope {
                 val poller = launch {
@@ -121,15 +131,23 @@ class ArchiveRepository @Inject constructor(@ApplicationContext private val cont
                         delay(POLL_MILLIS)
                     }
                 }
-                val worker = async(lane) { session.extract(paths, staging.absolutePath, password) }
+                val worker = async(lane) {
+                    // Return expected failures so the child does not cancel the scope before await can handle them.
+                    try {
+                        session.extract(paths, staging.absolutePath, password)
+                        null
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        failure.toArchive()
+                    }
+                }
                 try {
-                    worker.await()
+                    worker.await()?.let { throw it }
                 } catch (cancelled: CancellationException) {
                     session.cancel()
                     withContext(NonCancellable) { worker.join() }
                     throw cancelled
-                } catch (failure: ReadException) {
-                    throw failure.toArchive()
                 } finally {
                     poller.cancel()
                 }
@@ -152,7 +170,7 @@ class ArchiveRepository @Inject constructor(@ApplicationContext private val cont
         val staging = File(context.cacheDir, "archive-stage/${System.nanoTime()}")
         try {
             extractToStaging(uri, paths, staging, password).collect { send(it) }
-            copyStagingToTree(staging, treeUri) { send(it) }
+            archiveErrors { copyStagingToTree(staging, treeUri) { send(it) } }
             send(ArchiveProgress(ArchiveProgress.Phase.Done, 0, 0, 0, 0))
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { staging.deleteRecursively() }
@@ -161,26 +179,48 @@ class ArchiveRepository @Inject constructor(@ApplicationContext private val cont
 
     /**
      * Extracts one entry into the app cache and returns a `content://` URI for
-     * the reader. The cache holds one file at a time: previous open entries are
-     * removed first, so the cache stays bounded by a single entry.
+     * the reader. The cache holds one file at a time, plus the archives it was
+     * opened through: the one at [uri] may be such an entry itself, and it is
+     * read here and again when the reader goes back to it.
      */
     suspend fun openEntry(uri: Uri, path: String, password: String? = null): Uri {
-        val folder = File(context.cacheDir, OPEN_FOLDER)
-        withContext(Dispatchers.IO) {
-            folder.deleteRecursively()
-            folder.mkdirs()
-        }
-        extractToStaging(uri, listOf(path), folder, password).collect { }
         val relative = safeRelative(path) ?: throw ArchiveException(ArchiveError.Unsafe, "$path is not a safe name")
-        val file = File(folder, relative.joinToString("/"))
-        return FileProvider.getUriForFile(context, "${context.packageName}$PROVIDER_SUFFIX", file)
+        val cache = File(context.cacheDir, OPEN_FOLDER)
+        // Named after the entry, so the same file keeps its address and with it the saved reading position.
+        val name = folderName(uri, path)
+        val folder = File(cache, name)
+        val source = uri.pathSegments.firstOrNull(openedFrom::containsKey)
+        try {
+            withContext(Dispatchers.IO) {
+                folder.deleteRecursively()
+                folder.mkdirs()
+            }
+            extractToStaging(uri, listOf(path), folder, password).collect { }
+        } catch (failure: Throwable) {
+            withContext(NonCancellable + Dispatchers.IO) { folder.deleteRecursively() }
+            throw failure
+        }
+        openedFrom[name] = source.orEmpty()
+        val kept = generateSequence(name) { openedFrom[it]?.ifEmpty { null } }.toSet()
+        withContext(Dispatchers.IO) {
+            cache.listFiles()?.filter { it.name !in kept }?.forEach(File::deleteRecursively)
+        }
+        openedFrom.keys.retainAll(kept)
+        return archiveErrors {
+            FileProvider.getUriForFile(context, "${context.packageName}$PROVIDER_SUFFIX", File(folder, relative.joinToString("/")))
+        }
     }
+
+    private fun folderName(uri: Uri, path: String): String =
+        MessageDigest.getInstance("SHA-256").digest("$uri\n$path".encodeToByteArray())
+            .take(12).joinToString("") { "%02x".format(it) }
 
     /**
      * Removes the single-entry cache without blocking the caller. Called when
      * the browser's ViewModel is cleared, i.e. when the reader leaves the archive.
      */
     fun releaseOpenCache() {
+        openedFrom.clear()
         cleanup.launch { File(context.cacheDir, OPEN_FOLDER).deleteRecursively() }
     }
 
@@ -262,15 +302,23 @@ class ArchiveRepository @Inject constructor(@ApplicationContext private val cont
             } finally {
                 temp.delete()
             }
-        } catch (failure: ReadException) {
-            throw failure.toArchive()
         } finally {
             runCatching { descriptor.close() }
         }
     }
 
-    private fun ReadException.toArchive(): ArchiveException {
+    /** Runs [block] so that whatever goes wrong in it, except being cancelled, is an [ArchiveException]. */
+    private inline fun <T> archiveErrors(block: () -> T): T = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        throw failure.toArchive()
+    }
+
+    private fun Exception.toArchive(): ArchiveException {
         val reason = when (this) {
+            is ArchiveException -> return this
             is ReadException.UnsupportedEncryption -> ArchiveError.Encrypted
             is ReadException.PasswordRequired -> ArchiveError.PasswordRequired
             is ReadException.WrongPassword -> ArchiveError.WrongPassword

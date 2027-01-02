@@ -7,14 +7,14 @@
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="34" android:startY="25"
                 android:endX="73" android:endY="83">
-                <item android:color="#FF4564" android:offset="0" />
-                <item android:color="#E60023" android:offset="0.56" />
-                <item android:color="#B90020" android:offset="1" />
+                <item android:color="#3399FF" android:offset="0" />
+                <item android:color="#0061E7" android:offset="0.56" />
+                <item android:color="#004DBB" android:offset="1" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:fillColor="#FFADB9"
+    <path android:fillColor="#B3DBFF"
         android:pathData="M60,26 Q61,26 62,27 L75,40 Q76,41 76.5,42 H66 Q60,42 60,36 Z" />
-    <path android:fillColor="#FFF7FA"
+    <path android:fillColor="#F7FBFF"
         android:pathData="M43,47 H51 L54.5,53.5 L58,47 H66 L58.5,59 L67,73 H59 L54.5,64.5 L50,73 H42 L50.5,59 Z" />
 </vector>

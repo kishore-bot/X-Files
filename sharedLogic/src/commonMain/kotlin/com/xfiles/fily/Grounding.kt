@@ -27,17 +27,21 @@ internal object Grounding {
     /**
      * As above, for an answer that came with a [thought]. A figure that isn't in the file is accepted when the
      * thought works it out from figures that are, and a sum the model got wrong is corrected in the answer.
+     * The [question] may give a figure too, such as the 3 in "for 3 nights", but only as part of such a sum.
      * A wrong page is corrected too, when the file supports the answer on another one.
      */
-    fun check(reply: String, evidence: List<DocumentEvidence>, thought: String): String {
+    fun check(reply: String, evidence: List<DocumentEvidence>, thought: String, question: String = ""): String {
         val excerpts = evidence.filter { it.text.isNotBlank() }
         if (excerpts.isEmpty()) return NOT_FOUND
         if (reply == NOT_FOUND) return reply
-        val known = numbers(excerpts.joinToString("\n") { it.text })
-        val sums = ThoughtSums.find(thought, known)
+        val text = excerpts.joinToString("\n") { it.text }
+        val known = numbers(text)
+        val sums = ThoughtSums.find(thought, known, ThoughtSums.counts(question, text))
         // A wrong result that is also a figure in the file is left alone: it may be there as itself.
         val corrected = sums.filter { it.stated != it.correct && ThoughtSums.canonical(it.stated) !in known }.fold(reply, ::correct)
-        return supported(corrected, excerpts, sums.map { ThoughtSums.canonical(it.correct) }.toSet())
+        val results = sums.map { ThoughtSums.canonical(it.correct) }.toSet()
+        val asked = if (numbers(PAGE_MENTION.replace(corrected, "")).any { it in results }) sums.flatMap { it.asked } else emptyList()
+        return supported(corrected, excerpts, results + asked)
     }
 
     /** Puts the right result in place of the wrong one, but never touches a page number. */

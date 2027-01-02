@@ -1,6 +1,7 @@
 // Media3's FFmpeg audio extension (Apache-2.0 sources from androidx/media), linked to FFmpeg's audio
-// decoders built as separate LGPL shared libraries by scripts/build-ffmpeg.sh. The player uses these only
-// for formats the phone can't decode itself (E-AC3, AC3, DTS, TrueHD...). The JNI bridge is Rust (rust/).
+// decoders built as separate LGPL shared libraries by scripts/build-ffmpeg.sh, plus our renderer for MPEG-4
+// (DivX, Xvid) video. The player uses the audio decoders only for formats the phone can't decode itself (E-AC3, AC3,
+// DTS, TrueHD...). The JNI bridge is Rust (rust/).
 // Without a built FFmpeg for an ABI the module still builds: no bridge is built or shipped for that ABI and
 // the extension reports itself unavailable there, so the phone's decoders are used.
 plugins {
@@ -54,9 +55,11 @@ val buildFfmpegJni = tasks.register("buildFfmpegJni") {
 for (abi in abis) {
     if (!File(ffmpegDir, "$abi/lib/libavcodec.so").exists()) continue
     val triple = rustTargets.getValue(abi)
+    // On Windows the NDK's plain wrapper is a shell script, which cargo can't start.
+    val script = if (System.getProperty("os.name").startsWith("Windows")) ".cmd" else ""
     val linker = File(
         File(ndkDir, "toolchains/llvm/prebuilt").listFiles()!!.first(),
-        "bin/$triple${libs.versions.min.sdk.get()}-clang",
+        "bin/$triple${libs.versions.min.sdk.get()}-clang$script",
     )
     val built = tasks.register<Exec>("buildFfmpegJni_${abi.replace('-', '_')}") {
         workingDir(rustCrateDir)

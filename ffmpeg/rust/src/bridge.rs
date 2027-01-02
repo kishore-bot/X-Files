@@ -1,4 +1,5 @@
-//! JNI entry points for FfmpegLibrary and FfmpegAudioDecoder. Each export mirrors a function of the former C++ bridge.
+//! JNI entry points for FfmpegLibrary, FfmpegAudioDecoder and FfmpegVideoDecoder. The library and audio exports mirror
+//! the former C++ bridge.
 //! No panic may unwind into the JVM, so every body runs under `guard`.
 
 #![allow(non_snake_case)]
@@ -17,6 +18,8 @@ use crate::error::DECODER_ERROR_OTHER;
 use crate::ffi;
 use crate::format::OutputEncoding;
 use crate::version;
+use crate::video::VideoDecoder;
+use crate::window::{Picture, Window};
 
 const JNI_VERSION_1_6: jint = 0x0001_0006;
 const JNI_ERR: jint = -1;
@@ -294,4 +297,210 @@ fn decoder_mut<'a>(handle: jlong) -> Option<&'a mut Decoder> {
     // SAFETY: a non-zero handle is a Box<Decoder> pointer from into_handle that has not been released. Java calls
     // into one decoder from one thread at a time, so this is the only live borrow.
     Some(unsafe { &mut *(handle as *mut Decoder) })
+}
+
+// FfmpegVideoDecoder. Java decodes on one thread and draws on another, so the decoder and the window are separate
+// handles and never share a borrow.
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_videoOpen<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    codec_name: JString<'local>,
+    extra_data: JByteArray<'local>,
+) -> jlong {
+    guard(0, || {
+        let codec = find_decoder(&mut env, &codec_name);
+        if codec.is_null() {
+            android_log::error("Codec not found.");
+            return 0;
+        }
+        let Ok(extra) = read_extra_data(&mut env, &extra_data) else {
+            return 0;
+        };
+        VideoDecoder::open(codec, extra.as_deref()).map_or(0, |decoder| Box::into_raw(Box::new(decoder)) as jlong)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_videoDecode<'local>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    decoder: jlong,
+    input_data: JByteBuffer<'local>,
+    input_size: jint,
+    time_us: jlong,
+    last: jboolean,
+) -> jint {
+    guard(DECODER_ERROR_OTHER, || {
+        // SAFETY: Java passes a live VideoDecoder handle and uses it from one thread at a time.
+        let Some(decoder) = (unsafe { borrow::<VideoDecoder>(decoder) }) else {
+            return DECODER_ERROR_OTHER;
+        };
+        let input = direct_address(&env, &input_data);
+        let capacity = env.get_direct_buffer_capacity(&input_data).unwrap_or(0);
+        if input.is_null() || usize::try_from(input_size).map_or(true, |size| size > capacity) {
+            android_log::error("Invalid video input buffer.");
+            return DECODER_ERROR_OTHER;
+        }
+        decoder.decode(input, input_size, time_us, last != 0)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_videoFrameTimeUs<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    decoder: jlong,
+) -> jlong {
+    // SAFETY: as in videoDecode.
+    guard(0, || unsafe { borrow::<VideoDecoder>(decoder) }.map_or(0, |decoder| decoder.frame_time_us()))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_videoFrameWidth<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    decoder: jlong,
+) -> jint {
+    // SAFETY: as in videoDecode.
+    guard(0, || unsafe { borrow::<VideoDecoder>(decoder) }.map_or(0, |decoder| decoder.width()))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_videoFrameHeight<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    decoder: jlong,
+) -> jint {
+    // SAFETY: as in videoDecode.
+    guard(0, || unsafe { borrow::<VideoDecoder>(decoder) }.map_or(0, |decoder| decoder.height()))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_videoCopyFrame<'local>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    decoder: jlong,
+    target: JByteBuffer<'local>,
+    y_stride: jint,
+    uv_stride: jint,
+) -> jint {
+    guard(DECODER_ERROR_OTHER, || {
+        // SAFETY: as in videoDecode.
+        let Some(decoder) = (unsafe { borrow::<VideoDecoder>(decoder) }) else {
+            return DECODER_ERROR_OTHER;
+        };
+        // SAFETY: Java gives this buffer to the decoder alone until the frame is queued for drawing.
+        let Some(target) = (unsafe { direct_bytes(&env, &target) }) else {
+            return DECODER_ERROR_OTHER;
+        };
+        let (Ok(y_stride), Ok(uv_stride)) = (usize::try_from(y_stride), usize::try_from(uv_stride)) else {
+            return DECODER_ERROR_OTHER;
+        };
+        decoder.copy_frame(target, y_stride, uv_stride)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_videoFlush<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    decoder: jlong,
+) {
+    guard((), || {
+        // SAFETY: as in videoDecode.
+        if let Some(decoder) = unsafe { borrow::<VideoDecoder>(decoder) } {
+            decoder.flush();
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_videoClose<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    decoder: jlong,
+) {
+    guard((), || {
+        if decoder != 0 {
+            // SAFETY: the handle came from videoOpen, and Java clears it right after this call.
+            drop(unsafe { Box::from_raw(decoder as *mut VideoDecoder) });
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_windowOpen<'local>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    surface: JObject<'local>,
+) -> jlong {
+    guard(0, || {
+        if surface.is_null() {
+            return 0;
+        }
+        Window::from_surface(&env, &surface).map_or(0, |window| Box::into_raw(Box::new(window)) as jlong)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_windowDraw<'local>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    window: jlong,
+    planes: JByteBuffer<'local>,
+    width: jint,
+    height: jint,
+    y_stride: jint,
+    uv_stride: jint,
+) -> jboolean {
+    guard(false as jboolean, || {
+        // SAFETY: Java passes a live Window handle and uses it from the playback thread only.
+        let Some(window) = (unsafe { borrow::<Window>(window) }) else {
+            return false as jboolean;
+        };
+        // SAFETY: the frame was queued for drawing, so the decoder no longer writes to this buffer.
+        let Some(planes) = (unsafe { direct_bytes(&env, &planes) }) else {
+            return false as jboolean;
+        };
+        let (Ok(y_stride), Ok(uv_stride)) = (usize::try_from(y_stride), usize::try_from(uv_stride)) else {
+            return false as jboolean;
+        };
+        window.draw(&Picture { planes, width, height, y_stride, uv_stride }) as jboolean
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_windowClose<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    window: jlong,
+) {
+    guard((), || {
+        if window != 0 {
+            // SAFETY: the handle came from windowOpen, and Java clears it right after this call.
+            drop(unsafe { Box::from_raw(window as *mut Window) });
+        }
+    })
+}
+
+/// Borrows the object behind a handle, or returns None for 0.
+///
+/// # Safety
+/// A non-zero handle must be a live `Box<T>` pointer, with no other borrow of it while the result is used.
+unsafe fn borrow<'a, T>(handle: jlong) -> Option<&'a mut T> {
+    // SAFETY: guaranteed by the caller.
+    unsafe { (handle as *mut T).as_mut() }
+}
+
+/// The memory of a direct buffer, all of it, whatever its position and limit.
+///
+/// # Safety
+/// Nothing else may use the buffer's memory while the result is used.
+unsafe fn direct_bytes<'a>(env: &JNIEnv, buffer: &'a JByteBuffer) -> Option<&'a mut [u8]> {
+    let address = direct_address(env, buffer);
+    let capacity = env.get_direct_buffer_capacity(buffer).ok()?;
+    // SAFETY: the JVM reports this address and capacity for the live buffer; exclusive use is up to the caller.
+    (!address.is_null()).then(|| unsafe { std::slice::from_raw_parts_mut(address, capacity) })
 }

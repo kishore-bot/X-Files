@@ -22,7 +22,6 @@ data class ReaderUiState(
     val showPdfFind: Boolean = false,
     val editingMarkup: Boolean = false,
     val markupMode: PdfMarkupKind = PdfMarkupKind.Pen,
-    val confirmDiscard: Boolean = false,
     val showJump: Boolean = false,
     val showOffice: Boolean = false,
     val showGrid: Boolean = false,
@@ -50,7 +49,6 @@ sealed interface ReaderUiEvent {
     /** Entering annotation mode also closes the PDF find bar and the page grid. */
     data class SetEditingMarkup(val editing: Boolean) : ReaderUiEvent
     data class SetMarkupMode(val mode: PdfMarkupKind) : ReaderUiEvent
-    data class SetConfirmDiscard(val shown: Boolean) : ReaderUiEvent
     data class SetJump(val shown: Boolean) : ReaderUiEvent
     data class SetOffice(val shown: Boolean) : ReaderUiEvent
     data class SetGrid(val shown: Boolean) : ReaderUiEvent
@@ -73,7 +71,6 @@ internal fun ReaderUiState.reduce(event: ReaderUiEvent): ReaderUiState = when (e
     is ReaderUiEvent.SetEditingMarkup ->
         if (event.editing) copy(editingMarkup = true, showPdfFind = false, showGrid = false, actionsOpen = false) else copy(editingMarkup = false)
     is ReaderUiEvent.SetMarkupMode -> copy(markupMode = event.mode)
-    is ReaderUiEvent.SetConfirmDiscard -> copy(confirmDiscard = event.shown)
     is ReaderUiEvent.SetJump -> copy(showJump = event.shown)
     is ReaderUiEvent.SetOffice -> copy(showOffice = event.shown)
     is ReaderUiEvent.SetGrid -> copy(showGrid = event.shown)

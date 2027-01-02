@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -45,7 +46,12 @@ class FrostedBackdrop internal constructor(private val state: HazeState, private
             }
         }
         val lens = if (Build.VERSION.SDK_INT >= 33) Modifier.pillLens() else Modifier
-        return modifier.clip(shape).then(lens).hazeBlur(input = HazeInput.Sources(state), style = style)
+        return modifier.clip(shape).then(lens).hazeBlur(
+            input = HazeInput.Sources(state),
+            style = style,
+            // Blurred from a smaller copy of the list; the blur hides the difference.
+            performanceMode = HazePerformanceMode.Performance,
+        )
     }
 }
 

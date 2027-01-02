@@ -23,6 +23,7 @@ class FilyThinkingTest {
             "why was the claim rejected?",
             "how do I cancel this?",
             "who approves it and who signs it?",
+            "what is the security deposit for 3 nights?",
         )) assertTrue(FilyThinking.suits(question), question)
         for (question in listOf("what is the total amount due?", "when is my flight?", "how much is the rent?", "who is the sender?")) {
             assertFalse(FilyThinking.suits(question), question)
@@ -64,6 +65,51 @@ class FilyThinkingTest {
         assertEquals("2,94,840.25", ThoughtSums.find("1,82,500 + 1,12,340.25 = 2", known).single().correct)
         assertEquals("4.0", ThoughtSums.find("8.5 - 4.5 = 4.0 kg.", known).single().correct)
         assertTrue(ThoughtSums.find("24 - 10 = 14", known).isEmpty())
+    }
+
+    @Test
+    fun multipliesDividesAndTakesAPercentage() {
+        val known = setOf("200", "3", "960", "6", "100", "5000", "18", "9800", "2.5")
+        fun correct(thought: String) = ThoughtSums.find(thought, known).single().correct
+        assertEquals("600", correct("200 × 3 = 500."))
+        assertEquals("600", correct("SGD 200 x 3 nights = SGD 600"))
+        assertEquals("160", correct("960 hours / 6 months = 150 hours"))
+        assertEquals("900", correct("5,000 * 18% = 90"))
+        assertEquals("24,500", correct("2.5 × 9,800 = 24,000"))
+        assertEquals("33.33", correct("100 ÷ 3 = 33.33"))
+        assertEquals("33", correct("100 ÷ 3 = 33"))
+        assertEquals("33.33", correct("100 ÷ 3 = 35"))
+        assertEquals("5,600", correct("5,000 + 200 × 3 = 5,000"))
+        assertTrue(ThoughtSums.find("200 / 0 = 0", known + "0").isEmpty())
+    }
+
+    @Test
+    fun goesOnWithAnEarlierResult() {
+        val known = setOf("3450", "450", "2850")
+        assertEquals(
+            listOf("3,900", "1,050"),
+            ThoughtSums.find("3,450 + 450 = 3,800. 3,800 - 2,850 = 950.", known).map { it.correct },
+        )
+    }
+
+    @Test
+    fun readsUnitsButNeverMixesThem() {
+        val known = setOf("5.8", "4.2", "2", "30", "10")
+        assertEquals("1.6", ThoughtSums.find("5.8 GW - 4.2 GW = 1.4 GW", known).single().correct)
+        assertTrue(ThoughtSums.find("2 hours - 30 minutes = 28", known).isEmpty())
+        assertTrue(ThoughtSums.find("10 am - 2 pm = 4 hours", known).isEmpty())
+    }
+
+    @Test
+    fun aCountMayComeFromTheQuestionButOnlyInASum() {
+        val hotel = listOf(DocumentEvidence("doc_1", 1, "A refundable security deposit of SGD 200 per night is collected."))
+        val answer = "The security deposit for 3 nights is SGD 600. (page 1)"
+        val question = "what is the security deposit for 3 nights?"
+        assertEquals(answer, Grounding.check(answer, hotel, "200 × 3 = 600.", question))
+        assertEquals(answer, Grounding.check("The security deposit for 3 nights is SGD 500. (page 1)", hotel, "200 × 3 = 500.", question))
+        assertEquals(Grounding.NOT_FOUND, Grounding.check(answer, hotel, "200 × 3 = 600."))
+        assertEquals(Grounding.NOT_FOUND, Grounding.check("The security deposit for 3 nights is SGD 200. (page 1)", hotel, "", question))
+        assertTrue(ThoughtSums.find("3 × 4 = 12", setOf("200"), setOf("3", "4")).isEmpty())
     }
 
     @Test

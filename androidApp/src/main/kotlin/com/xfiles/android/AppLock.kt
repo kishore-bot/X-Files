@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
+import com.xfiles.android.shortcuts.refreshRecentShortcuts
 import com.xfiles.android.widget.XfilesWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -133,6 +134,7 @@ internal class AppLock(private val activity: ComponentActivity) {
             enabled = value
             secureWindow()
             activity.lifecycleScope.launch(Dispatchers.IO) {
+                refreshRecentShortcuts(activity)
                 try {
                     XfilesWidget().updateAll(activity.applicationContext)
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {

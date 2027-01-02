@@ -6,5 +6,5 @@ rust-version.workspace = true
 publish.workspace = true
 
 [target.'cfg(all(target_os = "android", target_arch = "aarch64"))'.dependencies]
-# ML2 0.3.0. The Maven package has no way to limit an answer to a grammar, so the Rust crate is used.
-ml2-decoder = { git = "https://github.com/kishore-bot/ML2-Engine", rev = "adc5da45425fba99191932dae93a76226aafe21c" }
+# ML2 0.5.0. Fily picks every token itself, within its own grammar, so it uses the Rust crate and not the Maven package.
+ml2-decoder = { git = "https://github.com/kishore-bot/ML2-Engine", rev = "89931729e34d042ce762c7218b5450f3a3a6994d" }

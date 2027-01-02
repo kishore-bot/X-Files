@@ -49,7 +49,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -307,11 +306,14 @@ internal fun FileThumbnail(file: FileEntry) {
 internal fun rememberThumbnail(file: FileEntry, sidePx: Int): ImageBitmap? {
     if (!LibraryThumbnails.supports(file.kind)) return null
     val context = LocalContext.current
-    val preview by produceState<ImageBitmap?>(LibraryThumbnails.cached(file, sidePx)?.asImageBitmap(), file.uri, file.modifiedAt, sidePx) {
-        value = (LibraryThumbnails.cached(file, sidePx)
-            ?: LibraryThumbnails.load(context.contentResolver, file, sidePx))?.asImageBitmap()
+    val preview = remember(file.uri, file.modifiedAt, sidePx) {
+        mutableStateOf(LibraryThumbnails.cached(file, sidePx)?.asImageBitmap())
     }
-    return preview
+    // A preview from the cache is set once, so its card isn't composed a second time while scrolling.
+    LaunchedEffect(preview) {
+        if (preview.value == null) preview.value = LibraryThumbnails.load(context.contentResolver, file, sidePx)?.asImageBitmap()
+    }
+    return preview.value
 }
 
 internal val ThumbnailShape = RoundedCornerShape(12.dp)

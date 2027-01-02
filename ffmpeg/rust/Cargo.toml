@@ -1,6 +1,6 @@
 [package]
 name = "ffmpeg-jni"
-description = "JNI bridge from Media3's FFmpeg audio decoder to FFmpeg's libavcodec, libavutil and libswresample."
+description = "JNI bridge from Media3's FFmpeg audio decoder and the MPEG-4 video decoder to FFmpeg's libavcodec, libavutil and libswresample."
 version = "0.1.0"
 edition = "2024"
 publish = false

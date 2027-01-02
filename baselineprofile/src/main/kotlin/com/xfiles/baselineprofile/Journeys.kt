@@ -9,8 +9,14 @@ import androidx.test.uiautomator.Until
 const val PACKAGE = "com.xfiles"
 private const val WAIT_MS = 5_000L
 
+/** Xfiles asks for this the first time its library is open; the question would cover the screen. */
+private fun MacrobenchmarkScope.allowNotifications() {
+    device.executeShellCommand("pm grant $PACKAGE android.permission.POST_NOTIFICATIONS")
+}
+
 /** Startup Profile contains only the useful library launch. A missing screen fails collection. */
 fun MacrobenchmarkScope.startupJourney() {
+    allowNotifications()
     pressHome()
     startActivityAndWait()
     requireObject(By.pkg(PACKAGE).text("Tools"), "library Tools nav item")
@@ -31,6 +37,7 @@ fun MacrobenchmarkScope.coreJourney() {
 
 /** A test-owned provider grants the fixture explicitly; production picker permissions stay intact. */
 fun MacrobenchmarkScope.openReaderFixture(fixture: ReaderFixture) {
+    allowNotifications()
     startActivityAndWait(fixture.launchIntent())
     when {
         fixture.pdf -> requireObject(By.pkg(PACKAGE).desc("Page 1"), "rendered native PDF page")

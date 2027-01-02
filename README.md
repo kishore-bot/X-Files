@@ -104,7 +104,7 @@ flowchart LR
 | Kotlin Multiplatform rules and Android native adapter | [sharedLogic](sharedLogic), [documentEngine](documentEngine) |
 | iOS shell, readers, and adapters | [iosApp/Xfiles](iosApp/Xfiles) |
 | Rust parsers, search, editing, archives, and FFI | [engine/crates](engine/crates) |
-| Android software audio fallback | [ffmpeg](ffmpeg), [build script](scripts/build-ffmpeg.sh) |
+| Android software audio and MPEG-4 video decoding | [ffmpeg](ffmpeg), [build script](scripts/build-ffmpeg.sh) |
 
 ### Low-level design
 
@@ -115,7 +115,7 @@ flowchart LR
 | Native bridge | OxiKT generates Kotlin bindings for the UniFFI library. Xcode builds the Rust static library and Swift sends bounded JSON requests through a C interface. Keep generated types, descriptor ownership, cancellation and native allocation release inside the adapters. |
 | Search and storage | Android traverses user-linked SAF folders and reconciles permissions and missing sources. iOS indexes owned files. Rust uses a local BM25 posting index and returns snippets and page references where available. |
 | Exports and archives | Stage transforms privately and publish completed outputs through the platform repository. Archive extraction uses relative paths and rejects unsafe destinations. Supported extraction is bounded to 512 MiB per file, 2 GiB selected and 20,000 entries. ZIP64/split ZIP and passworded 7z are current limits. |
-| Player | Android uses MediaCodec by default, with FFmpeg audio fallback where packaged. Eligible audio failures can retry with FFmpeg preferred. Signaled HDR uses a SurfaceView. Android audio boost, SDR adjustment and USB mixer preferences depend on the route and playback mode. iOS uses AVKit and MPVKit. |
+| Player | Android uses MediaCodec by default, with FFmpeg audio fallback and FFmpeg MPEG-4 (DivX, Xvid) video where packaged. Eligible audio failures can retry with FFmpeg preferred. Signaled HDR uses a SurfaceView. Android audio boost, SDR adjustment and USB mixer preferences depend on the route and playback mode. iOS uses AVKit and MPVKit. |
 | Audio, color and subtitles | HDR signaling and advertised display modes are diagnostic. The device, stream and route determine the result. Source losslessness and output quality are separate. Android reports compatible USB mixer preference or spatial availability when available, and iOS reports session route and sample rate. External subtitle overlays use Rust-parsed cues and the player clock. Embedded-track timing stays with the player. |
 
 ## Privacy and reporting
@@ -146,7 +146,7 @@ ANDROID_HOME=~/Android/Sdk bash scripts/build-ffmpeg.sh
 ./gradlew :androidApp:assembleProdRelease
 ```
 
-The spreadsheet reader uses [LazyMatrix](https://github.com/kishore-bot/LazyMatrix) 0.1.3 from Maven Central. Fily runs on [ML2 Engine](https://github.com/kishore-bot/ML2-Engine) 0.3.0, which Cargo fetches at a pinned commit.
+The spreadsheet reader uses [LazyMatrix](https://github.com/kishore-bot/LazyMatrix) 0.1.4 from Maven Central. Fily runs on [ML2 Engine](https://github.com/kishore-bot/ML2-Engine) 0.5.0, which Cargo fetches at a pinned commit.
 
 ### iOS
 

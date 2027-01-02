@@ -345,7 +345,7 @@ class ArchiveViewModel @Inject constructor(
             ArchiveError.Encrypted -> "This entry uses an encryption scheme Xfiles cannot open."
             ArchiveError.PasswordRequired -> "This entry is password-protected."
             ArchiveError.WrongPassword -> "That password does not open this archive."
-            ArchiveError.TooLarge -> "This entry is too large for the archive browser on this device."
+            ArchiveError.TooLarge -> "This archive or selection exceeds the archive browser's limits."
             ArchiveError.Unsafe -> "This entry has an unsafe path and was skipped."
             ArchiveError.Malformed -> "This archive is damaged or uses an unsupported layout."
             ArchiveError.Unsupported -> "This entry uses a compression method Xfiles cannot read."

@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -66,6 +68,8 @@ sealed interface OfficeEditUiState {
         val message: String? = null,
         /** True when the working copy holds edits that the original does not. */
         val edited: Boolean = false,
+        /** True when those edits are in no saved copy yet. */
+        val unsaved: Boolean = false,
     ) : OfficeEditUiState
 }
 
@@ -87,6 +91,11 @@ class OfficeFindReplaceViewModel @Inject constructor(
     /** Refreshed previews of the working copy, after every applied replacement. */
     val previews: Flow<FilePreview.Structured> = previewChannel.receiveAsFlow()
 
+    /** True while leaving the document would lose edits, or cut short one being made or saved. */
+    val holdsWork: Flow<Boolean> = mutableState
+        .map { it is OfficeEditUiState.Ready && (it.unsaved || (it.busy && it.edited)) }
+        .distinctUntilChanged()
+
     private var uri: Uri? = null
     private var name: String = ""
     private var source: File? = null
@@ -105,24 +114,12 @@ class OfficeFindReplaceViewModel @Inject constructor(
     /** Stages [uri] for editing. Calling it again with the same document does nothing. */
     fun bind(uri: Uri, name: String) {
         if (this.uri == uri && mutableState.value !is OfficeEditUiState.Failed) return
-        val previous = listOfNotNull(working, source).distinct()
-        val oldSession = session
+        val release = letGo()
         this.uri = uri
         this.name = name
-        source = null
-        working = null
-        session = null
-        total = 0
-        index = 0
-        searchJob?.cancel()
-        navJob?.cancel()
-        editJob?.cancel()
-        bindJob?.cancel()
-        val generation = ++bindGeneration
-        mutableState.value = OfficeEditUiState.Preparing
+        val generation = bindGeneration
         bindJob = viewModelScope.launch {
-            oldSession?.let { repository.close(it) }
-            repository.discardAll(previous)
+            release()
             var staged: File? = null
             var opened: OfficeEditSession? = null
             try {
@@ -145,6 +142,38 @@ class OfficeFindReplaceViewModel @Inject constructor(
                     opened?.let { repository.close(it) }
                     staged?.let { repository.discardAll(listOf(it)) }
                 }
+            }
+        }
+    }
+
+    /** The reader now shows [document]. Edits of another one end here, so opening that one again starts from its file. */
+    fun showing(document: String?) {
+        if (uri == null || uri.toString() == document) return
+        val release = letGo()
+        viewModelScope.launch { release() }
+    }
+
+    /** Forgets the document at once. The returned work closes its session and deletes its copies. */
+    private fun letGo(): suspend () -> Unit {
+        val files = listOfNotNull(working, source).distinct()
+        val oldSession = session
+        uri = null
+        source = null
+        working = null
+        session = null
+        total = 0
+        index = 0
+        searchJob?.cancel()
+        navJob?.cancel()
+        editJob?.cancel()
+        bindJob?.cancel()
+        bindGeneration++
+        previewChannel.tryReceive()
+        mutableState.value = OfficeEditUiState.Preparing
+        return {
+            withContext(NonCancellable) {
+                oldSession?.let { repository.close(it) }
+                repository.discardAll(files)
             }
         }
     }
@@ -191,7 +220,7 @@ class OfficeFindReplaceViewModel @Inject constructor(
         launchBusy {
             try {
                 repository.saveCopy(file, destination)
-                updateReady { it.copy(message = "Copy saved.") }
+                updateReady { it.copy(message = "Copy saved.", unsaved = false) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -212,7 +241,7 @@ class OfficeFindReplaceViewModel @Inject constructor(
         searchJob?.cancel()
         navJob?.cancel()
         editJob?.cancel()
-        updateReady { it.copy(matches = OfficeMatches.Idle, busy = false, message = null, edited = false) }
+        updateReady { it.copy(matches = OfficeMatches.Idle, busy = false, message = null, edited = false, unsaved = false) }
         viewModelScope.launch {
             oldSession?.let { repository.close(it) }
             repository.discardAll(listOf(edited))
@@ -313,6 +342,7 @@ class OfficeFindReplaceViewModel @Inject constructor(
                     updateReady {
                         it.copy(
                             edited = true,
+                            unsaved = true,
                             message = if (onlyIndex == null) "Replaced $count." else "Replaced this match.",
                         )
                     }

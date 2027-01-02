@@ -12,6 +12,8 @@ import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.util.AtomicFile
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import com.xfiles.documents.DocumentKind
@@ -35,15 +37,26 @@ data class FolderLibrary(
     val error: String? = null,
 )
 
+data class FolderChild internal constructor(val id: String, val name: String)
+
+data class FolderDirectory(
+    val folders: List<FolderChild>,
+    val files: List<FileEntry>,
+    val reachedLimit: Boolean,
+    val hidesMedia: Boolean,
+)
+
 @Singleton
 class FolderRepository @Inject constructor(@ApplicationContext context: Context) {
     private val resolver = context.contentResolver
     private val storage = context.getSystemService(StorageManager::class.java)
     private val preferences = context.getSharedPreferences("library_folders", Context.MODE_PRIVATE)
+    private val snapshot = FolderSnapshot(AtomicFile(File(context.filesDir, "library-folders.json")))
     private val io = Dispatchers.IO.limitedParallelism(1)
+    private val browseIo = Dispatchers.IO.limitedParallelism(1)
     private var lastScan: Pair<Long, FolderLibrary>? = null
 
-    suspend fun link(uri: Uri, replacing: Uri? = null) = withContext(io) {
+    suspend fun link(uri: Uri, replacing: Uri? = null): Unit = withContext(io) {
         require(DocumentsContract.isTreeUri(uri))
         val stored = linkedUris()
         require(uri in stored || (replacing != null && replacing in stored) || stored.size < MAX_FOLDERS) { "Too many folders" }
@@ -55,10 +68,31 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
         }
         if (replacing != null && replacing != uri) unlink(replacing)
         saveUris((linkedUris() + uri).distinct())
+        val name = try {
+            rootName(DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri)), folderName(uri))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        if (name != null) preferences.edit().putString("name:$uri", name).apply()
     }
 
     suspend fun unlink(uri: Uri) = withContext(io) {
         saveUris(linkedUris().filterNot { it == uri })
+        preferences.edit().remove("name:$uri").apply()
+        val saved = snapshot.read()
+        val removedTree = treeKey(uri)
+        val remainingFiles = saved.files.filterNot { treeKey(it.uri) == removedTree }
+        if (uri in saved.names || remainingFiles.size != saved.files.size) {
+            snapshot.write(FolderLibrary(
+                folders = (saved.names - uri).map { (tree, name) ->
+                    LinkedFolder(tree, name, if (tree in saved.unread) FolderAccess.Retry else FolderAccess.Available)
+                },
+                files = remainingFiles,
+                reachedLimit = saved.reachedLimit && remainingFiles.isNotEmpty(),
+            ))
+        }
         try {
             val granted = resolver.persistedUriPermissions.firstOrNull { it.uri == uri }
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -67,6 +101,42 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
         } catch (_: SecurityException) {
             // The provider may already have revoked access.
         }
+    }
+
+    /** Restores names and metadata from disk without querying the linked providers. */
+    suspend fun savedLibrary(): FolderLibrary = withContext(io) {
+        val stored = snapshot.read()
+        val grants = readableTrees()
+        val folders = linkedUris().map { tree ->
+            val name = stored.names[tree] ?: preferences.getString("name:$tree", null) ?: folderName(tree)
+            val access = when (tree) {
+                !in grants -> FolderAccess.Reconnect
+                in stored.unread -> FolderAccess.Retry
+                else -> FolderAccess.Available
+            }
+            LinkedFolder(tree, name, access)
+        }
+        val visible = folders.filter { it.access == FolderAccess.Available }.mapTo(HashSet()) { treeKey(it.uri) }
+        FolderLibrary(
+            folders,
+            stored.files.filter { treeKey(it.uri) in visible },
+            reachedLimit = stored.reachedLimit && visible.isNotEmpty(),
+        )
+    }
+
+    /** Lists immediate children of the selected folder. Only the full library scan walks descendants. */
+    suspend fun browse(tree: Uri, folder: FolderChild?, hiddenAbove: Boolean): FolderDirectory = withContext(browseIo) {
+        if (tree !in linkedUris() || tree !in readableTrees()) throw SecurityException("Folder access was removed")
+        val id = folder?.id ?: DocumentsContract.getTreeDocumentId(tree)
+        val children = readChildren(tree, id, MAX_SCAN_ENTRIES, hashSetOf(id))
+        val hidesMedia = hiddenAbove || children.noMedia
+        FolderDirectory(
+            children.folders.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
+            children.files.filter { !hidesMedia || it.kind !in MEDIA_KINDS }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
+            reachedLimit = children.read == MAX_SCAN_ENTRIES,
+            hidesMedia = hidesMedia,
+        )
     }
 
     suspend fun scan(reuseRecent: Boolean = false): FolderLibrary = PerformanceTrace.onLane(
@@ -81,12 +151,12 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
         val found = LinkedHashMap<String, FileEntry>()
         var remaining = MAX_SCAN_ENTRIES
         val missing = mutableSetOf<Uri>()
-        val grants = resolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }.toSet()
+        val grants = readableTrees()
         for (tree in linkedUris()) {
             currentCoroutineContext().ensureActive()
             val rootId = DocumentsContract.getTreeDocumentId(tree)
             val rootUri = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
-            val fallback = rootId.substringAfterLast('/').substringAfterLast(':').ifBlank { "Folder" }
+            val fallback = folderName(tree)
             if (tree !in grants) {
                 folders.add(LinkedFolder(tree, fallback, FolderAccess.Reconnect))
                 continue
@@ -125,9 +195,19 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
             reachedLimit = remaining == 0, error = error,
         )
         lastScan = if (result.error == null) SystemClock.elapsedRealtime() to result else null
+        // Also after a partial scan: the files that were found must still be listed when the app comes back.
+        snapshot.write(result)
         PerformanceTrace.counter("XfilesFolderFiles", result.files.size.toLong())
         result
     }
+
+    private fun readableTrees(): Set<Uri> =
+        resolver.persistedUriPermissions.filter { it.isReadPermission }.mapTo(HashSet()) { it.uri }
+
+    private fun treeKey(uri: Uri): Pair<String?, String> = uri.authority to DocumentsContract.getTreeDocumentId(uri)
+
+    private fun folderName(tree: Uri): String =
+        DocumentsContract.getTreeDocumentId(tree).substringAfterLast('/').substringAfterLast(':').ifBlank { "Folder" }
 
     private fun volumeAvailable(tree: Uri, rootId: String): Boolean {
         if (tree.authority != "com.android.externalstorage.documents") return true
@@ -179,46 +259,60 @@ class FolderRepository @Inject constructor(@ApplicationContext context: Context)
         while (queue.isNotEmpty() && remaining > 0) {
             currentCoroutineContext().ensureActive()
             val (folderId, hiddenAbove) = queue.removeFirst()
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId)
-            val result = PerformanceTrace.section("XfilesProviderChildren") {
-                resolver.query(children, CHILD_COLUMNS, null, null, null)
-            } ?: throw IOException("Folder provider unavailable")
-            val folders = ArrayList<String>()
-            val found = ArrayList<Pair<String, FileEntry>>()
-            var noMedia = false
-            result.use { cursor ->
-                if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING) || cursor.extras.containsKey(DocumentsContract.EXTRA_ERROR)) {
-                    throw IOException("Folder provider unavailable")
-                }
-                while (remaining > 0 && cursor.moveToNext()) {
-                    currentCoroutineContext().ensureActive()
-                    remaining--
-                    val id = cursor.getString(0) ?: continue
-                    if (!visited.add(id)) continue
-                    val name = cursor.getString(1) ?: continue
-                    if (name.equals(".nomedia", ignoreCase = true)) noMedia = true
-                    // Hidden files and folders (".thumbnails", ".trash", ".nomedia") are app data, not the user's files.
-                    if (name.startsWith('.')) continue
-                    val mime = cursor.getString(2)
-                    if (mime == Document.MIME_TYPE_DIR) {
-                        folders.add(id)
-                    } else if (cursor.getInt(3) and Document.FLAG_VIRTUAL_DOCUMENT == 0) {
-                        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                        val size = if (cursor.isNull(4)) null else cursor.getLong(4)
-                        val modified = if (cursor.isNull(5)) null else cursor.getLong(5)
-                        found.add("${tree.authority}:$id" to FileEntry(uri, name, documentKind(name, mime), size, modified, mime))
-                    }
-                }
-            }
+            val children = readChildren(tree, folderId, remaining, visited)
+            remaining -= children.read
             // A .nomedia folder (WhatsApp stickers, app caches) hides its media here and below, as in the phone's gallery.
-            val hidesMedia = hiddenAbove || noMedia
-            for ((key, entry) in found) {
+            val hidesMedia = hiddenAbove || children.noMedia
+            children.folders.forEach { queue.add(it.id to hidesMedia) }
+            for (entry in children.files) {
+                val id = DocumentsContract.getDocumentId(entry.uri)
                 if (hidesMedia && entry.kind in MEDIA_KINDS) continue
-                files.putIfAbsent(key, entry)
+                files.putIfAbsent("${tree.authority}:$id", entry)
             }
-            folders.forEach { queue.add(it to hidesMedia) }
         }
         return remaining
+    }
+
+    private data class Children(
+        val folders: List<FolderChild>,
+        val files: List<FileEntry>,
+        val noMedia: Boolean,
+        val read: Int,
+    )
+
+    private suspend fun readChildren(tree: Uri, folderId: String, limit: Int, visited: MutableSet<String>): Children {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId)
+        val result = PerformanceTrace.section("XfilesProviderChildren") {
+            resolver.query(children, CHILD_COLUMNS, null, null, null)
+        } ?: throw IOException("Folder provider unavailable")
+        val folders = ArrayList<FolderChild>()
+        val files = ArrayList<FileEntry>()
+        var noMedia = false
+        var read = 0
+        result.use { cursor ->
+            if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING) || cursor.extras.containsKey(DocumentsContract.EXTRA_ERROR)) {
+                throw IOException("Folder provider unavailable")
+            }
+            while (read < limit && cursor.moveToNext()) {
+                currentCoroutineContext().ensureActive()
+                read++
+                val id = cursor.getString(0) ?: continue
+                if (!visited.add(id)) continue
+                val name = cursor.getString(1) ?: continue
+                if (name.equals(".nomedia", ignoreCase = true)) noMedia = true
+                if (name.startsWith('.')) continue
+                val mime = cursor.getString(2)
+                if (mime == Document.MIME_TYPE_DIR) {
+                    folders.add(FolderChild(id, name))
+                } else if (cursor.getInt(3) and Document.FLAG_VIRTUAL_DOCUMENT == 0) {
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                    val size = if (cursor.isNull(4)) null else cursor.getLong(4)
+                    val modified = if (cursor.isNull(5)) null else cursor.getLong(5)
+                    files.add(FileEntry(uri, name, documentKind(name, mime), size, modified, mime))
+                }
+            }
+        }
+        return Children(folders, files, noMedia, read)
     }
 
     /**
