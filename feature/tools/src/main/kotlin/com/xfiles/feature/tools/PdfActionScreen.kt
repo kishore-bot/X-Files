@@ -142,6 +142,7 @@ internal fun PdfActionScreen(viewModel: PdfToolsViewModel, onBack: () -> Unit) {
                     ReadyCard(
                         title = "Ready to save · ${output.pages} ${if (output.pages == 1) "page" else "pages"}",
                         notes = buildList {
+                            output.protectionNote?.let { add(it) }
                             if (output.signedSource) add("The new copy does not carry the original digital signature.")
                             if (output.archivalSource) add("The new copy may no longer meet PDF/A archival requirements.")
                             if (output.droppedMetadata) {

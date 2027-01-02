@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use document_ffi::{
-    NativePdfPageEdit, NativePdfSource, NativePdfToolListener, NativePdfToolOp, ReadError, pdf_tool_inspect,
-    pdf_tool_run,
+    NativePdfPageEdit, NativePdfPageRange, NativePdfSource, NativePdfToolListener, NativePdfToolOp,
+    NativeProtectionOutcome, ReadError, pdf_tool_inspect, pdf_tool_run, pdf_tool_split,
 };
 
 struct TempDir(PathBuf);
@@ -136,6 +136,44 @@ fn every_operation_runs_and_leaves_a_readable_file() {
     let plain = pdf_tool_inspect(by_path(&path("password-removed.pdf"), None)).unwrap();
     assert!(!plain.encrypted);
     assert_eq!(plain.page_count, 3);
+}
+
+/// A file locked by the app must come out locked from every tool that makes a new file of its pages.
+#[test]
+fn page_tools_keep_a_protected_file_protected() {
+    let temp = TempDir::new("keeps-password");
+    std::fs::write(temp.path("a.pdf"), text_pdf("Alpha", 3)).unwrap();
+    std::fs::write(temp.path("b.pdf"), text_pdf("Bravo", 2)).unwrap();
+    let (plain, locked) = (temp.path("b.pdf"), temp.path("locked.pdf"));
+    let lock = NativePdfToolOp::AddPassword { password: PASSWORD.to_owned() };
+    pdf_tool_run(vec![by_path(&temp.path("a.pdf"), None)], lock, locked.clone(), Box::new(Listener::default())).unwrap();
+
+    let assert_locked = |path: &str, pages: u32| {
+        assert!(matches!(pdf_tool_inspect(by_path(path, None)), Err(ReadError::PasswordRequired { .. })), "{path}");
+        assert_eq!(pdf_tool_inspect(by_path(path, Some(PASSWORD))).unwrap().page_count, pages, "{path}");
+    };
+    let edits = |pages: &[u32]| pages.iter().map(|page| NativePdfPageEdit { page: *page, rotation: 0 }).collect();
+    let first = || by_path(&locked, Some(PASSWORD));
+    let second = || by_path(&plain, None);
+    for (name, sources, op, pages) in [
+        ("merged.pdf", vec![first(), second()], NativePdfToolOp::Merge, 5),
+        ("merged-second.pdf", vec![second(), first()], NativePdfToolOp::Merge, 5),
+        ("rebuilt.pdf", vec![first()], NativePdfToolOp::Rebuild { pages: edits(&[1]) }, 1),
+        ("reordered.pdf", vec![first()], NativePdfToolOp::Reorder { pages: edits(&[2, 0, 1]) }, 3),
+        ("inserted.pdf", vec![first(), second()], NativePdfToolOp::InsertPages { at_page: 1 }, 5),
+        ("resized.pdf", vec![first()], NativePdfToolOp::Resize { width: 595.0, height: 842.0 }, 3),
+    ] {
+        let report = pdf_tool_run(sources, op, temp.path(name), Box::new(Listener::default())).unwrap();
+        assert_ne!(report.protection, NativeProtectionOutcome::NotProtected, "{name}");
+        assert_locked(&temp.path(name), pages);
+    }
+
+    let parts = vec![temp.path("part-1.pdf"), temp.path("part-2.pdf")];
+    let ranges = vec![NativePdfPageRange { start: 0, end: 0 }, NativePdfPageRange { start: 1, end: 2 }];
+    let reports = pdf_tool_split(first(), ranges, parts.clone(), Box::new(Listener::default())).unwrap();
+    assert!(reports.iter().all(|report| report.protection != NativeProtectionOutcome::NotProtected));
+    assert_locked(&parts[0], 1);
+    assert_locked(&parts[1], 2);
 }
 
 /// qpdf wrote these; each unlocks with `userpw` and comes out plain.

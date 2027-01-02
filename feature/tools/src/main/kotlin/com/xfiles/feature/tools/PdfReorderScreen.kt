@@ -133,7 +133,7 @@ fun PdfReorderScreen(
             }
             output?.let {
                 item("ready") {
-                    ReadyCard(title = "Ready to save · ${it.pages} ${if (it.pages == 1) "page" else "pages"}", notes = emptyList())
+                    ReadyCard(title = "Ready to save · ${it.pages} ${if (it.pages == 1) "page" else "pages"}", notes = listOfNotNull(it.protectionNote))
                 }
             }
             frame.error?.let { message -> item("error") { ErrorLine(message) } }

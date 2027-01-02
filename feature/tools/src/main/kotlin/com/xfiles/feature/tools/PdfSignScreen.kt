@@ -207,7 +207,7 @@ fun PdfSignScreen(
             }
             if (ready) {
                 item("ready") {
-                    ReadyCard(title = "Signed page ${input.page + 1}", notes = listOf("Choose Save PDF to keep the signed copy."))
+                    ReadyCard(title = "Signed page ${input.page + 1}", notes = listOfNotNull("Choose Save PDF to keep the signed copy.", frame.outputs.firstOrNull()?.protectionNote))
                 }
             }
             frame.error?.let { message -> item("error") { ErrorLine(message) } }

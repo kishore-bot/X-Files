@@ -126,7 +126,14 @@ class PdfToolsRepository @Inject constructor(@ApplicationContext context: Contex
                         PdfAction.Unlock -> PdfOperation.Unlock
                     }
                     val report = rewritePdf(staged, work, operation, options.sourcePassword, onProgress)
-                    PreparedPdf(work, report.pages, report.droppedMetadata, report.signedSource, report.archivalSource)
+                    PreparedPdf(
+                        work,
+                        report.pages,
+                        report.droppedMetadata,
+                        report.signedSource,
+                        report.archivalSource,
+                        report.protectionNote,
+                    )
                 } catch (error: InvalidPdfSelection) {
                     throw PdfPageRangeError(error.pageCount)
                 } catch (error: PdfPasswordRequired) {
@@ -200,7 +207,7 @@ class PdfToolsRepository @Inject constructor(@ApplicationContext context: Contex
             val permutation = pages.size == opened.pageCount && pages.map { it.page }.toSet().size == opened.pageCount
             val operation = if (permutation) PdfOperation.Reorder(pages) else PdfOperation.Rebuild(pages)
             val report: PdfRewriteReport = rewritePdf(listOf(opened.file), work, operation, opened.password, onProgress)
-            PreparedPdf(work, report.pages, report.droppedMetadata, opened.signed, opened.archival)
+            PreparedPdf(work, report.pages, report.droppedMetadata, opened.signed, opened.archival, report.protectionNote)
         }
 
     /** Compacts at [quality]. A protected source is protected again as [protection] says. */
@@ -272,7 +279,14 @@ class PdfToolsRepository @Inject constructor(@ApplicationContext context: Contex
                 mapToolErrors {
                     val reports = splitPdf(opened.file, spans, files, opened.password, onProgress)
                     reports.zip(files).map { (report, file) ->
-                        PreparedPdf(file, report.pages, report.droppedMetadata, opened.signed, opened.archival)
+                        PreparedPdf(
+                            file,
+                            report.pages,
+                            report.droppedMetadata,
+                            opened.signed,
+                            opened.archival,
+                            report.protectionNote,
+                        )
                     }
                 }
             }

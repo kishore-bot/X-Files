@@ -212,7 +212,7 @@ fun PdfWatermarkScreen(
             }
             if (ready) {
                 item("ready") {
-                    ReadyCard(title = "Watermark applied to ${frame.outputs.firstOrNull()?.pages ?: 0} pages", notes = emptyList())
+                    ReadyCard(title = "Watermark applied to ${frame.outputs.firstOrNull()?.pages ?: 0} pages", notes = listOfNotNull(frame.outputs.firstOrNull()?.protectionNote))
                 }
             }
             frame.error?.let { message -> item("error") { ErrorLine(message) } }

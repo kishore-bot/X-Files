@@ -14,8 +14,9 @@ use document_core::{EngineError, ErrorKind};
 use document_parsers::{
     PdfCompressReport, PdfImageQuality, PdfOverlay, PdfOverlayReport, PdfPagePick, PdfPageRange, PdfProtectionChoice,
     PdfProtectionOutcome, PdfSignature, PdfToolObserver, PdfToolOp, PdfToolSource, PdfWatermark, PdfWatermarkPosition,
-    ProtectionPlan, apply_overlay, compress_pdf_with_quality, inspect_for_tools, inspect_protection, plan_protection,
-    plan_split, run_pdf_tool, verify_overlay, verify_pdf_tool_output,
+    ProtectionPlan, apply_overlay, compress_pdf_with_quality, inspect_for_tools, inspect_protection,
+    plan_combined_protection, plan_protection, plan_split, run_pdf_tool, run_pdf_tool_protected, verify_overlay,
+    verify_pdf_tool_output,
 };
 use zeroize::Zeroizing;
 
@@ -262,7 +263,8 @@ impl PdfToolObserver for PartObserver<'_> {
 
 /// Writes one PDF per range, to `target_paths` in the same order. Ranges must
 /// be in bounds and must not share a page. Each part is a plain page list, so it
-/// keeps the same guarantees as any other tool. On failure every target is removed.
+/// keeps the same guarantees as any other tool. Every part of a protected source is
+/// protected like it. On failure every target is removed.
 #[uniffi::export]
 pub fn pdf_tool_split(
     source: NativePdfSource,
@@ -282,9 +284,12 @@ pub fn pdf_tool_split(
     )?
     .page_count;
     let parts = plan_split(&ranges, page_count)?;
+    let typed = password.as_ref().map(|p| p.as_str());
+    let facts = inspect_protection(file.try_clone().map_err(EngineError::from)?, typed)?;
+    let protection = plan_combined_protection(&[(facts, typed)])?;
     let total: u32 = parts.iter().map(|part| part.len() as u32).sum();
     let mut listener = ListenerObserver(listener);
-    let result = split_parts(&file, password.as_ref(), &parts, &target_paths, total, &mut listener);
+    let result = split_parts(&file, password.as_ref(), &protection, &parts, &target_paths, total, &mut listener);
     if result.is_err() {
         for path in &target_paths {
             std::fs::remove_file(path).ok();
@@ -296,11 +301,14 @@ pub fn pdf_tool_split(
 fn split_parts(
     file: &File,
     password: Option<&Zeroizing<String>>,
+    (plan, outcome): &(Option<ProtectionPlan>, PdfProtectionOutcome),
     parts: &[Vec<PdfPagePick>],
     target_paths: &[String],
     total: u32,
     listener: &mut ListenerObserver,
 ) -> Result<Vec<NativePdfToolReport>, ReadError> {
+    let plan = plan.as_ref();
+    let restrictions_kept = plan.is_some_and(|plan| plan.keeps_restrictions());
     let mut reports = Vec::with_capacity(parts.len());
     let mut base = 0u32;
     for (pages, target_path) in parts.iter().zip(target_paths) {
@@ -309,17 +317,17 @@ fn split_parts(
         let sources = vec![PdfToolSource { reader, password: password.cloned() }];
         let mut target = BufWriter::new(File::create(target_path).map_err(EngineError::from)?);
         let mut observer = PartObserver { inner: &mut *listener, base, total };
-        let report = run_pdf_tool(sources, &op, &mut target, &mut observer)?;
+        let report = run_pdf_tool_protected(sources, &op, plan, &mut target, &mut observer)?;
         let target = target.into_inner().map_err(|e| EngineError::from(e.into_error()))?;
         target.sync_all().map_err(EngineError::from)?;
         drop(target);
         verify_pdf_tool_output(
             open_for_read(target_path)?,
-            password.map(|p| p.as_str()),
+            plan.and_then(|plan| plan.user_password()),
             report.page_count,
         )?;
         base += pages.len() as u32;
-        reports.push(report.into());
+        reports.push(NativePdfToolReport::from_engine(report, *outcome, restrictions_kept));
     }
     Ok(reports)
 }

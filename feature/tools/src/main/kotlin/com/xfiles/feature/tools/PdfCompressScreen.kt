@@ -147,6 +147,7 @@ fun PdfCompressScreen(
                     ReadyCard(
                         title = "${formatBytes(result.beforeBytes)} → ${formatBytes(result.afterBytes)}",
                         notes = buildList {
+                            frame.outputs.firstOrNull()?.protectionNote?.let { add(it) }
                             if (saved > 0 && result.beforeBytes > 0) {
                                 add("$percent% smaller · ${result.pages} ${if (result.pages == 1) "page" else "pages"} kept")
                             } else {
