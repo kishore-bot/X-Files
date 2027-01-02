@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.xfiles.core.documents.FileEntry
 
 /**
@@ -84,6 +85,7 @@ internal fun MediaScreen(file: FileEntry, video: Boolean, onClose: () -> Unit, o
                     else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
                 )
                 .setEnableDecoderFallback(true),
+            DefaultMediaSourceFactory(context, MediaExtractorsFactory()),
         )
             .setSeekBackIncrementMs(SKIP_MS)
             .setSeekForwardIncrementMs(SKIP_MS)

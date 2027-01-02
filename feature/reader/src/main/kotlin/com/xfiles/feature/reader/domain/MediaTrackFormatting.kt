@@ -25,12 +25,15 @@ internal object MediaTrackFormatting {
     fun languageName(format: Format, fallbackIndex: Int): String {
         val tag = format.language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }
         val language = tag?.let { Locale.forLanguageTag(it).displayLanguage.ifBlank { it } }
-        return language ?: format.label?.takeIf { it.isNotBlank() } ?: "Track ${fallbackIndex + 1}"
+        return language ?: format.cleanLabel() ?: "Track ${fallbackIndex + 1}"
     }
 
     /** The track's own label, when it adds something to the language ("Commentary", "Signs & Songs"). */
     fun extraLabel(format: Format, language: String): String? =
-        format.label?.trim()?.takeIf { it.isNotEmpty() && !it.equals(language, ignoreCase = true) }
+        format.cleanLabel()?.takeIf { !it.equals(language, ignoreCase = true) }
+
+    /** AVI names end in a zero character, which Media3 leaves on. */
+    private fun Format.cleanLabel(): String? = label?.trim { it.isWhitespace() || it == '\u0000' }?.takeIf { it.isNotEmpty() }
 
     fun audioCodec(format: Format): String {
         val mime = format.sampleMimeType.orEmpty()
