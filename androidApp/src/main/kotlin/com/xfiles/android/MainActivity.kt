@@ -363,7 +363,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                         )
-                        if (showFily && !inPip) FilyOverlay(navigator, { displayedFiles }, { selectedFiles }, onDismiss = { showFily = false })
+                        // Never behind the lock: Fily listens, and reads answers about files aloud.
+                        if (showFily && !inPip && !appLock.locked) FilyOverlay(navigator, { displayedFiles }, { selectedFiles }, onDismiss = { showFily = false })
                         if (!inPip && !showFily) CrashReportPrompt(crashReportViewModel)
                         // The screen name only (never a file name), for the crash report.
                         SideEffect(navigator.top) { CrashBreadcrumbs.screen = (navigator.top as? Route)?.toString() }
@@ -658,7 +659,7 @@ class MainActivity : ComponentActivity() {
                 onDismiss = onDismiss,
             )
         } else {
-            VoiceAssistantSheet(voice, session, onDismiss = onDismiss)
+            VoiceAssistantSheet(voice, session, onDismiss = onDismiss, closeInBackground = appLock.enabled)
         }
     }
 
