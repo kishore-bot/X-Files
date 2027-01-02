@@ -1,6 +1,7 @@
 # Training Fily with Gemini as the teacher
 
-Fily is a 350M model (LiquidAI LFM2.5-350M with a LoRA adapter). The app already answers dates, amounts,
+This guide was written for the earlier 350M Fily (LiquidAI LFM2.5-350M with a LoRA adapter). The app now
+ships a fine-tune of LFM2-700M; see the [AI guide](../docs/AI.md). The app already answers dates, amounts,
 contacts and key points itself (`FilyAnswers.kt`). What still reaches the model is the open
 question about a file: *who is sending the budget*, *why was the order cancelled*, *is Lena coming*,
 *explain the refund rule*. `distill_gemini.py` uses Gemini to write the training data for exactly

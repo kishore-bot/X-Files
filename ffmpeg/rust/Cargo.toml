@@ -15,7 +15,7 @@ jni = "0.21.1"
 libc = "0.2"
 
 [build-dependencies]
-bindgen = "0.72"
+bindgen = "0.73"
 
 # Standalone on purpose: FFmpeg is only available for Android ABIs, so this crate must not join the engine workspace.
 [workspace]

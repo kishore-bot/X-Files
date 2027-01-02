@@ -120,7 +120,7 @@ fn ffmpeg_root() -> PathBuf {
     match env::var_os("FFMPEG_DIR") {
         Some(dir) => PathBuf::from(dir),
         None => Path::new(&env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"))
-            .join("../../.cache/ffmpeg-7.1.2"),
+            .join("../../.cache/ffmpeg-8.1.4"),
     }
 }
 
