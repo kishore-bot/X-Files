@@ -45,8 +45,6 @@ subprojects {
                 "com.squareup.wire:wire-runtime" -> useVersion("6.4.7")
                 // ML Kit Translate still asks for 3.0.0, which accepts some wrong certificates.
                 "com.squareup.okhttp3:okhttp" -> useVersion("4.12.1")
-                // Hilt reads Kotlin metadata with this library, and ships one older than the compiler.
-                "org.jetbrains.kotlin:kotlin-metadata-jvm" -> useVersion(libs.versions.kotlin.get())
                 "org.bitbucket.b_c:jose4j" -> useVersion("0.9.7")
                 "org.jdom:jdom2" -> useVersion("2.0.6.1")
                 "org.apache.commons:commons-lang3" -> useVersion("3.22.0")
