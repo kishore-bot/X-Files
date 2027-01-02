@@ -50,6 +50,10 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
       return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE);
     } else if (format.cryptoType != C.CRYPTO_TYPE_NONE) {
       return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_DRM);
+    } else if (format.rotationDegrees != 0) {
+      // Media3 turns pictures only in the phone's decoders. Turned videos come from phone cameras, which record the
+      // Simple Profile those decoders can play.
+      return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE);
     }
     return RendererCapabilities.create(
         C.FORMAT_HANDLED, ADAPTIVE_NOT_SEAMLESS, TUNNELING_NOT_SUPPORTED);

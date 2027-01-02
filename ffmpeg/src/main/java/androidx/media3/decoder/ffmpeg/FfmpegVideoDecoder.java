@@ -121,7 +121,13 @@ import java.nio.ByteBuffer;
     if (videoCopyFrame(decoder, checkNotNull(outputBuffer.data), width, uvStride) != 0) {
       return new FfmpegDecoderException("Error copying the picture (see logcat).");
     }
-    outputBuffer.format = inputBuffer.format;
+    Format format = inputBuffer.format;
+    outputBuffer.format = format;
+    if (format != null && format.pixelWidthHeightRatio > 0) {
+      // The renderer reports this width as the video's size, and it has no other place for pixels that aren't square.
+      // Drawing takes the real width from the stride.
+      outputBuffer.width = Math.max(1, Math.round(width * format.pixelWidthHeightRatio));
+    }
     return null;
   }
 
@@ -137,7 +143,7 @@ import java.nio.ByteBuffer;
         windowDraw(
             window,
             checkNotNull(outputBuffer.data),
-            outputBuffer.width,
+            /* width= */ outputBuffer.yStride,
             outputBuffer.height,
             outputBuffer.yStride,
             outputBuffer.uvStride);
