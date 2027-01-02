@@ -21,8 +21,9 @@ val PrivacyPromises: List<String> = listOf(
         "These, and reports about Fily’s replies, are stored in Google Firebase.",
     "Xfiles also goes online to download the Fily model from GitHub when you ask for it. In versions installed from GitHub, " +
         "“Check for updates” contacts GitHub too. Your phone’s speech service may download a language pack when you ask for one.",
-    "Google ML Kit reads text in images on this phone. It sends Google technical data such as the phone model, app version, " +
-        "performance and errors, but not the images or their text.",
+    "Google ML Kit reads text in images, scans codes and translates text on this phone. It downloads a language from Google when " +
+        "a translation needs one. It sends Google technical data such as the phone model, app version, performance and errors, " +
+        "but not the images, their text or the text you translate.",
     "On Android 16 and later, an assistant app your phone allows can find and open files through Xfiles while Fily is on. " +
         "It can also get their text if Fily may read file contents. You can turn off either in Fily settings.",
 )
